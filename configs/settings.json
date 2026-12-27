@@ -9,10 +9,11 @@
     "height": 800,
     "minWidth": 960,
     "minHeight": 640,
-    "theme": "light",
+    "theme": "dark",
     "fontFamily": "Outfit",
     "hoverMotion": "scale",
-    "sliderHandle": "petal-4"
+    "sliderHandle": "petal-4",
+    "isTaskbarPlayerEnabled": true
   },
   "discordRichPresence": {
     "isEnabledByDefault": true,

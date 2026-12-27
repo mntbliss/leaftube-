@@ -11,6 +11,7 @@ internal sealed class HomeShelfRenderer
     // Two cards are this far apart to the side. Rows and titles use the same distance.
     private const double CardDistance = 20;
     private const double CardMargin = 6;
+    public const double CardArtSize = 156;
     public const double CardSpacing = CardDistance - CardMargin * 2;
     // Between cards and a title only the card has a margin.
     public const double TitleSpacing = CardDistance - CardMargin;
@@ -88,16 +89,7 @@ internal sealed class HomeShelfRenderer
             VerticalAlignment = VerticalAlignment.Bottom,
             Height = 64,
             CornerRadius = new CornerRadius(0, 0, 20, 20),
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0.5, 0),
-                EndPoint = new Windows.Foundation.Point(0.5, 1),
-                GradientStops =
-                {
-                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 0), Offset = 0 },
-                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 230), Offset = 1 },
-                },
-            },
+            Background = ThemeService.OverlayFade,
             Opacity = 1,
         };
         MotionHelper.PrepareHoverCaption(titleOverlay, fadeOverlay);
@@ -207,16 +199,7 @@ internal sealed class HomeShelfRenderer
             VerticalAlignment = VerticalAlignment.Bottom,
             Height = 64,
             CornerRadius = new CornerRadius(0, 0, 20, 20),
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0.5, 0),
-                EndPoint = new Windows.Foundation.Point(0.5, 1),
-                GradientStops =
-                {
-                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 0), Offset = 0 },
-                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 230), Offset = 1 },
-                },
-            },
+            Background = ThemeService.OverlayFade,
             Opacity = 1,
         };
         MotionHelper.PrepareHoverCaption(titleOverlay, fadeOverlay);
@@ -375,16 +358,7 @@ internal sealed class HomeShelfRenderer
             VerticalAlignment = VerticalAlignment.Bottom,
             Height = 46,
             CornerRadius = new CornerRadius(0, 0, 16, 16),
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0.5, 0),
-                EndPoint = new Windows.Foundation.Point(0.5, 1),
-                GradientStops =
-                {
-                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 0), Offset = 0 },
-                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 230), Offset = 1 },
-                },
-            },
+            Background = ThemeService.OverlayFade,
         });
         cover.Children.Add(titleOverlay);
         var frame = new Border
@@ -457,7 +431,7 @@ internal sealed class HomeShelfRenderer
             Width = 28,
             Height = 28,
             CornerRadius = new CornerRadius(14),
-            Background = new SolidColorBrush(ThemeService.GetColor("LeafOverlayBrush", alpha: 210)),
+            Background = ThemeService.OverlayBadge,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 8, 8, 0),
@@ -499,11 +473,12 @@ internal sealed class HomeShelfRenderer
     public static async Task<bool> LoadArtIntoBorderAsync(Border frame, string? thumbnailUrl, string? href = null)
     {
         var loaded = false;
+        var size = ImageCache.SizeFor(Math.Max(frame.Width, frame.Height));
         var lowUrl = ImageFallbackHelper.LowResUrl(thumbnailUrl, href);
         if (!string.IsNullOrWhiteSpace(lowUrl))
         {
-            var lowBitmap = await ImageCache.GetExactAsync(lowUrl, frame.DispatcherQueue)
-                ?? await ImageCache.GetAsync(lowUrl, frame.DispatcherQueue);
+            var lowBitmap = await ImageCache.GetExactAsync(lowUrl, frame.DispatcherQueue, size)
+                ?? await ImageCache.GetAsync(lowUrl, frame.DispatcherQueue, size);
             if (lowBitmap is not null)
             {
                 SetArt(frame, lowBitmap);
@@ -515,7 +490,7 @@ internal sealed class HomeShelfRenderer
         {
             foreach (var candidate in ImageFallbackHelper.BuildFallbacks(thumbnailUrl, href))
             {
-                var bitmap = await ImageCache.GetExactAsync(candidate, frame.DispatcherQueue);
+                var bitmap = await ImageCache.GetExactAsync(candidate, frame.DispatcherQueue, size);
                 if (bitmap is null) continue;
                 SetArt(frame, bitmap);
                 loaded = true;
@@ -523,9 +498,13 @@ internal sealed class HomeShelfRenderer
             }
         }
 
+        // The small image is already as big as a card. On screens with a larger scale it is not.
+        var scale = App.MainWindowInstance?.Content?.XamlRoot?.RasterizationScale ?? 1;
+        if (loaded && size != ImageCache.FullSize && size * scale <= ImageFallbackHelper.LowResHeight) return true;
+
         foreach (var highUrl in ImageFallbackHelper.HighResUrls(thumbnailUrl, href))
         {
-            var highBitmap = await ImageCache.GetExactAsync(highUrl, frame.DispatcherQueue);
+            var highBitmap = await ImageCache.GetExactAsync(highUrl, frame.DispatcherQueue, size);
             if (highBitmap is null) continue;
             SetArt(frame, highBitmap);
             return true;
@@ -536,7 +515,7 @@ internal sealed class HomeShelfRenderer
             await Task.Delay(280);
             foreach (var candidate in ImageFallbackHelper.BuildFallbacks(thumbnailUrl, href))
             {
-                var bitmap = await ImageCache.GetAsync(candidate, frame.DispatcherQueue);
+                var bitmap = await ImageCache.GetAsync(candidate, frame.DispatcherQueue, size);
                 if (bitmap is null) continue;
                 SetArt(frame, bitmap);
                 return true;

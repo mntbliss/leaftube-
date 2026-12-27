@@ -1,0 +1,37 @@
+/* Near black with camellia red. */
+:root {
+  /* page */
+  --background-color: #1C1C1C;
+  --surface-color: #262626;
+  --hover-color: #332B2C;
+  --placeholder-color: #3A3133;
+  --borders-color: #B8384666;
+  --drag-preview-color: #2E2728;
+  --theme-switch-color: #6E2831;
+
+  /* text */
+  --text-color: #F2EAE7;
+  --muted-text-color: #ADA2A0;
+  --accent-color: #D9505D;
+  --primary-color: #B83846;
+
+  /* icon buttons: normal, switched off (switched on uses the accent color) */
+  --buttons-color: #A89C9A;
+  --buttons-inactive-color: #857879;
+  --buttons-inactive-grayscale: 50%;
+
+  /* song progress: played part, rest */
+  --progress-bar-active-color: #C9424F;
+  --progress-bar-inactive-color: #40373A;
+
+  /* volume and settings sliders: filled part, rest, handle */
+  --slider-inner-color: #C9424F;
+  --slider-outer-color: #40373A;
+  --slider-handle-color: #E0606C;
+
+  /* labels on top of covers, and tooltips */
+  --overlay-color: #120E0FF5;
+  --overlay-text-color: #F8EEEB;
+
+  --video-corner-radius: 28px;
+}

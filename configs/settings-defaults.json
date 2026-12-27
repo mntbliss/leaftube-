@@ -15,7 +15,8 @@
     "minHeight": 640,
     "theme": "light",
     "hoverMotion": "scale",
-    "sliderHandle": "leaf"
+    "sliderHandle": "petal-4",
+    "isTaskbarPlayerEnabled": true
   },
   "discordRichPresence": {
     "isEnabledByDefault": true,

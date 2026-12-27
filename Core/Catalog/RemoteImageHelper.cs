@@ -29,39 +29,20 @@ public static class RemoteImageHelper
         }
     }
 
-    public static async Task<BitmapImage?> DecodeAsync(byte[] bytes)
+    // The height is the size it is shown at. 0 keeps the size of the image.
+    public static async Task<BitmapImage?> DecodeAsync(byte[] bytes, int height)
     {
-        var stream = new InMemoryRandomAccessStream();
+        using var stream = new InMemoryRandomAccessStream();
         using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
         {
             writer.WriteBytes(bytes);
             await writer.StoreAsync();
         }
         stream.Seek(0);
-        var bitmap = new BitmapImage();
+        var bitmap = new BitmapImage { DecodePixelType = DecodePixelType.Logical };
+        // Without this a small card would keep the whole picture in memory. Covers are never taller than wide.
+        if (height > 0) bitmap.DecodePixelHeight = height;
         await bitmap.SetSourceAsync(stream);
         return bitmap;
-    }
-
-    public static async Task<BitmapImage?> LoadAsync(string? imageUrl)
-    {
-        if (string.IsNullOrWhiteSpace(imageUrl)) return null;
-        try
-        {
-            var bytes = await LoadBytesAsync(imageUrl);
-            if (bytes is null) return new BitmapImage(new Uri(imageUrl));
-            return await DecodeAsync(bytes);
-        }
-        catch
-        {
-            try
-            {
-                return new BitmapImage(new Uri(imageUrl));
-            }
-            catch
-            {
-                return null;
-            }
-        }
     }
 }

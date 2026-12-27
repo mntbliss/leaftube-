@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="leaftube.Plugins.TaskbarPlayerWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:leaftube"
+    Title="leaftube player">
+
+    <Border
+        x:Name="Pill"
+        Margin="1"
+        CornerRadius="20"
+        Background="{ThemeResource LeafSurfaceBrush}"
+        Padding="2,0,8,0">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+            <Button x:Name="CoverButton" Style="{StaticResource LeafCardButtonStyle}" Click="OnCoverClicked" Margin="0,0,4,0">
+                <Grid Width="36" Height="36">
+                    <Border x:Name="CoverBack" CornerRadius="18" Background="{ThemeResource LeafDeepBrush}" />
+                    <Border x:Name="CoverFront" CornerRadius="18" Background="{ThemeResource LeafDeepBrush}" />
+                </Grid>
+            </Button>
+            <Button Style="{StaticResource LeafIconButtonStyle}" Width="22" Height="22" CornerRadius="11" Click="OnPreviousClicked">
+                <local:LeafIcon Icon="previous" IconSize="9.5" />
+            </Button>
+            <Button Style="{StaticResource LeafIconButtonStyle}" Width="28" Height="28" CornerRadius="14" Click="OnPlayPauseClicked">
+                <local:LeafIcon x:Name="PlayPauseIcon" Icon="play" IconSize="14" />
+            </Button>
+            <Button Style="{StaticResource LeafIconButtonStyle}" Width="22" Height="22" CornerRadius="11" Click="OnNextClicked">
+                <local:LeafIcon Icon="next" IconSize="9.5" />
+            </Button>
+            <Grid>
+                <Button
+                    x:Name="VolumeButton"
+                    Style="{StaticResource LeafIconButtonStyle}"
+                    Width="26"
+                    Height="26"
+                    CornerRadius="13"
+                    Click="OnMuteClicked"
+                    PointerEntered="OnVolumeEntered"
+                    PointerExited="OnVolumeExited">
+                    <local:LeafIcon x:Name="MuteIcon" Icon="mute" IconSize="13" />
+                </Button>
+                <Popup x:Name="VolumePopup" ShouldConstrainToRootBounds="False" HorizontalOffset="-57" VerticalOffset="-54" Opened="OnVolumePopupOpened">
+                    <Border
+                        x:Name="VolumePill"
+                        Width="140"
+                        Height="40"
+                        CornerRadius="20"
+                        Background="{ThemeResource LeafSurfaceBrush}"
+                        Padding="18,0"
+                        PointerEntered="OnVolumeEntered"
+                        PointerExited="OnVolumeExited">
+                        <Grid
+                            x:Name="VolumeHost"
+                            Background="Transparent"
+                            PointerPressed="OnVolumePointerPressed"
+                            PointerMoved="OnVolumePointerMoved"
+                            PointerReleased="OnVolumePointerReleased"
+                            PointerCaptureLost="OnVolumePointerReleased">
+                            <Canvas x:Name="WaveCanvas" Height="22" VerticalAlignment="Center" IsHitTestVisible="False" SizeChanged="OnWaveSizeChanged">
+                                <Path x:Name="WaveTrack" Stroke="{ThemeResource LeafSliderOuterBrush}" StrokeThickness="3" Opacity="0.7" />
+                                <Path x:Name="WaveFill" Stroke="{ThemeResource LeafSliderInnerBrush}" StrokeThickness="3.2" />
+                                <local:LeafIcon x:Name="WaveHandle" Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
+                            </Canvas>
+                        </Grid>
+                    </Border>
+                </Popup>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

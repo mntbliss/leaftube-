@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -8,7 +9,8 @@ namespace leaftube.UI.Helpers;
 
 internal static class MotionHelper
 {
-    private static readonly Dictionary<UIElement, int> motionGenerations = [];
+    // Does not keep the elements alive. A normal list here would hold every page ever shown.
+    private static readonly ConditionalWeakTable<UIElement, StrongBox<int>> motionGenerations = [];
 
     public static void Prepare(UIElement element)
     {
@@ -109,16 +111,22 @@ internal static class MotionHelper
         var visual = ElementCompositionPreview.GetElementVisual(element);
         visual.StopAnimation("Opacity");
         visual.Opacity = 1;
-        visual.CenterPoint = CenterOf(element);
+        var center = CenterOf(element);
+        var isBottomPivot = string.Equals(profile.Pivot, "bottom", StringComparison.OrdinalIgnoreCase);
+        visual.CenterPoint = isBottomPivot ? new Vector3(center.X, center.Y * 2, 0) : center;
         visual.RotationAxis = new Vector3(0, 0, 1);
 
         var liftTarget = entered ? new Vector3(0, (float)-profile.Lift, 0) : Vector3.Zero;
         var scaleTarget = entered ? new Vector3((float)profile.Scale, (float)profile.Scale, 1f) : Vector3.One;
         var rotationTarget = entered ? (float)profile.Rotation : 0f;
         var generation = NextGeneration(element);
-        visual.StartAnimation("Translation", CreateHoverMove(visual.Compositor, profile, liftTarget));
-        visual.StartAnimation("Scale", CreateHoverScale(visual.Compositor, profile, scaleTarget));
-        visual.StartAnimation("RotationAngleInDegrees", CreateHoverRotation(visual.Compositor, profile, rotationTarget));
+        var move = CreateHoverMove(visual.Compositor, profile, liftTarget);
+        var scale = CreateHoverScale(visual.Compositor, profile, scaleTarget);
+        var rotation = CreateHoverRotation(visual.Compositor, profile, rotationTarget);
+        if (entered) InsertHoverSteps(visual.Compositor, profile, center.Y * 2, move, scale, rotation);
+        visual.StartAnimation("Translation", move);
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("RotationAngleInDegrees", rotation);
         _ = CommitHoverAsync(element, generation, liftTarget, scaleTarget, rotationTarget, profile.DurationMs + 20);
     }
 
@@ -395,6 +403,21 @@ internal static class MotionHelper
         return rotation;
     }
 
+    private static void InsertHoverSteps(Compositor compositor, HoverMotionProfile profile, float elementHeight, Vector3KeyFrameAnimation move, Vector3KeyFrameAnimation scale, ScalarKeyFrameAnimation rotation)
+    {
+        // Distances are made for a card. A small button moves less.
+        const float cardHeight = 120f;
+        var size = Math.Min(1f, elementHeight / cardHeight);
+        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.33f, 0f), new Vector2(0.3f, 1f));
+        foreach (var step in profile.Steps)
+        {
+            var at = (float)step.At;
+            move.InsertKeyFrame(at, new Vector3((float)step.X, (float)step.Y, 0) * size, easing);
+            scale.InsertKeyFrame(at, new Vector3((float)step.ScaleX, (float)step.ScaleY, 1f), easing);
+            rotation.InsertKeyFrame(at, (float)step.Rotation, easing);
+        }
+    }
+
     private static CompositionEasingFunction CreateHoverEasing(Compositor compositor, string? easingName)
     {
         var easingKey = string.IsNullOrWhiteSpace(easingName) ? "smooth" : easingName.Trim().ToLowerInvariant();
@@ -452,16 +475,10 @@ internal static class MotionHelper
         visual.Opacity = 1;
     }
 
-    private static int NextGeneration(UIElement element)
-    {
-        motionGenerations.TryGetValue(element, out var generation);
-        generation++;
-        motionGenerations[element] = generation;
-        return generation;
-    }
+    private static int NextGeneration(UIElement element) => ++motionGenerations.GetOrCreateValue(element).Value;
 
     private static int CurrentGeneration(UIElement element) =>
-        motionGenerations.TryGetValue(element, out var generation) ? generation : 0;
+        motionGenerations.TryGetValue(element, out var generation) ? generation.Value : 0;
 
     private static Vector3 CenterOf(UIElement element)
     {

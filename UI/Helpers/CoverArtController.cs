@@ -18,8 +18,9 @@ internal sealed class CoverArtController
             if (front.Background is ImageBrush || back.Background is ImageBrush) return;
         }
 
-        var bitmap = await ImageCache.GetExactAsync(ImageFallbackHelper.LowResUrl(nextUrl), dispatcher.Queue)
-            ?? await ImageCache.GetAsync(nextUrl, dispatcher.Queue);
+        var size = ImageCache.SizeFor(front.ActualHeight > 0 ? front.ActualHeight : double.NaN);
+        var bitmap = await ImageCache.GetExactAsync(ImageFallbackHelper.LowResUrl(nextUrl), dispatcher.Queue, size)
+            ?? await ImageCache.GetAsync(nextUrl, dispatcher.Queue, size);
         if (bitmap is null) return;
         if (string.Equals(lastUrl, nextUrl, StringComparison.OrdinalIgnoreCase) && (showingFront ? front : back).Background is ImageBrush)
             return;
@@ -36,7 +37,7 @@ internal sealed class CoverArtController
 
         foreach (var highUrl in ImageFallbackHelper.HighResUrls(nextUrl))
         {
-            var highBitmap = await ImageCache.GetExactAsync(highUrl, dispatcher.Queue);
+            var highBitmap = await ImageCache.GetExactAsync(highUrl, dispatcher.Queue, size);
             if (highBitmap is null) continue;
             incoming.Background = new ImageBrush { ImageSource = highBitmap, Stretch = Stretch.UniformToFill };
             break;

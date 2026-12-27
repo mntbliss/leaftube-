@@ -3,75 +3,93 @@ using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace leaftube.UI.Helpers;
 
+// Keeps the covers used last. Older ones are dropped, and are freed once nothing on screen shows them.
 internal static class ImageCache
 {
-    private static readonly Dictionary<string, BitmapImage> memory = new(StringComparer.OrdinalIgnoreCase);
+    // For covers of any size. Small covers are kept in one of the two sizes below.
+    public const int FullSize = 0;
+
+    private const int IconSize = 64;
+    private const int CardSize = 180;
+    private const long MaxBytes = 96L * 1024 * 1024;
+    private const int BytesPerPixel = 4;
+
+    private static readonly Dictionary<string, LinkedListNode<Entry>> memory = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly LinkedList<Entry> newestFirst = [];
     private static readonly Dictionary<string, Task<BitmapImage?>> inflight = new(StringComparer.OrdinalIgnoreCase);
+    private static long usedBytes;
 
-    public static async Task<BitmapImage?> GetAsync(string? imageUrl, DispatcherQueue dispatcherQueue)
+    // The size to load for a cover shown this big. An unknown size (NaN) loads the whole image.
+    public static int SizeFor(double shownSize) => shownSize switch
+    {
+        <= IconSize => IconSize,
+        <= CardSize => CardSize,
+        _ => FullSize,
+    };
+
+    public static Task<BitmapImage?> GetAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size) =>
+        GetAsync(imageUrl, dispatcherQueue, size, allowFallbacks: true);
+
+    public static Task<BitmapImage?> GetExactAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size) =>
+        GetAsync(imageUrl, dispatcherQueue, size, allowFallbacks: false);
+
+    private static async Task<BitmapImage?> GetAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size, bool allowFallbacks)
     {
         if (string.IsNullOrWhiteSpace(imageUrl)) return null;
-        if (memory.TryGetValue(imageUrl, out var cached)) return cached;
-        if (inflight.TryGetValue(imageUrl, out var pending)) return await pending;
+        var key = $"{size} {imageUrl}";
+        if (memory.TryGetValue(key, out var cached))
+        {
+            newestFirst.Remove(cached);
+            newestFirst.AddFirst(cached);
+            return cached.Value.Bitmap;
+        }
+        if (inflight.TryGetValue(key, out var pending)) return await pending;
 
-        var loadTask = LoadCoreAsync(imageUrl, dispatcherQueue, allowFallbacks: true);
-        inflight[imageUrl] = loadTask;
+        var loadTask = LoadCoreAsync(imageUrl, dispatcherQueue, size, allowFallbacks);
+        inflight[key] = loadTask;
         try
         {
             var bitmap = await loadTask;
-            if (bitmap is not null) memory[imageUrl] = bitmap;
+            if (bitmap is not null) Keep(key, bitmap);
             return bitmap;
         }
         finally
         {
-            inflight.Remove(imageUrl);
+            inflight.Remove(key);
         }
     }
 
-    public static async Task<BitmapImage?> GetExactAsync(string? imageUrl, DispatcherQueue dispatcherQueue)
+    private static void Keep(string key, BitmapImage bitmap)
     {
-        if (string.IsNullOrWhiteSpace(imageUrl)) return null;
-        if (memory.TryGetValue(imageUrl, out var cached)) return cached;
-        if (inflight.TryGetValue(imageUrl, out var pending)) return await pending;
-
-        var loadTask = LoadCoreAsync(imageUrl, dispatcherQueue, allowFallbacks: false);
-        inflight[imageUrl] = loadTask;
-        try
+        if (memory.ContainsKey(key)) return;
+        var entry = new Entry(key, bitmap, (long)bitmap.PixelWidth * bitmap.PixelHeight * BytesPerPixel);
+        memory[key] = newestFirst.AddFirst(entry);
+        usedBytes += entry.Bytes;
+        while (usedBytes > MaxBytes && newestFirst.Last is { } oldest && oldest.Value != entry)
         {
-            var bitmap = await loadTask;
-            if (bitmap is not null) memory[imageUrl] = bitmap;
-            return bitmap;
-        }
-        finally
-        {
-            inflight.Remove(imageUrl);
+            newestFirst.RemoveLast();
+            memory.Remove(oldest.Value.Key);
+            usedBytes -= oldest.Value.Bytes;
         }
     }
 
-    public static void Prefetch(IEnumerable<string?> imageUrls, DispatcherQueue dispatcherQueue)
-    {
-        foreach (var imageUrl in imageUrls.Where(url => !string.IsNullOrWhiteSpace(url)).Distinct(StringComparer.OrdinalIgnoreCase).Take(24))
-            _ = GetAsync(imageUrl, dispatcherQueue);
-    }
-
-    private static async Task<BitmapImage?> LoadCoreAsync(string imageUrl, DispatcherQueue dispatcherQueue, bool allowFallbacks)
+    private static async Task<BitmapImage?> LoadCoreAsync(string imageUrl, DispatcherQueue dispatcherQueue, int size, bool allowFallbacks)
     {
         byte[]? bytes = null;
         var candidates = allowFallbacks ? ImageFallbackHelper.BuildFallbacks(imageUrl) : [imageUrl];
         foreach (var candidate in candidates)
         {
             bytes = await RemoteImageHelper.LoadBytesAsync(candidate);
-            if (bytes is not null && bytes.Length >= 32) break;
-            bytes = null;
+            if (bytes is not null) break;
         }
-        if (bytes is null || bytes.Length < 32) return null;
+        if (bytes is null) return null;
 
         var completion = new TaskCompletionSource<BitmapImage?>();
         if (!dispatcherQueue.TryEnqueue(async () =>
         {
             try
             {
-                completion.TrySetResult(await RemoteImageHelper.DecodeAsync(bytes));
+                completion.TrySetResult(await RemoteImageHelper.DecodeAsync(bytes, size));
             }
             catch
             {
@@ -83,4 +101,6 @@ internal static class ImageCache
         }
         return await completion.Task;
     }
+
+    private sealed record Entry(string Key, BitmapImage Bitmap, long Bytes);
 }

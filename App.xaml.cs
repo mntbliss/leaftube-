@@ -14,12 +14,13 @@ public partial class App : Application
 
     public App()
     {
-        InitializeComponent();
+        // Before InitializeComponent, because its own handler stops the debugger before the error is written.
         UnhandledException += (_, args) =>
         {
-            ErrorLog.Write("unhandled", args.Exception);
+            ErrorLog.Write($"unhandled {args.Message}", args.Exception);
             args.Handled = true;
         };
+        InitializeComponent();
     }
 
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)

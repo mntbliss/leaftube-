@@ -4,6 +4,9 @@ namespace leaftube.UI.Helpers;
 
 internal static class ImageFallbackHelper
 {
+    // How tall the images of LowResUrl are, at least.
+    public const int LowResHeight = 180;
+
     public static IEnumerable<string> BuildFallbacks(string? thumbnailUrl, string? href = null)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

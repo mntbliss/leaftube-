@@ -335,27 +335,6 @@ internal sealed class NativePageRenderer
         }
     }
 
-    public IEnumerable<string> PrefetchImageUrls(CatalogPage page)
-    {
-        if (!string.IsNullOrWhiteSpace(page.BannerUrl))
-            yield return page.BannerUrl;
-        if (!string.IsNullOrWhiteSpace(page.AvatarUrl))
-            yield return page.AvatarUrl;
-        foreach (var shelf in page.Shelves)
-        {
-            foreach (var card in shelf.Cards.Take(36))
-            {
-                if (!string.IsNullOrWhiteSpace(card.ThumbnailUrl))
-                    yield return card.ThumbnailUrl;
-            }
-        }
-        foreach (var track in page.Tracks.Take(24))
-        {
-            if (!string.IsNullOrWhiteSpace(track.ThumbnailUrl))
-                yield return track.ThumbnailUrl;
-        }
-    }
-
     private static UIElement CreateSearchTabs(CatalogPage page, string searchTab, Func<string, Brush> getBrush, RoutedEventHandler? searchTabHandler)
     {
         var titles = new List<string> { "all" };

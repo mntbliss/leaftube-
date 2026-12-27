@@ -111,6 +111,7 @@ public sealed partial class MainWindow : Window
     private string activePlaylistId = "";
     private string activePlaylistKey = "";
     private int playerSceneGeneration;
+    private const int OldPageFreeDelayMs = 2000;
     private bool playerRevealVideoShown;
     private bool isSwappingPlayerVideo;
     private bool isQueueAutoScrolling;
@@ -126,6 +127,7 @@ public sealed partial class MainWindow : Window
         queueUi = new QueueUiService(innerTubeCatalog);
         playlistService = new PlaylistService(innerTubeClient);
         SliderHandles.Select(settingsService.Settings.Window.SliderHandle);
+        taskbarPlayer = new TaskbarPlayerPlugin(settingsService.Settings.Window.IsTaskbarPlayerEnabled, CreateTaskbarPlayerWindow);
         InitializeComponent();
         Title = "leaftube";
         ExtendsContentIntoTitleBar = true;
@@ -133,7 +135,7 @@ public sealed partial class MainWindow : Window
         WindowChromeHelper.RemoveTopGap(this);
         HoverMotionRegistry.Reload();
         HoverMotionRegistry.Select(settingsService.Settings.Window.HoverMotion);
-        _ = ApplyThemeAsync(settingsService.Settings.Window.Theme);
+        ApplyTheme(settingsService.Settings.Window.Theme);
         ApplyFont(settingsService.Settings.Window.FontFamily);
         ApplyDefaultPlayerArt();
         StartWaveMotion();
@@ -245,7 +247,7 @@ public sealed partial class MainWindow : Window
         playerService.RememberVolume(settingsService.Settings.YoutubeMusic.VolumeLevel, settingsService.Settings.YoutubeMusic.IsMuted);
         await playerService.SetVolumeAsync(settingsService.Settings.YoutubeMusic.VolumeLevel);
         await playerService.SetMutedAsync(settingsService.Settings.YoutubeMusic.IsMuted);
-        await pluginHost.LoadAsync(settingsService.Settings.DiscordRichPresence, YoutubeWebView);
+        await pluginHost.LoadAsync([new DiscordPlugin(settingsService.Settings.DiscordRichPresence), taskbarPlayer], YoutubeWebView);
         discordService = (pluginHost.Find("discord") as DiscordPlugin)?.Service;
         RenderPluginList();
 
@@ -540,7 +542,8 @@ public sealed partial class MainWindow : Window
         playbackClock.Set(nowPlaying.PositionSeconds, nowPlaying.DurationSeconds, isRunning: !nowPlaying.IsPaused && !nowPlaying.IsWaiting);
         DurationText.Text = FormatTime(nowPlaying.DurationSeconds);
         ShowPosition();
-        if (!playerBarController.IsVolumeDragging && playerService is not null)
+        ShowTaskbarPlayer(nowPlaying);
+        if (!playerBarController.IsVolumeDragging && !taskbarPlayer.IsVolumeDragging && playerService is not null)
         {
             SetSlider(VolumeSlider, playerService.LastVolumeLevel);
             SetSlider(SettingsVolumeSlider, playerService.LastVolumeLevel);
@@ -742,16 +745,24 @@ public sealed partial class MainWindow : Window
         MotionHelper.Reset(PageHost);
         if (animate) MotionHelper.SlidePageIn(PageHost);
         FontHelper.Apply(NativePageContent, settingsService.Settings.Window.FontFamily);
-        ImageCache.Prefetch(nativePageRenderer.PrefetchImageUrls(page), DispatcherQueue);
         if (!ShouldShowWebViewSurface())
             SetWebViewHostMode(WebViewHostMode.Hidden);
+        _ = FreeOldPagesAsync(generation);
+    }
+
+    // .NET does not see how much memory the covers and cards of a closed page use, so on its own it frees them much too late.
+    private async Task FreeOldPagesAsync(int generation)
+    {
+        await Task.Delay(OldPageFreeDelayMs);
+        if (generation == pageLoadGeneration)
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false);
     }
 
     private async Task WaitForFirstImagesAsync(CatalogPage page)
     {
         var urls = nativePageRenderer.FirstVisibleImageUrls(page).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
         if (urls.Count == 0) return;
-        var loads = urls.Select(url => ImageCache.GetAsync(url, DispatcherQueue)).ToArray();
+        var loads = urls.Select(url => ImageCache.GetExactAsync(ImageFallbackHelper.LowResUrl(url), DispatcherQueue, ImageCache.SizeFor(HomeShelfRenderer.CardArtSize))).ToArray();
         if (string.Equals(page.Kind, "search", StringComparison.OrdinalIgnoreCase)) return;
         await Task.WhenAny(Task.WhenAll(loads), Task.Delay(900));
     }
@@ -1854,21 +1865,18 @@ public sealed partial class MainWindow : Window
         FontHelper.Apply(NativePageContent, settingsService.Settings.Window.FontFamily);
     }
 
-    private async Task ApplyThemeAsync(string themeId)
+    private void ApplyTheme(string themeId)
     {
         ThemeService.Apply(themeId);
         settingsService.Settings.Window.Theme = ThemeService.Current.Id;
         ThemeIcon.Icon = ThemeService.IsDark ? "theme-dark" : "theme";
         ThemeService.ApplyElementTheme(ThemeRevealHost);
+        taskbarPlayer.ApplyTheme();
         ApplyVideoThemeCorners();
         ApplyTitleBarButtonColors();
         ApplyWebViewBackground();
         if (isWebViewReady)
             _ = pluginHost.NotifyNativeEventAsync("theme", JsonSerializer.Serialize(new { theme = ThemeService.Current.Id }));
-        if (currentPage is not null && !isLoginVisible)
-            await ShowCatalogPageAsync(currentPage, animate: false);
-        if (isPlayerPageVisible && lastQueueTracks.Count > 0)
-            RenderQueue(lastQueueTracks.ToList(), force: true);
     }
 
     private void ApplyTitleBarButtonColors()
@@ -1911,7 +1919,7 @@ public sealed partial class MainWindow : Window
         try
         {
             await MotionHelper.RevealCircleAsync(RootGrid, expand: false);
-            await ApplyThemeAsync(themeName);
+            ApplyTheme(themeName);
             RenderLookLists();
             FontHelper.Apply(RootGrid, settingsService.Settings.Window.FontFamily);
             settingsService.Save();
@@ -1927,7 +1935,6 @@ public sealed partial class MainWindow : Window
         finally
         {
             isThemeRevealAnimating = false;
-            // Redrawing the page in the new colors hides the whole video, not only its windows.
             ShowPlayerVideoIfReady();
             if (ShouldShowWebViewSurface())
                 ShowVideoWindows();
@@ -1961,6 +1968,7 @@ public sealed partial class MainWindow : Window
     private void QuitApp()
     {
         App.IsQuitting = true;
+        taskbarPlayer.Close();
         if (lastNowPlaying is not null) lastNowPlaying.PositionSeconds = playbackClock.PositionSeconds;
         lastPlayedStore.Track(lastNowPlaying);
         trayService?.Dispose();
@@ -1990,6 +1998,7 @@ public sealed partial class MainWindow : Window
         discordService?.Dispose();
         mediaControlsService?.Dispose();
         videoCornerOverlay.Dispose();
+        taskbarPlayer.Close();
     }
 
     private void OnHomeClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(() => OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: true));
@@ -2403,12 +2412,15 @@ public sealed partial class MainWindow : Window
         ShowRepeatMode();
         settingsService.Save();
     }
-    private async void OnMuteClicked(object sender, RoutedEventArgs e)
+    private async void OnMuteClicked(object sender, RoutedEventArgs e) => await ToggleMuteAsync();
+
+    private async Task ToggleMuteAsync()
     {
         if (playerService is null) return;
         var nextMuted = !playerService.LastMuted;
         await playerService.SetMutedAsync(nextMuted);
         MuteIcon.Icon = nextMuted ? "unmute" : "mute";
+        taskbarPlayer.ShowState(PlayPauseIcon.Icon, MuteIcon.Icon);
         settingsService.Settings.YoutubeMusic.IsMuted = nextMuted;
         settingsService.Save();
     }
@@ -2496,7 +2508,7 @@ public sealed partial class MainWindow : Window
         }
         accountAvatarUrl = avatarUrl;
         if (AccountAvatar.Visibility == Visibility.Visible && AccountAvatar.Background is ImageBrush) return;
-        var bitmap = await ImageCache.GetAsync(avatarUrl, DispatcherQueue);
+        var bitmap = await ImageCache.GetAsync(avatarUrl, DispatcherQueue, ImageCache.SizeFor(AccountAvatar.Height));
         if (bitmap is null) return;
         AccountAvatar.Background = new ImageBrush { ImageSource = bitmap, Stretch = Stretch.UniformToFill };
         AccountAvatar.Visibility = Visibility.Visible;
@@ -2587,6 +2599,11 @@ public sealed partial class MainWindow : Window
                     settingsService.Save();
                     lastDiscordPresenceKey = "";
                     _ = UpdateDiscordPresenceIfChangedAsync(lastNowPlaying);
+                }
+                else if (plugin.Id == TaskbarPlayerPlugin.PluginId)
+                {
+                    settingsService.Settings.Window.IsTaskbarPlayerEnabled = toggle.IsOn;
+                    settingsService.Save();
                 }
             };
             PluginListHost.Children.Add(toggle);
@@ -2729,6 +2746,7 @@ public sealed partial class MainWindow : Window
         settingsService.Save();
         RenderHandleList();
         LeafIcon.RebuildHandles(RootGrid);
+        taskbarPlayer.RebuildHandle();
     }
 
     private void OnHoverMotionChoiceClicked(object sender, RoutedEventArgs e)
@@ -3050,10 +3068,13 @@ public sealed partial class MainWindow : Window
     }
 
     // The waves move only while someone can see them and there is something to show.
-    private bool IsMotionNeeded() =>
-        AppWindow.IsVisible
-        && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized }
-        && (playbackClock.IsRunning || SettingsOverlay.Visibility == Visibility.Visible);
+    private bool IsMotionNeeded()
+    {
+        if (taskbarPlayer.IsShown && playbackClock.IsRunning) return true;
+        return AppWindow.IsVisible
+            && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized }
+            && (playbackClock.IsRunning || SettingsOverlay.Visibility == Visibility.Visible);
+    }
 
     private void UpdateMotion()
     {
@@ -3076,6 +3097,7 @@ public sealed partial class MainWindow : Window
     {
         waveBarRenderer.Draw(ProgressWaveCanvas, ProgressWaveTrack, ProgressWaveFill, ProgressHandle, ProgressSlider.Value);
         waveBarRenderer.Draw(VolumeWaveCanvas, VolumeWaveTrack, VolumeWaveFill, VolumeHandle, VolumeSlider.Value);
+        taskbarPlayer.DrawVolume(waveBarRenderer, VolumeSlider.Value);
         if (SettingsOverlay.Visibility != Visibility.Visible) return;
         DrawSettingsWave(SettingsWaveTop, SettingsWaveTopPath, settingsWavePhase);
         DrawSettingsWave(SettingsWaveMid, SettingsWaveMidPath, settingsWavePhase + 0.8);

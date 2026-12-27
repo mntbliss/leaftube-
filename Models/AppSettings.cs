@@ -53,7 +53,8 @@ public sealed class WindowSettings
     public string Theme { get; set; } = "light";
     public string FontFamily { get; set; } = "Outfit";
     public string HoverMotion { get; set; } = "scale";
-    public string SliderHandle { get; set; } = "leaf";
+    public string SliderHandle { get; set; } = "petal-4";
+    public bool IsTaskbarPlayerEnabled { get; set; } = true;
 }
 
 public sealed class DiscordRichPresenceSettings

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.UI.Xaml.Controls;
-using leaftube.Models;
 
 namespace leaftube.Plugins;
 
@@ -10,12 +9,14 @@ public sealed class PluginHost
 
     public IReadOnlyList<ILeafPlugin> Plugins => plugins;
 
-    public async Task LoadAsync(DiscordRichPresenceSettings discordSettings, WebView2 webView)
+    public async Task LoadAsync(IEnumerable<ILeafPlugin> builtInPlugins, WebView2 webView)
     {
         plugins.Clear();
-        var discordPlugin = new DiscordPlugin(discordSettings);
-        plugins.Add(discordPlugin);
-        await discordPlugin.StartAsync();
+        foreach (var plugin in builtInPlugins)
+        {
+            plugins.Add(plugin);
+            await plugin.StartAsync();
+        }
 
         foreach (var folder in EnumeratePluginFolders())
         {

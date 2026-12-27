@@ -34,7 +34,7 @@
 
   <ItemGroup>
     <Content Include="Core\Playback\Injections\**\*" Link="Injections\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="plugins\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="plugins\**\*" Exclude="plugins\**\*.cs;plugins\**\*.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="configs\settings-defaults.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -11,10 +11,21 @@ internal static partial class ThemeService
     private const double DefaultVideoCornerRadius = 28;
     private const double DefaultInactiveGrayscalePercent = 50;
 
+    private const byte FadeEndAlpha = 230;
+    private const byte BadgeAlpha = 210;
+
     private static ResourceDictionary? brushes;
 
     public static ThemeChoice Current { get; private set; } = new(ThemeCatalog.LightId, ThemeCatalog.LightId, ThemeCatalog.LightId, "");
     public static bool IsDark => Current.BaseId == ThemeCatalog.DarkId;
+    // See-through forms of the overlay color. Cards share them too, so a theme change does not have to build the page again.
+    public static LinearGradientBrush OverlayFade { get; } = new()
+    {
+        StartPoint = new Windows.Foundation.Point(0.5, 0),
+        EndPoint = new Windows.Foundation.Point(0.5, 1),
+        GradientStops = { new GradientStop { Offset = 0 }, new GradientStop { Offset = 1 } },
+    };
+    public static SolidColorBrush OverlayBadge { get; } = new();
     public static double VideoCornerRadius { get; private set; } = DefaultVideoCornerRadius;
 
     public static void Apply(string? themeId)
@@ -28,6 +39,10 @@ internal static partial class ThemeService
             foreach (var brushKey in token.FollowingBrushKeys.Prepend(token.BrushKey))
                 GetBrush(brushKey).Color = color;
         }
+
+        OverlayFade.GradientStops[0].Color = GetColor("LeafOverlayBrush", alpha: 0);
+        OverlayFade.GradientStops[1].Color = GetColor("LeafOverlayBrush", FadeEndAlpha);
+        OverlayBadge.Color = GetColor("LeafOverlayBrush", BadgeAlpha);
 
         var inactive = GetBrush("LeafButtonInactiveBrush");
         inactive.Color = ToGrayscale(inactive.Color, ReadPercent(values, ThemeTokens.InactiveGrayscale, DefaultInactiveGrayscalePercent) / 100);
