@@ -31,11 +31,11 @@ internal static class InnerTubeParser
 
         page.Tabs =
         [
-            new CatalogTab { Title = "All", Selected = string.Equals(tab, "all", StringComparison.OrdinalIgnoreCase) },
-            new CatalogTab { Title = "Songs", Selected = string.Equals(tab, "songs", StringComparison.OrdinalIgnoreCase) },
-            new CatalogTab { Title = "Videos", Selected = string.Equals(tab, "videos", StringComparison.OrdinalIgnoreCase) },
-            new CatalogTab { Title = "Albums", Selected = string.Equals(tab, "albums", StringComparison.OrdinalIgnoreCase) },
-            new CatalogTab { Title = "Artists", Selected = string.Equals(tab, "artists", StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = "all", Selected = string.Equals(tab, "all", StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = "songs", Selected = string.Equals(tab, "songs", StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = "videos", Selected = string.Equals(tab, "videos", StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = "albums", Selected = string.Equals(tab, "albums", StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = "artists", Selected = string.Equals(tab, "artists", StringComparison.OrdinalIgnoreCase) },
         ];
         return page;
     }

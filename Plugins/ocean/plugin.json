@@ -1,0 +1,9 @@
+{
+  "id": "ocean",
+  "name": "ocean",
+  "version": "1.0.0",
+  "enabledByDefault": false,
+  "kind": "theme",
+  "base": "dark",
+  "theme": "theme.css"
+}

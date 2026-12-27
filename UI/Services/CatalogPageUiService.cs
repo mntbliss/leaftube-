@@ -8,8 +8,6 @@ internal sealed class CatalogPageUiService
 {
     private readonly NativePageRenderer renderer = new();
 
-    public NativePageRenderer Renderer => renderer;
-
     public void ShowSkeleton(StackPanel host, Func<string, Brush> getBrush) =>
         renderer.RenderSkeleton(host, getBrush);
 

@@ -14,12 +14,6 @@ internal static class YoutubeUrlHelper
             || url.Contains("list=OLAK", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static bool IsAlbumBrowseUrl(string? url) =>
-        !string.IsNullOrWhiteSpace(url) && url.Contains("/browse/MPRE", StringComparison.OrdinalIgnoreCase);
-
-    public static bool IsAlbumPlaylistUrl(string? url) =>
-        !string.IsNullOrWhiteSpace(url) && url.Contains("list=OLAK", StringComparison.OrdinalIgnoreCase);
-
     public static bool IsRegularYoutubeUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) || IsYoutubeMusicUrl(url)) return false;
@@ -54,29 +48,6 @@ internal static class YoutubeUrlHelper
         {
             return url.Trim();
         }
-    }
-
-    public static string ChannelHrefFromId(string? channelId)
-    {
-        if (string.IsNullOrWhiteSpace(channelId)) return "";
-        var id = channelId.Trim();
-        if (id.StartsWith("browse/", StringComparison.OrdinalIgnoreCase))
-            id = id["browse/".Length..];
-        return id.StartsWith("UC", StringComparison.OrdinalIgnoreCase)
-            ? "https://music.youtube.com/browse/" + id
-            : "";
-    }
-
-    public static bool IsAllowedBrowseUrl(string? url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return false;
-        return url.Contains("youtube.com", StringComparison.OrdinalIgnoreCase)
-            || url.Contains("youtu.be", StringComparison.OrdinalIgnoreCase)
-            || url.Contains("google.com", StringComparison.OrdinalIgnoreCase)
-            || url.Contains("googleapis.com", StringComparison.OrdinalIgnoreCase)
-            || url.Contains("gstatic.com", StringComparison.OrdinalIgnoreCase)
-            || url.Contains("ggpht.com", StringComparison.OrdinalIgnoreCase)
-            || url.Contains("ytimg.com", StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool IsAllowedSessionUrl(string? url, bool allowLogin)

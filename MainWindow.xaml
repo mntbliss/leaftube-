@@ -92,13 +92,13 @@
                 BorderBrush="{ThemeResource LeafBorderBrush}"
                 BorderThickness="0,0,1,0">
                 <StackPanel Padding="0,10" HorizontalAlignment="Center">
-                    <Button x:Name="HomeRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnHomeClicked" ToolTipService.ToolTip="Home">
+                    <Button x:Name="HomeRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnHomeClicked" ToolTipService.ToolTip="home">
                         <local:LeafIcon Icon="home" IconSize="22" />
                     </Button>
-                    <Button x:Name="ExploreRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnExploreClicked" ToolTipService.ToolTip="Explore">
+                    <Button x:Name="ExploreRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnExploreClicked" ToolTipService.ToolTip="explore">
                         <local:LeafIcon Icon="recommendations" IconSize="22" />
                     </Button>
-                    <Button x:Name="LibraryRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnLibraryClicked" ToolTipService.ToolTip="Library" Visibility="Collapsed">
+                    <Button x:Name="LibraryRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnLibraryClicked" ToolTipService.ToolTip="library" Visibility="Collapsed">
                         <local:LeafIcon Icon="saved" IconSize="22" />
                     </Button>
                     <Button
@@ -118,7 +118,7 @@
                             <local:LeafIcon x:Name="AccountFallbackIcon" Icon="signin" IconSize="16" />
                         </Grid>
                     </Button>
-                    <Button x:Name="SettingsRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnSettingsClicked" ToolTipService.ToolTip="Settings">
+                    <Button x:Name="SettingsRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnSettingsClicked" ToolTipService.ToolTip="settings">
                         <local:LeafIcon Icon="settings" IconSize="22" />
                     </Button>
                 </StackPanel>
@@ -302,42 +302,42 @@
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="theme" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
                                     <StackPanel x:Name="ThemeListHost" Spacing="6" />
-                                    <TextBlock Text="Chooses the app colors." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="chooses the app colors." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="font" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
                                     <StackPanel x:Name="FontListHost" Spacing="6" />
-                                    <TextBlock Text="Chooses Outfit or Manrope for the native shell." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="chooses outfit or manrope for the native shell." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="hover" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
                                     <StackPanel x:Name="HoverMotionListHost" Spacing="6" />
-                                    <TextBlock Text="Chooses the card hover motion, including motion plugins." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="chooses the card hover motion, including motion plugins." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsHomePanel" Spacing="12" Visibility="Collapsed">
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="greeting" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
                                     <TextBox x:Name="GreetingBox" LostFocus="OnGreetingLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
-                                    <TextBlock Text="Sets the logged-in home title, and {user} becomes the account name." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="sets the logged-in home title, and {user} becomes the account name." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <ToggleSwitch x:Name="ShowHomePlaylistsToggle" Header="home playlists" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnShowHomePlaylistsToggled" />
-                                    <TextBlock Text="Shows or hides the playlist strip beside the avatar." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="shows or hides the playlist strip beside the avatar." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsPlayerPanel" Spacing="12" Visibility="Collapsed">
                                 <StackPanel Spacing="2">
-                                    <ToggleSwitch x:Name="VideoModeToggle" Header="Priority" OnContent="video" OffContent="audio" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnVideoModeToggled" />
-                                    <TextBlock Text="Chooses video or audio when a track has a video." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <ToggleSwitch x:Name="VideoModeToggle" Header="priority" OnContent="video" OffContent="audio" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnVideoModeToggled" />
+                                    <TextBlock Text="chooses video or audio when a track has a video." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <ToggleSwitch x:Name="AutoplaySettingsToggle" Header="autoplay" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnAutoplaySettingsToggled" />
-                                    <TextBlock Text="Continues to the next track when the current one ends." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="continues to the next track when the current one ends." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <ToggleSwitch x:Name="QueueAutoscrollToggle" Header="autoscroll" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnQueueAutoscrollToggled" />
-                                    <TextBlock Text="Follows the current track, then waits after a manual scroll." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="follows the current track, then waits after a manual scroll." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <Grid>
@@ -345,68 +345,68 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="48" />
                                         </Grid.ColumnDefinitions>
-                                        <Slider x:Name="QueueAutoscrollResumeSlider" Minimum="5" Maximum="120" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnQueueAutoscrollResumeChanged" />
-                                        <TextBlock x:Name="QueueAutoscrollResumeText" Grid.Column="1" Text="5s" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                        <Slider x:Name="QueueAutoscrollResumeSlider" Header="autoscroll delay" Minimum="5" Maximum="120" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnQueueAutoscrollResumeChanged" />
+                                        <TextBlock x:Name="QueueAutoscrollResumeText" Grid.Column="1" Text="5s" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
                                     </Grid>
-                                    <TextBlock Text="Sets how long queue autoscroll waits after you scroll." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="sets how long queue autoscroll waits after you scroll." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <Canvas x:Name="SettingsWaveMid" Height="18" HorizontalAlignment="Stretch" IsHitTestVisible="False">
                                     <Path x:Name="SettingsWaveMidPath" Stroke="{ThemeResource LeafAccentBrush}" StrokeThickness="2" Opacity="0.8" />
                                 </Canvas>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="SettingsVolumeSlider" Minimum="0" Maximum="1" StepFrequency="0.01" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnVolumeChanged" />
-                                    <TextBlock Text="Sets playback loudness." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <Slider x:Name="SettingsVolumeSlider" Header="volume" Minimum="0" Maximum="1" StepFrequency="0.01" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnVolumeChanged" />
+                                    <TextBlock Text="sets playback loudness." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="SongSaveSlider" Minimum="0" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnSongSaveIntervalChanged" />
+                                    <Slider x:Name="SongSaveSlider" Header="save song time" Minimum="0" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnSongSaveIntervalChanged" />
                                     <TextBlock x:Name="SongSaveText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="UiSoundVolumeSlider" Minimum="0" Maximum="1" StepFrequency="0.01" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnUiSoundVolumeChanged" />
-                                    <TextBlock Text="Sets click and type sounds." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <Slider x:Name="UiSoundVolumeSlider" Header="click sounds" Minimum="0" Maximum="1" StepFrequency="0.01" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnUiSoundVolumeChanged" />
+                                    <TextBlock Text="sets click and type sounds." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsPluginsPanel" Spacing="12" Visibility="Collapsed">
-                                <TextBlock Text="Turns each installed plugin on or off." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                <TextBlock Text="turns each installed plugin on or off." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 <StackPanel x:Name="PluginListHost" Spacing="8" />
                             </StackPanel>
                             <StackPanel x:Name="SettingsDiscordPanel" Spacing="12" Visibility="Collapsed">
                                 <StackPanel Spacing="2">
                                     <ToggleSwitch x:Name="DiscordEnabledToggle" Header="discord" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnDiscordEnabledToggled" />
-                                    <TextBlock Text="Shows the current track in Discord rich presence." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="shows the current track in discord rich presence." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBox x:Name="DiscordWatchTextBox" Header="watch button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
                                     <TextBox x:Name="DiscordListenTextBox" Header="listen button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
                                     <TextBox x:Name="DiscordCustomTextBox" Header="custom button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
                                     <TextBox x:Name="DiscordCustomUrlBox" Header="custom url" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
-                                    <TextBlock Text="Sets the presence button labels and the extra link." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="sets the presence button labels and the extra link." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsDeveloperPanel" Spacing="12" Visibility="Collapsed">
                                 <StackPanel Spacing="2">
                                     <ToggleSwitch x:Name="DeveloperConsoleToggle" Header="developer console" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnDeveloperConsoleToggled" />
-                                    <TextBlock Text="Turns on WebView developer tools for the next session start." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="turns on webview developer tools for the next session start." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="ResyncSlider" Minimum="5" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnResyncChanged" />
+                                    <Slider x:Name="ResyncSlider" Header="player check" Minimum="5" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnResyncChanged" />
                                     <TextBlock x:Name="ResyncText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="CacheStaleSlider" Minimum="1" Maximum="120" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnCacheStaleChanged" />
-                                    <TextBlock x:Name="CacheStaleText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" Text="Page cache stale minutes." />
+                                    <Slider x:Name="CacheStaleSlider" Header="page cache" Minimum="1" Maximum="120" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnCacheStaleChanged" />
+                                    <TextBlock x:Name="CacheStaleText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="KeepAliveSlider" Minimum="4" Maximum="60" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnKeepAliveChanged" />
-                                    <TextBlock x:Name="KeepAliveText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" Text="Keep-alive interval." />
+                                    <Slider x:Name="KeepAliveSlider" Header="keep-alive" Minimum="4" Maximum="60" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnKeepAliveChanged" />
+                                    <TextBlock x:Name="KeepAliveText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <Button x:Name="ClearCacheButton" Content="clear page cache" Click="OnClearCacheClicked" HorizontalAlignment="Left" Foreground="{ThemeResource LeafTextBrush}" />
-                                    <TextBlock Text="Drops saved pages so the next open reads them again." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="drops saved pages so the next open reads them again." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <TextBlock Text="last InnerTube response" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
-                                    <TextBlock x:Name="InnerTubeDumpText" Text="No catalog request yet." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    <TextBlock Text="last innertube response" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <TextBlock x:Name="InnerTubeDumpText" Text="no catalog request yet." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                 </StackPanel>
                             </StackPanel>
                             <Canvas x:Name="SettingsWaveBottom" Height="18" HorizontalAlignment="Stretch" IsHitTestVisible="False">

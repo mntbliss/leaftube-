@@ -67,9 +67,9 @@ public sealed class MediaControlsService : IDisposable
             var hwnd = WindowInterop.GetHwnd(window);
             var buttons = new[]
             {
-                CreateThumbButton(1, "Previous"),
-                CreateThumbButton(2, "Play/Pause"),
-                CreateThumbButton(3, "Next"),
+                CreateThumbButton(1, "previous"),
+                CreateThumbButton(2, "play / pause"),
+                CreateThumbButton(3, "next"),
             };
             taskbarList.ThumbBarAddButtons(hwnd, (uint)buttons.Length, buttons);
             isThumbnailReady = true;

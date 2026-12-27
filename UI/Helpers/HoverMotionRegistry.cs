@@ -6,47 +6,32 @@ namespace leaftube.UI.Helpers;
 internal static class HoverMotionRegistry
 {
     private static readonly Dictionary<string, HoverMotionProfile> profiles = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<HoverMotionKind, HoverMotionProfile> builtIn = new()
+    private static readonly HoverMotionProfile scale = new()
     {
-        [HoverMotionKind.Parabola] = new HoverMotionProfile
-        {
-            Id = "parabola",
-            Name = "parabola",
-            Lift = 10,
-            Scale = 1,
-            Rotation = 0,
-            DurationMs = 720,
-            Easing = "parabola",
-        },
-        [HoverMotionKind.Arc] = new HoverMotionProfile
-        {
-            Id = "arc",
-            Name = "arc",
-            Lift = 0,
-            Scale = 1.03,
-            Rotation = 3.5,
-            DurationMs = 680,
-            Easing = "arc",
-        },
-        [HoverMotionKind.Scale] = new HoverMotionProfile
-        {
-            Id = "scale",
-            Name = "scale",
-            Lift = 0,
-            Scale = 1.06,
-            Rotation = 0,
-            DurationMs = 640,
-            Easing = "smooth",
-        },
+        Id = "scale",
+        Name = "scale",
+        Scale = 1.06,
+        DurationMs = 640,
+        Easing = "smooth",
     };
+    private static readonly HoverMotionProfile arc = new()
+    {
+        Id = "arc",
+        Name = "arc",
+        Scale = 1.03,
+        Rotation = 3.5,
+        DurationMs = 680,
+        Easing = "arc",
+    };
+    private static readonly HoverMotionProfile[] builtIn = [scale, arc];
 
-    public static HoverMotionProfile Current { get; private set; } = builtIn[HoverMotionKind.Parabola];
+    public static HoverMotionProfile Current { get; private set; } = scale;
 
     public static void Reload()
     {
         profiles.Clear();
-        foreach (var pair in builtIn)
-            profiles[pair.Value.Id] = pair.Value;
+        foreach (var profile in builtIn)
+            profiles[profile.Id] = profile;
 
         foreach (var folder in EnumeratePluginFolders())
         {
@@ -61,7 +46,7 @@ internal static class HoverMotionRegistry
                 });
                 if (manifest is null || string.IsNullOrWhiteSpace(manifest.Id)) continue;
                 if (!string.Equals(manifest.Kind, "motion", StringComparison.OrdinalIgnoreCase)) continue;
-                if (profiles.ContainsKey(manifest.Id) && builtIn.Values.Any(profile => string.Equals(profile.Id, manifest.Id, StringComparison.OrdinalIgnoreCase)))
+                if (builtIn.Any(profile => string.Equals(profile.Id, manifest.Id, StringComparison.OrdinalIgnoreCase)))
                     continue;
                 var hover = JsonSerializer.Deserialize<HoverMotionProfile>(File.ReadAllText(hoverPath), new JsonSerializerOptions
                 {
@@ -94,7 +79,7 @@ internal static class HoverMotionRegistry
             Current = profile;
             return;
         }
-        Current = builtIn[HoverMotionKind.Parabola];
+        Current = scale;
     }
 
     private static IEnumerable<string> EnumeratePluginFolders()

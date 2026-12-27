@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 
-namespace leaftube.Legacy.Scrape;
+namespace leaftube.Core.Playback;
 
 public sealed class WebViewInjectionService
 {
@@ -13,7 +13,6 @@ public sealed class WebViewInjectionService
         injectionsDirectory = Path.Combine(AppContext.BaseDirectory, "Injections");
     }
 
-    public bool IsDarkTheme { get; set; }
     public bool IsVideoSurfaceEnabled { get; set; }
     public bool IsVideoModeWanted { get; set; }
 

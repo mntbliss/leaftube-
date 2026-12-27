@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Microsoft.UI.Xaml.Controls;
 
-namespace leaftube.Legacy.Scrape;
+namespace leaftube.Core.Playback;
 
 // Clicks save, like, subscribe and reorder on the YouTube Music page. To be replaced by InnerTube requests.
 internal sealed class PageActionService

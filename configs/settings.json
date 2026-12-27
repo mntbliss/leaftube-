@@ -9,7 +9,7 @@
     "height": 800,
     "minWidth": 960,
     "minHeight": 640,
-    "theme": "dark",
+    "theme": "strawberry",
     "fontFamily": "Outfit",
     "hoverMotion": "scale"
   },
@@ -17,7 +17,6 @@
     "isEnabledByDefault": true,
     "applicationId": "1423945613116051586",
     "largeImageKeyListening": "leaf_listening",
-    "presenceUpdateIntervalMs": 5000,
     "watchButtonText": "watch \uD83C\uDF43",
     "listenButtonText": "listen \uD83C\uDF43",
     "customButtonText": "download \uD83C\uDF3F",

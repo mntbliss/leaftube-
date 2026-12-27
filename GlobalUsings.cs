@@ -9,7 +9,6 @@ global using leaftube.Core.Discord;
 global using leaftube.Core.Tray;
 global using leaftube.Core.MediaControls;
 global using leaftube.Core.Links;
-global using leaftube.Legacy.Scrape;
 global using leaftube.Models;
 global using leaftube.Plugins;
 global using leaftube.UI.Theming;

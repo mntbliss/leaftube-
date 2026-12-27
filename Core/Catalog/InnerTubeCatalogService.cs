@@ -14,8 +14,6 @@ internal sealed class InnerTubeCatalogService
         this.client = client;
     }
 
-    public InnerTubeClient Client => client;
-
     public async Task<CatalogPage> LoadPageAsync(string url, string searchTab = "all")
     {
         url = YoutubeUrlHelper.CanonicalizeHref(url);

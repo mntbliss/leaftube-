@@ -23,7 +23,7 @@ Each plugin folder needs `plugin.json`:
 2. In `plugin.json` set your own `id` and `name`, and `base` to `light` or `dark`.
 3. Change the colors in `theme.css`, then open settings > look and pick the theme.
 
-Every theme uses the same names, and the built-in `light` and `dark` folders are made the same way. A name you leave out comes from the base theme. After changing the active theme's file, pick another theme and come back to see it.
+Every theme uses the same names, and the built-in themes (`light`, `dark`, `strawberry`, `coffee`, `ocean`, `jungle rain`) are made the same way. A name you leave out comes from the base theme. After changing the active theme's file, pick another theme and come back to see it.
 
 | Name | Colors |
 |------|--------|
@@ -45,4 +45,16 @@ Colors are `#RRGGBB`, or `#RRGGBBAA` to make them see-through.
 
 ## Make a hover motion
 
-Motion plugins use `"kind": "motion"` and a `hover.json` file with lift, scale, rotation, durationMs, and easing (`parabola`, `arc`, or `smooth`). Copy `motion-drift`, edit the numbers, and drop the folder in `plugins` or `%LOCALAPPDATA%\leaftube\plugins`.
+The app comes with `scale` and `arc`. To add your own, make a folder in `%LOCALAPPDATA%\leaftube\plugins` with a `plugin.json` that has `"kind": "motion"`, and a `hover.json`:
+
+```json
+{
+  "lift": 0,
+  "scale": 1.04,
+  "rotation": 2,
+  "durationMs": 640,
+  "easing": "smooth"
+}
+```
+
+`easing` is `smooth` or `arc`.

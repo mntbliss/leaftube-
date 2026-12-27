@@ -14,13 +14,12 @@
     "minWidth": 960,
     "minHeight": 640,
     "theme": "light",
-    "hoverMotion": "parabola"
+    "hoverMotion": "scale"
   },
   "discordRichPresence": {
     "isEnabledByDefault": true,
     "applicationId": "1423945613116051586",
     "largeImageKeyListening": "leaf_listening",
-    "presenceUpdateIntervalMs": 5000,
     "watchButtonText": "watch 🍃",
     "listenButtonText": "listen 🍃",
     "customButtonText": "download 🌿",

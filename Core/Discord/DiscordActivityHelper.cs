@@ -5,6 +5,12 @@ namespace leaftube.Core.Discord;
 
 public static class DiscordActivityHelper
 {
+    // Longer texts make Discord refuse the whole update.
+    private const int MaxTextLength = 128;
+    private const int MaxButtonLabelLength = 32;
+    private const int MaxButtonUrlLength = 512;
+    private const string PausedSuffix = " · paused";
+
     public static DiscordActivity? BuildDiscordActivity(NowPlaying? nowPlaying, DiscordRichPresenceSettings options)
     {
         if (nowPlaying is null) return null;
@@ -32,9 +38,9 @@ public static class DiscordActivityHelper
         var activity = new DiscordActivity
         {
             Details = "₊˚✧ ◡◠◡◜🌺◝◡◠◡ ✧˚₊",
-            State = nowPlaying.IsPaused ? stateText + " · paused" : stateText,
+            State = nowPlaying.IsPaused ? Shorten(stateText, MaxTextLength - PausedSuffix.Length) + PausedSuffix : Shorten(stateText, MaxTextLength),
             LargeImageKey = largeImageKey,
-            LargeImageText = string.IsNullOrWhiteSpace(nowPlaying.Channel) ? options.IdleLargeImageText : nowPlaying.Channel,
+            LargeImageText = LargeTextFor(nowPlaying, options),
             StartTimestamp = nowPlaying.IsPaused ? 0 : startTimestamp,
             EndTimestamp = !nowPlaying.IsPaused && durationSeconds > 0 ? startTimestamp + (long)Math.Ceiling(durationSeconds) : 0,
             IsPaused = nowPlaying.IsPaused,
@@ -44,22 +50,34 @@ public static class DiscordActivityHelper
         var leafWatchUrl = DeepLinkHelper.BuildLeafDeepLinkFromWatchUrl(watchUrl, safePosition);
         if (!string.IsNullOrEmpty(leafWatchUrl))
         {
-            buttons.Add(new DiscordActivityButton
-            {
-                Label = nowPlaying.IsVideo ? options.WatchButtonText : options.ListenButtonText,
-                Url = leafWatchUrl,
-            });
+            AddButton(buttons, nowPlaying.IsVideo ? options.WatchButtonText : options.ListenButtonText, leafWatchUrl);
         }
-        if (!string.IsNullOrWhiteSpace(options.CustomButtonText) && !string.IsNullOrWhiteSpace(options.CustomButtonUrl))
-        {
-            buttons.Add(new DiscordActivityButton
-            {
-                Label = options.CustomButtonText,
-                Url = options.CustomButtonUrl,
-            });
-        }
+        AddButton(buttons, options.CustomButtonText, options.CustomButtonUrl);
         if (buttons.Count > 0) activity.Buttons = buttons;
         return activity;
+    }
+
+    private static string? LargeTextFor(NowPlaying nowPlaying, DiscordRichPresenceSettings options)
+    {
+        var text = string.IsNullOrWhiteSpace(nowPlaying.Channel) ? options.IdleLargeImageText : nowPlaying.Channel;
+        text = Shorten(text?.Trim() ?? "", MaxTextLength);
+        return text.Length >= 2 ? text : null;
+    }
+
+    private static void AddButton(List<DiscordActivityButton> buttons, string? label, string? url)
+    {
+        if (string.IsNullOrWhiteSpace(label) || string.IsNullOrWhiteSpace(url)) return;
+        if (url.Length > MaxButtonUrlLength || !Uri.TryCreate(url, UriKind.Absolute, out _)) return;
+        buttons.Add(new DiscordActivityButton { Label = Shorten(label.Trim(), MaxButtonLabelLength), Url = url });
+    }
+
+    private static string Shorten(string text, int maxLength)
+    {
+        if (text.Length <= maxLength) return text;
+        var end = maxLength - 1;
+        // Do not cut an emoji in half.
+        if (char.IsHighSurrogate(text[end - 1])) end--;
+        return text[..end] + "…";
     }
 
     public static string UpgradeThumbnailUrl(string thumbnailUrl)

@@ -386,13 +386,12 @@ internal static class MotionHelper
 
     private static CompositionEasingFunction CreateHoverEasing(Compositor compositor, string? easingName)
     {
-        var easingKey = string.IsNullOrWhiteSpace(easingName) ? "parabola" : easingName.Trim().ToLowerInvariant();
+        var easingKey = string.IsNullOrWhiteSpace(easingName) ? "smooth" : easingName.Trim().ToLowerInvariant();
         return easingKey switch
         {
-            "smooth" => compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f)),
             "spring" => compositor.CreateCubicBezierEasingFunction(new Vector2(0.18f, 0.9f), new Vector2(0.22f, 1.12f)),
             "arc" => compositor.CreateCubicBezierEasingFunction(new Vector2(0.22f, 1f), new Vector2(0.36f, 1f)),
-            _ => compositor.CreateCubicBezierEasingFunction(new Vector2(0.45f, 0.05f), new Vector2(0.55f, 0.95f)),
+            _ => compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f)),
         };
     }
 

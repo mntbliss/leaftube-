@@ -1,0 +1,36 @@
+:root {
+  /* page */
+  --background-color: #CDB9A3;
+  --surface-color: #BFA98F;
+  --hover-color: #B0987D;
+  --placeholder-color: #9C8369;
+  --borders-color: #8A6E5266;
+  --drag-preview-color: #EADFCF;
+  --theme-switch-color: #8F7860;
+
+  /* text */
+  --text-color: #35281E;
+  --muted-text-color: #5E4B3B;
+  --accent-color: #8F6844;
+  --primary-color: #75522F;
+
+  /* icon buttons: normal, switched off, switched on */
+  --buttons-color: #604E3E;
+  --buttons-inactive-color: #6F5B49;
+  --buttons-active-color: #6B3E14;
+
+  /* song progress: played part, rest */
+  --progress-bar-active-color: #75522F;
+  --progress-bar-inactive-color: #9C8369;
+
+  /* volume and settings sliders: filled part, rest, handle */
+  --slider-inner-color: #75522F;
+  --slider-outer-color: #9C8369;
+  --slider-handle-color: #75522F;
+
+  /* labels on top of covers, and tooltips */
+  --overlay-color: #1F1610F5;
+  --overlay-text-color: #F6ECDD;
+
+  --video-corner-radius: 28px;
+}

@@ -52,7 +52,7 @@ public sealed class WindowSettings
     public int MinHeight { get; set; } = 640;
     public string Theme { get; set; } = "light";
     public string FontFamily { get; set; } = "Outfit";
-    public string HoverMotion { get; set; } = "parabola";
+    public string HoverMotion { get; set; } = "scale";
 }
 
 public sealed class DiscordRichPresenceSettings
@@ -60,7 +60,6 @@ public sealed class DiscordRichPresenceSettings
     public bool IsEnabledByDefault { get; set; } = true;
     public string ApplicationId { get; set; } = "1423945613116051586";
     public string LargeImageKeyListening { get; set; } = "leaf_listening";
-    public int PresenceUpdateIntervalMs { get; set; } = 5000;
     public string WatchButtonText { get; set; } = "watch 🍃";
     public string ListenButtonText { get; set; } = "listen 🍃";
     public string CustomButtonText { get; set; } = "download 🌿";
@@ -91,7 +90,6 @@ public sealed class NowPlaying
     public bool IsVideo { get; set; }
     public double PositionSeconds { get; set; }
     public double DurationSeconds { get; set; }
-    public double ProgressPercent { get; set; }
     public bool IsPaused { get; set; } = true;
     public bool IsWaiting { get; set; }
     public bool HasEnded { get; set; }
@@ -116,8 +114,6 @@ public sealed class HomeCard
     public string ChannelHref { get; set; } = "";
     public string MediaKind { get; set; } = "";
     public string VideoId { get; set; } = "";
-    public string SongVideoId { get; set; } = "";
-    public string OfficialVideoId { get; set; } = "";
 }
 
 public sealed class LeafProtocolParseResult
@@ -131,7 +127,7 @@ public sealed class DiscordActivity
     public string Details { get; set; } = "";
     public string State { get; set; } = "";
     public string LargeImageKey { get; set; } = "";
-    public string LargeImageText { get; set; } = "";
+    public string? LargeImageText { get; set; }
     public long StartTimestamp { get; set; }
     public long EndTimestamp { get; set; }
     public bool IsPaused { get; set; }

@@ -217,7 +217,6 @@ public sealed partial class MainWindow : Window
         ApplyWebViewBackground();
         SetWebViewHostMode(WebViewHostMode.Hidden);
 
-        injectionService.IsDarkTheme = ThemeService.IsDark;
         injectionService.IsVideoSurfaceEnabled = false;
         injectionService.IsVideoModeWanted = settingsService.Settings.YoutubeMusic.IsVideosInsteadOfPicture;
         await injectionService.InstallAsync(YoutubeWebView, settingsService.Settings.YoutubeMusic.IsVideosInsteadOfPicture);
@@ -271,6 +270,7 @@ public sealed partial class MainWindow : Window
         ShowPlaybackSettingTexts();
         CacheStaleSlider.Value = Math.Clamp(settingsService.Settings.Developer.PageCacheStaleMinutes, 1, 120);
         KeepAliveSlider.Value = Math.Clamp(settingsService.Settings.Developer.KeepAliveIntervalSeconds, 4, 60);
+        ShowDeveloperSettingTexts();
         ShowSettingsTab("look");
         RenderLookLists();
         FontHelper.Apply(RootGrid, settingsService.Settings.Window.FontFamily);
@@ -1816,7 +1816,6 @@ public sealed partial class MainWindow : Window
     {
         ThemeService.Apply(themeId);
         settingsService.Settings.Window.Theme = ThemeService.Current.Id;
-        injectionService.IsDarkTheme = ThemeService.IsDark;
         ThemeIcon.Icon = ThemeService.IsDark ? "theme-dark" : "theme";
         ThemeService.ApplyElementTheme(ThemeRevealHost);
         ApplyVideoThemeCorners();
@@ -2537,6 +2536,8 @@ public sealed partial class MainWindow : Window
                     discordService?.SetEnabled(toggle.IsOn);
                     settingsService.Settings.DiscordRichPresence.IsEnabledByDefault = toggle.IsOn;
                     settingsService.Save();
+                    lastDiscordPresenceKey = "";
+                    _ = UpdateDiscordPresenceIfChangedAsync(lastNowPlaying);
                 }
             };
             PluginListHost.Children.Add(toggle);
@@ -2571,7 +2572,7 @@ public sealed partial class MainWindow : Window
             var selected = string.Equals(settingsService.Settings.Window.FontFamily, fontName, StringComparison.OrdinalIgnoreCase);
             var button = new Button
             {
-                Content = fontName,
+                Content = fontName.ToLowerInvariant(),
                 Tag = fontName,
                 Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
                 Width = double.NaN,
@@ -2590,7 +2591,7 @@ public sealed partial class MainWindow : Window
         HoverMotionListHost.Children.Clear();
         foreach (var motion in HoverMotionRegistry.List())
         {
-            var selected = string.Equals(settingsService.Settings.Window.HoverMotion, motion.Id, StringComparison.OrdinalIgnoreCase);
+            var selected = string.Equals(HoverMotionRegistry.Current.Id, motion.Id, StringComparison.OrdinalIgnoreCase);
             var button = new Button
             {
                 Content = motion.Name,
@@ -2722,7 +2723,9 @@ public sealed partial class MainWindow : Window
             : string.Join("|", nowPlaying.VideoId, nowPlaying.Title, nowPlaying.IsPaused, nowPlaying.IsVideo, Math.Floor(nowPlaying.DurationSeconds));
         if (string.Equals(key, lastDiscordPresenceKey, StringComparison.Ordinal)) return;
         lastDiscordPresenceKey = key;
-        await discordService.UpdatePresenceAsync(nowPlaying);
+        // Forget a refused update, so the next player check sends it again.
+        if (!await discordService.UpdatePresenceAsync(nowPlaying) && lastDiscordPresenceKey == key)
+            lastDiscordPresenceKey = "";
     }
 
     private void OnDiscordFieldsLostFocus(object sender, RoutedEventArgs e)
@@ -2761,17 +2764,24 @@ public sealed partial class MainWindow : Window
     private void ShowPlaybackSettingTexts()
     {
         var playback = settingsService.Settings.Playback;
-        ResyncText.Text = $"Double-checks the player every {playback.ResyncSeconds} seconds, in case an event was missed.";
+        ResyncText.Text = $"double-checks the player every {playback.ResyncSeconds} seconds, in case an event was missed.";
         SongSaveText.Text = playback.SongSaveIntervalSeconds > 0
-            ? $"Saves the song time every {playback.SongSaveIntervalSeconds} seconds while playing, so it survives a crash."
-            : "Saves the song time only on play, pause, seek and song change.";
+            ? $"saves the song time every {playback.SongSaveIntervalSeconds} seconds while playing, so it survives a crash."
+            : "saves the song time only on play, pause, seek and song change.";
+    }
+
+    private void ShowDeveloperSettingTexts()
+    {
+        var developer = settingsService.Settings.Developer;
+        CacheStaleText.Text = $"loads a saved page again after {developer.PageCacheStaleMinutes} minutes.";
+        KeepAliveText.Text = $"keeps playback awake with a check every {developer.KeepAliveIntervalSeconds} seconds.";
     }
 
     private void OnCacheStaleChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
         if (!isWebViewReady) return;
         settingsService.Settings.Developer.PageCacheStaleMinutes = (int)Math.Round(CacheStaleSlider.Value);
-        CacheStaleText.Text = "Page cache goes stale after " + settingsService.Settings.Developer.PageCacheStaleMinutes + " minutes.";
+        ShowDeveloperSettingTexts();
         pageCacheService.SetStaleMinutes(settingsService.Settings.Developer.PageCacheStaleMinutes);
         settingsService.Save();
     }
@@ -2780,7 +2790,7 @@ public sealed partial class MainWindow : Window
     {
         if (!isWebViewReady) return;
         settingsService.Settings.Developer.KeepAliveIntervalSeconds = (int)Math.Round(KeepAliveSlider.Value);
-        KeepAliveText.Text = "Keep-alive runs every " + settingsService.Settings.Developer.KeepAliveIntervalSeconds + " seconds.";
+        ShowDeveloperSettingTexts();
         if (keepAliveTimer is not null)
             keepAliveTimer.Interval = TimeSpan.FromSeconds(settingsService.Settings.Developer.KeepAliveIntervalSeconds);
         settingsService.Save();
