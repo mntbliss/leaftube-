@@ -1,0 +1,17 @@
+/* Copy this folder, rename it, then edit the colors.
+   Drop it in plugins or %LOCALAPPDATA%\leaftube\plugins.
+   Set "base" in plugin.json to "light" or "dark". */
+
+:root {
+  --leaf-bg: #B7C2A8;
+  --leaf-surface: #A8B496;
+  --leaf-hover: #97A586;
+  --leaf-deep: #849474;
+  --leaf-text: #2A3426;
+  --leaf-muted: #55604C;
+  --leaf-accent: #7D9464;
+  --leaf-primary: #647A50;
+  --leaf-border: #66849474;
+  --leaf-cream: #DDD8C6;
+  --leaf-radius: 28;
+}

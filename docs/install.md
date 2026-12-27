@@ -6,35 +6,31 @@
 
 ## ✦ requirements
 
--   **Node.js** (v18 or newer)
+-   **Windows 10/11**
+-   **.NET 10 SDK**
+-   **Windows App SDK runtime** (the WinUI template uses 2.7.x)
+-   **WebView2 evergreen runtime** (usually already on Windows)
 -   **configs/settings.json** setup with your app id from [Discord Developer Portal](https://discord.com/developers/applications)
 
 ---
 
-## ⋆ clone & run
+## ⋆ clone & run the WinUI app
 
 ```bash
-git clone https://github.com/your-username/leaftube-.git
+git clone https://github.com/mntbliss/leaftube-.git
 cd leaftube-
-npm install
-npm run dev
+dotnet restore leaftube.csproj
+dotnet run --project leaftube.csproj -p:Platform=x64
 ```
 
-<sub>※ first run builds the app then starts electron ※</sub>
+Visual Studio: open `leaftube.sln`, set platform to **x64**, pick the **leaftube** profile, then F5. This app runs unpackaged, so do not use a Package / MSIX profile.
 
----
-
-## ✿ build only
-
-```bash
-npm run build
-npm start
-```
+<sub>※ first run restores nuget packages, then opens the native window ※</sub>
 
 ---
 
 ## 🌸 config
 
-dont forget to edit for your app file with settings: **`configs/settings.json`** (or use the in-app settings gear)
+edit **`configs/settings.json`**.
 
 <sub>♡ if you have any questions dm on discord `@mntbliss` ♡</sub>

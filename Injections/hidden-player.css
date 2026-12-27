@@ -1,0 +1,53 @@
+html,
+body {
+    background: #000 !important;
+    overflow: hidden !important;
+}
+
+body,
+body * {
+    visibility: hidden !important;
+}
+
+#movie_player,
+#movie_player video,
+ytmusic-player,
+ytmusic-player video,
+video {
+    visibility: visible !important;
+}
+
+#movie_player .ytp-chrome-top,
+#movie_player .ytp-chrome-bottom,
+#movie_player .ytp-gradient-top,
+#movie_player .ytp-gradient-bottom,
+#movie_player .ytp-large-play-button,
+#movie_player .ytp-pause-overlay,
+#movie_player .ytp-cued-thumbnail-overlay,
+#movie_player .ytp-spinner,
+#movie_player .ytp-bezel {
+    visibility: hidden !important;
+    display: none !important;
+    opacity: 0 !important;
+}
+
+#movie_player,
+ytmusic-player,
+#movie_player video,
+ytmusic-player video,
+video {
+    position: fixed !important;
+    inset: 0 !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: contain !important;
+    background: #000 !important;
+    z-index: 2147483647 !important;
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}

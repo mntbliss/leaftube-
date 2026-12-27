@@ -1,26 +1,24 @@
 {
   "developer": {
-    "isDeveloperConsoleEnabled": false
+    "isDeveloperConsoleEnabled": false,
+    "pageCacheStaleMinutes": 20,
+    "keepAliveIntervalSeconds": 12
+  },
+  "home": {
+    "greetingTemplate": "haii {user} (´꒳`)",
+    "showHomePlaylists": true
   },
   "window": {
-    "width": 480,
-    "height": 200,
-    "minWidth": 480,
-    "minHeight": 200,
-    "isAcrylic": false,
-    "disableHardwareAcceleration": false,
-    "electronPaddingForAnimation": 0,
-    "isPinned": true
-  },
-  "settingsWindow": {
-    "width": 540,
-    "height": 520,
-    "minWidth": 420,
-    "minHeight": 360
+    "width": 1280,
+    "height": 800,
+    "minWidth": 960,
+    "minHeight": 640,
+    "theme": "light",
+    "hoverMotion": "parabola"
   },
   "discordRichPresence": {
     "isEnabledByDefault": true,
-    "applicationId": "your_app_id_from_dev_portal",
+    "applicationId": "1423945613116051586",
     "largeImageKeyListening": "leaf_listening",
     "presenceUpdateIntervalMs": 5000,
     "watchButtonText": "watch 🍃",
@@ -33,9 +31,13 @@
   "youtubeMusic": {
     "url": "https://music.youtube.com",
     "isVideosInsteadOfPicture": true,
+    "isAutoplayEnabled": true,
     "pollIntervalMs": 400,
-    "maxSongTitleLength": 28,
     "volumeLevel": 0.5,
-    "isMuted": false
+    "isMuted": false,
+    "isQueueAutoscrollEnabled": true,
+    "queueAutoscrollResumeSeconds": 5,
+    "uiSoundVolume": 0.3,
+    "youtubePlayerUnloadMinutes": 5
   }
 }

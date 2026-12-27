@@ -1,0 +1,123 @@
+namespace leaftube.Models;
+
+public sealed class AppSettings
+{
+    public DeveloperSettings Developer { get; set; } = new();
+    public WindowSettings Window { get; set; } = new();
+    public DiscordRichPresenceSettings DiscordRichPresence { get; set; } = new();
+    public YoutubeMusicSettings YoutubeMusic { get; set; } = new();
+    public HomeSettings Home { get; set; } = new();
+}
+
+public sealed class DeveloperSettings
+{
+    public bool IsDeveloperConsoleEnabled { get; set; }
+    public int PageCacheStaleMinutes { get; set; } = 20;
+    public int KeepAliveIntervalSeconds { get; set; } = 12;
+}
+
+public sealed class HomeSettings
+{
+    public string GreetingTemplate { get; set; } = "haii {user} (´꒳`)";
+    public bool ShowHomePlaylists { get; set; } = true;
+}
+
+public sealed class WindowSettings
+{
+    public int Width { get; set; } = 1280;
+    public int Height { get; set; } = 800;
+    public int MinWidth { get; set; } = 960;
+    public int MinHeight { get; set; } = 640;
+    public string Theme { get; set; } = "light";
+    public string FontFamily { get; set; } = "Outfit";
+    public string HoverMotion { get; set; } = "parabola";
+}
+
+public sealed class DiscordRichPresenceSettings
+{
+    public bool IsEnabledByDefault { get; set; } = true;
+    public string ApplicationId { get; set; } = "1423945613116051586";
+    public string LargeImageKeyListening { get; set; } = "leaf_listening";
+    public int PresenceUpdateIntervalMs { get; set; } = 5000;
+    public string WatchButtonText { get; set; } = "watch 🍃";
+    public string ListenButtonText { get; set; } = "listen 🍃";
+    public string CustomButtonText { get; set; } = "download 🌿";
+    public string CustomButtonUrl { get; set; } = "https://github.com/mntbliss/leaftube-/releases/latest";
+    public string IdleStateText { get; set; } = "🌸";
+    public string IdleLargeImageText { get; set; } = "🌺";
+}
+
+public sealed class YoutubeMusicSettings
+{
+    public string Url { get; set; } = "https://music.youtube.com";
+    public bool IsVideosInsteadOfPicture { get; set; } = true;
+    public bool IsAutoplayEnabled { get; set; } = true;
+    public int PollIntervalMs { get; set; } = 400;
+    public double VolumeLevel { get; set; } = 0.5;
+    public bool IsMuted { get; set; }
+    public bool IsQueueAutoscrollEnabled { get; set; } = true;
+    public int QueueAutoscrollResumeSeconds { get; set; } = 5;
+    public double UiSoundVolume { get; set; } = 0.3;
+    public int YoutubePlayerUnloadMinutes { get; set; } = 5;
+}
+
+public sealed class NowPlaying
+{
+    public string Title { get; set; } = "";
+    public string Channel { get; set; } = "";
+    public string ThumbnailUrl { get; set; } = "";
+    public string VideoId { get; set; } = "";
+    public bool IsVideo { get; set; }
+    public double PositionSeconds { get; set; }
+    public double DurationSeconds { get; set; }
+    public double ProgressPercent { get; set; }
+    public bool IsPaused { get; set; } = true;
+    public double? VolumeLevel { get; set; }
+    public bool? IsMuted { get; set; }
+    public bool IsLiked { get; set; }
+    public string RepeatMode { get; set; } = "NO_REPEAT";
+    public string WatchUrl { get; set; } = "";
+}
+
+public sealed class HomeShelf
+{
+    public string Title { get; set; } = "";
+    public List<HomeCard> Cards { get; set; } = [];
+}
+
+public sealed class HomeCard
+{
+    public string Title { get; set; } = "";
+    public string Subtitle { get; set; } = "";
+    public string ThumbnailUrl { get; set; } = "";
+    public string Href { get; set; } = "";
+    public string ChannelHref { get; set; } = "";
+    public string MediaKind { get; set; } = "";
+    public string VideoId { get; set; } = "";
+    public string SongVideoId { get; set; } = "";
+    public string OfficialVideoId { get; set; } = "";
+}
+
+public sealed class LeafProtocolParseResult
+{
+    public string TargetUrl { get; set; } = "";
+    public int Seconds { get; set; }
+}
+
+public sealed class DiscordActivity
+{
+    public string Details { get; set; } = "";
+    public string State { get; set; } = "";
+    public string LargeImageKey { get; set; } = "";
+    public string LargeImageText { get; set; } = "";
+    public long StartTimestamp { get; set; }
+    public long EndTimestamp { get; set; }
+    public bool IsPaused { get; set; }
+    public List<DiscordActivityButton>? Buttons { get; set; }
+}
+
+public sealed class DiscordActivityButton
+{
+    public string Label { get; set; } = "";
+    public string Url { get; set; } = "";
+}

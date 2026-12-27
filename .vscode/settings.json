@@ -2,16 +2,6 @@
     "editor.codeActionsOnSave": {
         "source.fixAll": "never"
     },
-    "prettier.enable": true,
-    "prettier.semi": false,
-    "prettier.arrowParens": "avoid",
-    "prettier.bracketSameLine": true,
-    "prettier.bracketSpacing": true,
-    "prettier.vueIndentScriptAndStyle": true,
-    "prettier.singleAttributePerLine": false,
-    "prettier.printWidth": 160,
-    "prettier.singleQuote": true,
-    "prettier.tabWidth": 4,
     "editor.autoIndent": "full",
     "editor.formatOnSave": true,
     "editor.maxTokenizationLineLength": 600,
@@ -24,7 +14,7 @@
     "editor.cursorBlinking": "smooth",
     "editor.guides.indentation": false,
     "editor.lineNumbers": "off",
-    "editor.minimap.autohide":"mouseover",
+    "editor.minimap.autohide": "mouseover",
     "editor.scrollbar.horizontal": "hidden",
     "editor.scrollbar.vertical": "hidden",
     "editor.inlineSuggest.enabled": true,
@@ -39,7 +29,7 @@
     "editor.insertSpaces": true,
     "editor.comments.insertSpace": true,
     "editor.showDeprecated": true,
-    "editor.fontWeight": "300", // i personally like that its more clear view, u can change if your font-weight hella thin (not like it was)
+    "editor.fontWeight": "300",
     "editor.wordBasedSuggestions": "allDocuments",
     "json.format.enable": true,
     "[json]": {
@@ -49,13 +39,6 @@
         },
         "editor.suggest.insertMode": "replace"
     },
-    "[vue]": {
-        "editor.defaultFormatter": "esbenp.prettier-vscode",
-    },
-    "[javascript]": {
-        "editor.defaultFormatter": "esbenp.prettier-vscode",
-    },
-    //comment out if green is ugly (i use it in project to digest front-end and back-end)
     "workbench.colorCustomizations": {
         "activityBar.activeBackground": "#8bd78f",
         "activityBar.background": "#8bd78f",

@@ -1,0 +1,9 @@
+{
+  "id": "usertheme",
+  "name": "user theme",
+  "version": "1.0.0",
+  "enabledByDefault": false,
+  "kind": "theme",
+  "base": "light",
+  "theme": "theme.css"
+}

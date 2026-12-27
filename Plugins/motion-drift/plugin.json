@@ -1,0 +1,7 @@
+{
+  "id": "motion-drift",
+  "name": "rise",
+  "version": "1.0.0",
+  "enabledByDefault": true,
+  "kind": "motion"
+}
