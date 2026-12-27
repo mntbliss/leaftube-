@@ -14,6 +14,7 @@
     "minWidth": 960,
     "minHeight": 640,
     "theme": "light",
+    "isAcrylicEnabled": false,
     "hoverMotion": "scale",
     "sliderHandle": "petal-4",
     "isTaskbarPlayerEnabled": true
@@ -37,8 +38,7 @@
     "volumeLevel": 0.5,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
-    "queueAutoscrollResumeSeconds": 5,
-    "uiSoundVolume": 0.3
+    "queueAutoscrollResumeSeconds": 5
   },
   "playback": {
     "positionRefreshMs": 1000,

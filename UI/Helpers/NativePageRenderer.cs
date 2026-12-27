@@ -438,7 +438,6 @@ internal sealed class NativePageRenderer
     {
         const double bannerHeight = 214;
         const double avatarSize = 118;
-        // High enough that even the lowest point of the wave covers the flat end of the image.
         const double waveTop = bannerHeight - 17;
         var host = new Grid
         {
@@ -447,22 +446,18 @@ internal sealed class NativePageRenderer
             Margin = new Thickness(-pagePadding.Left, -pagePadding.Top, -pagePadding.Right, 8),
         };
 
-        var banner = new Border
+        // Cut along the wave, so whatever is behind the page shows below it.
+        var banner = new Microsoft.UI.Xaml.Shapes.Path
         {
-            Height = bannerHeight,
-            VerticalAlignment = VerticalAlignment.Top,
-            Background = getBrush("LeafDeepBrush"),
-            CornerRadius = new CornerRadius(0),
-        };
-        _ = HomeShelfRenderer.LoadArtIntoBorderAsync(banner, string.IsNullOrWhiteSpace(page.BannerUrl) ? page.ThumbnailUrl : page.BannerUrl);
-        host.Children.Add(banner);
-
-        var waveMask = new Microsoft.UI.Xaml.Shapes.Path
-        {
-            Fill = getBrush("LeafBackgroundBrush"),
+            Fill = getBrush("LeafDeepBrush"),
             VerticalAlignment = VerticalAlignment.Top,
             Stretch = Stretch.None,
         };
+        var bannerArt = new Border();
+        bannerArt.RegisterPropertyChangedCallback(Border.BackgroundProperty, (_, _) => banner.Fill = bannerArt.Background);
+        _ = HomeShelfRenderer.LoadArtIntoBorderAsync(bannerArt, string.IsNullOrWhiteSpace(page.BannerUrl) ? page.ThumbnailUrl : page.BannerUrl);
+        host.Children.Add(banner);
+
         var wave = new Microsoft.UI.Xaml.Shapes.Path
         {
             Stroke = getBrush("LeafAccentBrush"),
@@ -475,12 +470,11 @@ internal sealed class NativePageRenderer
         void DrawProfileWave()
         {
             var width = Math.Max(host.ActualWidth, 640);
-            DrawWaveMask(waveMask, width, waveTop, bannerHeight + 2);
+            DrawBanner(banner, width, waveTop);
             DrawHairline(wave, width);
         }
         host.Loaded += (_, _) => DrawProfileWave();
         host.SizeChanged += (_, _) => DrawProfileWave();
-        host.Children.Add(waveMask);
         host.Children.Add(wave);
 
         var avatar = new Border
@@ -553,22 +547,15 @@ internal sealed class NativePageRenderer
         path.Width = width;
     }
 
-    private static void DrawWaveMask(Microsoft.UI.Xaml.Shapes.Path path, double width, double waveTop, double bottom)
+    private static void DrawBanner(Microsoft.UI.Xaml.Shapes.Path path, double width, double waveTop)
     {
-        var geometry = new PathGeometry();
-        var figure = new PathFigure { StartPoint = new Windows.Foundation.Point(0, waveTop + WaveY(0)), IsClosed = true };
+        var figure = new PathFigure { StartPoint = new Windows.Foundation.Point(0, 0), IsClosed = true };
+        figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(width, 0) });
         const int steps = 64;
-        for (var index = 1; index <= steps; index++)
-        {
-            var x = width * index / steps;
-            figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(x, waveTop + WaveY(index)) });
-        }
-        figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(width, bottom) });
-        figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(0, bottom) });
-        geometry.Figures.Add(figure);
-        path.Data = geometry;
+        for (var index = steps; index >= 0; index--)
+            figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(width * index / steps, waveTop + WaveY(index)) });
+        path.Data = new PathGeometry { Figures = { figure } };
         path.Width = width;
-        path.Height = bottom;
     }
 
     private static double WaveY(int index) => 9 + Math.Sin(index * 0.42) * 3.4;

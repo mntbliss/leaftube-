@@ -10,6 +10,12 @@ namespace leaftube.Core.MediaControls;
 
 public sealed class MediaControlsService : IDisposable
 {
+    private const int SmallIconWidthMetric = 49;
+    private const string WindowsThemeKey = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+
+    // Windows sends this each time it makes the taskbar button, also after the window comes back from the tray.
+    private static readonly uint TaskbarButtonCreated = RegisterWindowMessage("TaskbarButtonCreated");
+
     private readonly Window window;
     private readonly Func<Task> playPause;
     private readonly Func<Task> next;
@@ -17,6 +23,9 @@ public sealed class MediaControlsService : IDisposable
     private SystemMediaTransportControls? transportControls;
     private ITaskbarList3? taskbarList;
     private bool isThumbnailReady;
+    private bool isPaused = true;
+    private bool isTaskbarLight;
+    private IntPtr[] thumbnailIcons = [];
     private string lastTitle = "";
 
     public MediaControlsService(Window window, Func<Task> playPause, Func<Task> next, Func<Task> previous)
@@ -64,14 +73,9 @@ public sealed class MediaControlsService : IDisposable
         if (isThumbnailReady || taskbarList is null) return;
         try
         {
-            var hwnd = WindowInterop.GetHwnd(window);
-            var buttons = new[]
-            {
-                CreateThumbButton(1, "previous"),
-                CreateThumbButton(2, "play / pause"),
-                CreateThumbButton(3, "next"),
-            };
-            taskbarList.ThumbBarAddButtons(hwnd, (uint)buttons.Length, buttons);
+            isTaskbarLight = ReadTaskbarIsLight();
+            var buttons = CreateThumbButtons();
+            taskbarList.ThumbBarAddButtons(WindowInterop.GetHwnd(window), (uint)buttons.Length, buttons);
             isThumbnailReady = true;
         }
         catch
@@ -80,8 +84,47 @@ public sealed class MediaControlsService : IDisposable
         }
     }
 
+    private void UpdateThumbnailButtons()
+    {
+        if (!isThumbnailReady || taskbarList is null) return;
+        try
+        {
+            var buttons = CreateThumbButtons();
+            taskbarList.ThumbBarUpdateButtons(WindowInterop.GetHwnd(window), (uint)buttons.Length, buttons);
+        }
+        catch (Exception exception)
+        {
+            ErrorLog.Write("taskbar buttons", exception);
+        }
+    }
+
+    private ThumbButton[] CreateThumbButtons()
+    {
+        foreach (var icon in thumbnailIcons) NativeIcon.Destroy(icon);
+        var size = GetSystemMetricsForDpi(SmallIconWidthMetric, GetDpiForWindow(WindowInterop.GetHwnd(window)));
+        string[] names = ["previous", isPaused ? "play" : "pause", "next"];
+        thumbnailIcons = [.. names.Select(name => NativeIcon.Create(name, size, isWhite: !isTaskbarLight))];
+        return [.. names.Select((name, index) => CreateThumbButton((uint)index + 1, name, thumbnailIcons[index]))];
+    }
+
+    private static bool ReadTaskbarIsLight() => Microsoft.Win32.Registry.GetValue(WindowsThemeKey, "SystemUsesLightTheme", 0) is 1;
+
     public bool HandleWindowMessage(uint message, IntPtr wParam)
     {
+        const uint WmSettingChange = 0x001A;
+        if (message == TaskbarButtonCreated)
+        {
+            isThumbnailReady = false;
+            EnsureThumbnailButtons();
+            return false;
+        }
+        if (message == WmSettingChange && ReadTaskbarIsLight() != isTaskbarLight)
+        {
+            isTaskbarLight = !isTaskbarLight;
+            UpdateThumbnailButtons();
+            return false;
+        }
+
         const uint WmCommand = 0x0111;
         const int ThumbButtonClicked = 0x1800;
         if (message != WmCommand) return false;
@@ -97,6 +140,11 @@ public sealed class MediaControlsService : IDisposable
 
     public async Task UpdateAsync(NowPlaying? nowPlaying)
     {
+        if (nowPlaying is not null && nowPlaying.IsPaused != isPaused)
+        {
+            isPaused = nowPlaying.IsPaused;
+            UpdateThumbnailButtons();
+        }
         if (transportControls is null || nowPlaying is null) return;
         try
         {
@@ -137,12 +185,13 @@ public sealed class MediaControlsService : IDisposable
             await previous();
     }
 
-    private static ThumbButton CreateThumbButton(uint id, string tooltip)
+    private static ThumbButton CreateThumbButton(uint id, string tooltip, IntPtr icon)
     {
         return new ThumbButton
         {
-            dwMask = ThumbButtonMask.Tooltip | ThumbButtonMask.Flags,
+            dwMask = ThumbButtonMask.Icon | ThumbButtonMask.Tooltip | ThumbButtonMask.Flags,
             iId = id,
+            hIcon = icon,
             szTip = tooltip,
             dwFlags = ThumbButtonFlags.Enabled,
         };
@@ -152,6 +201,8 @@ public sealed class MediaControlsService : IDisposable
     {
         if (transportControls is not null)
             transportControls.ButtonPressed -= OnTransportButtonPressed;
+        foreach (var icon in thumbnailIcons) NativeIcon.Destroy(icon);
+        thumbnailIcons = [];
     }
 
     private static ISystemMediaTransportControlsInterop GetSmtcInterop()
@@ -162,6 +213,15 @@ public sealed class MediaControlsService : IDisposable
         if (hr != 0) Marshal.ThrowExceptionForHR(hr);
         return (ISystemMediaTransportControlsInterop)factory;
     }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string name);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetricsForDpi(int metric, uint dpi);
 
     [DllImport("combase.dll", PreserveSig = true)]
     private static extern int RoGetActivationFactory(

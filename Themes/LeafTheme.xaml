@@ -6,6 +6,9 @@
 
     <!-- Colors come from the theme.css of the chosen theme. See UI/Theming/ThemeTokens.cs. -->
     <SolidColorBrush x:Key="LeafBackgroundBrush" />
+    <!-- The window background and its side and player bars. With acrylic they let the blur through. -->
+    <SolidColorBrush x:Key="LeafPageBrush" />
+    <SolidColorBrush x:Key="LeafPanelBrush" />
     <SolidColorBrush x:Key="LeafSurfaceBrush" />
     <SolidColorBrush x:Key="LeafSurfaceHoverBrush" />
     <SolidColorBrush x:Key="LeafDeepBrush" />

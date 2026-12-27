@@ -9,11 +9,12 @@
     "height": 800,
     "minWidth": 960,
     "minHeight": 640,
-    "theme": "dark",
+    "theme": "my-theme",
+    "isAcrylicEnabled": false,
     "fontFamily": "Outfit",
     "hoverMotion": "scale",
     "sliderHandle": "petal-4",
-    "isTaskbarPlayerEnabled": true
+    "isTaskbarPlayerEnabled": false
   },
   "discordRichPresence": {
     "isEnabledByDefault": true,
@@ -35,8 +36,7 @@
     "volumeLevel": 0.16363636363636364,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
-    "queueAutoscrollResumeSeconds": 5,
-    "uiSoundVolume": 0.3
+    "queueAutoscrollResumeSeconds": 5
   },
   "home": {
     "greetingTemplate": "haii {user} (\u00B4\uA4B3\u0060)",

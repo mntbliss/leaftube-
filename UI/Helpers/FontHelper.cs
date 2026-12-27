@@ -9,30 +9,27 @@ internal sealed record FontSample(string FontName);
 
 internal static class FontHelper
 {
-    public static readonly string[] Options =
-    [
-        "Outfit",
-        "Manrope",
-    ];
+    private const string DefaultFont = "Outfit";
+
+    // The files of each font, in the order they are tried when one of them has no such letter.
+    private static readonly Dictionary<string, (string File, string Family)[]> Fonts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [DefaultFont] = [("Outfit-Regular.ttf", "Outfit")],
+        ["Manrope"] = [("Manrope-Regular.ttf", "Manrope")],
+        ["Hachi Maru Pop"] = [("HachiMaruPop-Regular.ttf", "Hachi Maru Pop"), ("ZCOOLKuaiLe-Regular.ttf", "ZCOOL KuaiLe")],
+        ["Zen Antique"] = [("ZenAntique-Regular.ttf", "Zen Antique")],
+    };
+
+    public static readonly string[] Options = [.. Fonts.Keys];
 
     public static FontFamily Resolve(string? fontName)
     {
-        var name = string.IsNullOrWhiteSpace(fontName) ? "Outfit" : fontName.Trim();
-        if (!Options.Contains(name, StringComparer.OrdinalIgnoreCase))
-            name = "Outfit";
-        var file = name switch
-        {
-            "Manrope" => "Manrope-Regular.ttf",
-            "Outfit" => "Outfit-Regular.ttf",
-            _ => "Outfit-Regular.ttf",
-        };
-        if (!string.IsNullOrWhiteSpace(file))
-        {
-            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "fonts", file);
-            if (File.Exists(path))
-                return new FontFamily($"ms-appx:///Assets/fonts/{file}#{name}");
-        }
-        return new FontFamily(name);
+        if (!Fonts.TryGetValue(fontName?.Trim() ?? "", out var files)) files = Fonts[DefaultFont];
+        var sources = files
+            .Where(font => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "fonts", font.File)))
+            .Select(font => $"ms-appx:///Assets/fonts/{font.File}#{font.Family}")
+            .ToList();
+        return new FontFamily(sources.Count > 0 ? string.Join(", ", sources) : files[0].Family);
     }
 
     public static void Apply(DependencyObject root, string? fontName)

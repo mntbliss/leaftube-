@@ -51,6 +51,7 @@ public sealed class WindowSettings
     public int MinWidth { get; set; } = 960;
     public int MinHeight { get; set; } = 640;
     public string Theme { get; set; } = "light";
+    public bool IsAcrylicEnabled { get; set; }
     public string FontFamily { get; set; } = "Outfit";
     public string HoverMotion { get; set; } = "scale";
     public string SliderHandle { get; set; } = "petal-4";
@@ -82,7 +83,6 @@ public sealed class YoutubeMusicSettings
     public bool IsMuted { get; set; }
     public bool IsQueueAutoscrollEnabled { get; set; } = true;
     public int QueueAutoscrollResumeSeconds { get; set; } = 5;
-    public double UiSoundVolume { get; set; } = 0.3;
 }
 
 public sealed class NowPlaying

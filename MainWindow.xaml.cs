@@ -55,6 +55,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer positionTimer = new();
     private readonly DispatcherTimer resyncTimer = new();
     private readonly DispatcherTimer motionTimer = new();
+    private const int MinKeepAliveSeconds = 10;
     private DispatcherTimer? keepAliveTimer;
     private DispatcherTimer? webViewHideTimer;
     private string lastDiscordPresenceKey = "";
@@ -111,6 +112,8 @@ public sealed partial class MainWindow : Window
     private string activePlaylistId = "";
     private string activePlaylistKey = "";
     private int playerSceneGeneration;
+    private AcrylicBackdrop? acrylicBackdrop;
+    private readonly ThemeFileWatcher themeFileWatcher;
     private const int OldPageFreeDelayMs = 2000;
     private bool playerRevealVideoShown;
     private bool isSwappingPlayerVideo;
@@ -129,6 +132,7 @@ public sealed partial class MainWindow : Window
         SliderHandles.Select(settingsService.Settings.Window.SliderHandle);
         taskbarPlayer = new TaskbarPlayerPlugin(settingsService.Settings.Window.IsTaskbarPlayerEnabled, CreateTaskbarPlayerWindow);
         InitializeComponent();
+        themeFileWatcher = new ThemeFileWatcher(DispatcherQueue, OnThemeFileSaved);
         Title = "leaftube";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarHost);
@@ -170,8 +174,6 @@ public sealed partial class MainWindow : Window
             NativePageScrollViewer.VerticalScrollMode = enabled ? ScrollMode.Enabled : ScrollMode.Disabled;
         };
         trackReorderController.ReorderRequested += OnTrackReorderRequested;
-        RootGrid.PointerPressed += OnRootPointerPressed;
-        UiSoundPlayer.Volume = settingsService.Settings.YoutubeMusic.UiSoundVolume;
     }
 
     public void HandleLeafUrl(string leafUrl)
@@ -265,8 +267,6 @@ public sealed partial class MainWindow : Window
         QueueAutoscrollToggle.IsOn = settingsService.Settings.YoutubeMusic.IsQueueAutoscrollEnabled;
         QueueAutoscrollResumeSlider.Value = Math.Clamp(settingsService.Settings.YoutubeMusic.QueueAutoscrollResumeSeconds, 5, 120);
         QueueAutoscrollResumeText.Text = ((int)QueueAutoscrollResumeSlider.Value) + "s";
-        UiSoundVolumeSlider.Value = Math.Clamp(settingsService.Settings.YoutubeMusic.UiSoundVolume, 0, 1);
-        UiSoundPlayer.Volume = settingsService.Settings.YoutubeMusic.UiSoundVolume;
         AutoplaySettingsToggle.IsOn = settingsService.Settings.YoutubeMusic.IsAutoplayEnabled;
         ShowRepeatMode();
         ShowPreferredQuality();
@@ -282,8 +282,9 @@ public sealed partial class MainWindow : Window
         SongSaveSlider.Value = settingsService.Settings.Playback.SongSaveIntervalSeconds;
         ShowPlaybackSettingTexts();
         CacheStaleSlider.Value = Math.Clamp(settingsService.Settings.Developer.PageCacheStaleMinutes, 1, 120);
-        KeepAliveSlider.Value = Math.Clamp(settingsService.Settings.Developer.KeepAliveIntervalSeconds, 4, 60);
+        KeepAliveSlider.Value = Math.Clamp(settingsService.Settings.Developer.KeepAliveIntervalSeconds, MinKeepAliveSeconds, 60);
         ShowDeveloperSettingTexts();
+        AcrylicToggle.IsOn = settingsService.Settings.Window.IsAcrylicEnabled;
         ShowSettingsTab("look");
         RenderLookLists();
         FontHelper.Apply(RootGrid, settingsService.Settings.Window.FontFamily);
@@ -312,7 +313,7 @@ public sealed partial class MainWindow : Window
         };
         resyncTimer.Start();
 
-        keepAliveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Max(4, settingsService.Settings.Developer.KeepAliveIntervalSeconds)) };
+        keepAliveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Max(MinKeepAliveSeconds, settingsService.Settings.Developer.KeepAliveIntervalSeconds)) };
         keepAliveTimer.Tick += async (_, _) =>
         {
             if (playerService is not null) await playerService.KeepAliveAsync();
@@ -1867,8 +1868,11 @@ public sealed partial class MainWindow : Window
 
     private void ApplyTheme(string themeId)
     {
+        ThemeService.IsAcrylic = settingsService.Settings.Window.IsAcrylicEnabled && AcrylicBackdrop.IsSupported;
         ThemeService.Apply(themeId);
+        ApplyAcrylic();
         settingsService.Settings.Window.Theme = ThemeService.Current.Id;
+        themeFileWatcher.Watch(ThemeService.Current.CssPath);
         ThemeIcon.Icon = ThemeService.IsDark ? "theme-dark" : "theme";
         ThemeService.ApplyElementTheme(ThemeRevealHost);
         taskbarPlayer.ApplyTheme();
@@ -1877,6 +1881,21 @@ public sealed partial class MainWindow : Window
         ApplyWebViewBackground();
         if (isWebViewReady)
             _ = pluginHost.NotifyNativeEventAsync("theme", JsonSerializer.Serialize(new { theme = ThemeService.Current.Id }));
+    }
+
+    private void ApplyAcrylic()
+    {
+        // Behind the page while the droplet closes. With acrylic the blur is shown there.
+        ThemeRevealHost.Background = ThemeService.IsAcrylic ? null : GetThemeBrush("LeafThemeBlendBrush");
+        if (!ThemeService.IsAcrylic)
+        {
+            SystemBackdrop = null;
+            return;
+        }
+        acrylicBackdrop ??= new AcrylicBackdrop();
+        acrylicBackdrop.SetTheme(ThemeService.GetColor("LeafBackgroundBrush"), ThemeService.IsDark);
+        if (SystemBackdrop is not null) return;
+        SystemBackdrop = acrylicBackdrop;
     }
 
     private void ApplyTitleBarButtonColors()
@@ -1998,6 +2017,7 @@ public sealed partial class MainWindow : Window
         discordService?.Dispose();
         mediaControlsService?.Dispose();
         videoCornerOverlay.Dispose();
+        themeFileWatcher.Dispose();
         taskbarPlayer.Close();
     }
 
@@ -2113,7 +2133,6 @@ public sealed partial class MainWindow : Window
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
     {
         if (SearchBox.FocusState == FocusState.Unfocused) return;
-        UiSoundPlayer.PlayKey();
         MotionHelper.SearchPunch(SearchBorderHost);
     }
 
@@ -2128,10 +2147,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        UiSoundPlayer.PlayKey();
-    }
     private async void OnPlayerPreviewTapped(object sender, TappedRoutedEventArgs e)
     {
         if (isPlayerPageVisible) await HidePlayerPageAsync();
@@ -2578,6 +2593,8 @@ public sealed partial class MainWindow : Window
         var themes = ThemeCatalog.List();
         foreach (var plugin in pluginHost.Plugins)
         {
+            // The template for new themes does nothing on its own, so it needs no switch.
+            if (ThemeCatalog.IsSame(plugin.Id, ThemeCatalog.TemplateId)) continue;
             if (themes.Any(theme => ThemeCatalog.IsSame(theme.Id, plugin.Id)))
                 continue;
             if (HoverMotionRegistry.List().Any(motion => string.Equals(motion.Id, plugin.Id, StringComparison.OrdinalIgnoreCase)))
@@ -2615,6 +2632,7 @@ public sealed partial class MainWindow : Window
         ThemeListHost.Children.Clear();
         foreach (var theme in ThemeCatalog.List())
             ThemeListHost.Children.Add(CreateThemeCircle(theme));
+        ThemeListHost.Children.Add(CreateNewThemeButton());
 
         FontListHost.Children.Clear();
         foreach (var fontName in FontHelper.Options)
@@ -2632,27 +2650,46 @@ public sealed partial class MainWindow : Window
         RenderHandleList();
     }
 
+    private Button CreateNewThemeButton()
+    {
+        var button = CreateLookCircle(new Border
+        {
+            Background = GetThemeBrush("LeafSurfaceBrush"),
+            BorderBrush = GetThemeBrush("LeafBorderBrush"),
+            BorderThickness = new Thickness(2),
+            Child = new FontIcon { Glyph = "\uE710", FontSize = 16, Foreground = GetThemeBrush("LeafTextBrush") },
+        }, "new theme");
+        button.Click += OnNewThemeClicked;
+        return button;
+    }
+
     private Button CreateThemeCircle(ThemeChoice theme)
     {
-        const double size = 44;
         var isSelected = ThemeCatalog.IsSame(ThemeService.Current.Id, theme.Id);
         var (background, accent) = ThemeService.ReadPreview(theme);
+        var button = CreateLookCircle(new Border
+        {
+            Background = new SolidColorBrush(background),
+            BorderBrush = new SolidColorBrush(accent),
+            BorderThickness = new Thickness(isSelected ? 5 : 2),
+        }, theme.Name);
+        button.Tag = theme.Id;
+        button.Click += OnThemeChoiceClicked;
+        return button;
+    }
+
+    private static Button CreateLookCircle(Border circle, string name)
+    {
+        const double size = 44;
+        circle.Width = size;
+        circle.Height = size;
+        circle.CornerRadius = new CornerRadius(size / 2);
         var button = new Button
         {
-            Tag = theme.Id,
             Style = (Style)Application.Current.Resources["LeafCardButtonStyle"],
-            Content = new Border
-            {
-                Width = size,
-                Height = size,
-                CornerRadius = new CornerRadius(size / 2),
-                Background = new SolidColorBrush(background),
-                BorderBrush = new SolidColorBrush(accent),
-                BorderThickness = new Thickness(isSelected ? 5 : 2),
-            },
+            Content = circle,
         };
-        ToolTipService.SetToolTip(button, theme.Name);
-        button.Click += OnThemeChoiceClicked;
+        ToolTipService.SetToolTip(button, name);
         button.PointerEntered += (_, _) => MotionHelper.HoverLift(button, true);
         button.PointerExited += (_, _) => MotionHelper.HoverLift(button, false);
         return button;
@@ -2758,11 +2795,42 @@ public sealed partial class MainWindow : Window
         RenderLookLists();
     }
 
+    private async void OnNewThemeClicked(object sender, RoutedEventArgs e)
+    {
+        if (isThemeRevealAnimating) return;
+        try
+        {
+            var theme = ThemeCatalog.CreateFrom(ThemeService.Current);
+            await ToggleThemeAsync(theme.Id);
+            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{theme.CssPath}\"")?.Dispose();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or System.ComponentModel.Win32Exception)
+        {
+            ErrorLog.Write("new theme", exception);
+        }
+    }
+
+    private void OnThemeFileSaved()
+    {
+        if (isThemeRevealAnimating) return;
+        ApplyTheme(settingsService.Settings.Window.Theme);
+        RenderLookLists();
+        FontHelper.Apply(RootGrid, settingsService.Settings.Window.FontFamily);
+    }
+
     private async void OnThemeChoiceClicked(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string themeId }) return;
         if (string.Equals(themeId, settingsService.Settings.Window.Theme, StringComparison.OrdinalIgnoreCase)) return;
         await ToggleThemeAsync(themeId);
+    }
+
+    private void OnAcrylicToggled(object sender, RoutedEventArgs e)
+    {
+        if (!isWebViewReady) return;
+        settingsService.Settings.Window.IsAcrylicEnabled = AcrylicToggle.IsOn;
+        settingsService.Save();
+        ApplyTheme(settingsService.Settings.Window.Theme);
     }
 
     private void OnFontChoiceClicked(object sender, RoutedEventArgs e)
@@ -2788,14 +2856,6 @@ public sealed partial class MainWindow : Window
         if (!isWebViewReady) return;
         settingsService.Settings.YoutubeMusic.QueueAutoscrollResumeSeconds = (int)Math.Round(QueueAutoscrollResumeSlider.Value);
         QueueAutoscrollResumeText.Text = settingsService.Settings.YoutubeMusic.QueueAutoscrollResumeSeconds + "s";
-        settingsService.Save();
-    }
-
-    private void OnUiSoundVolumeChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
-    {
-        if (!isWebViewReady) return;
-        settingsService.Settings.YoutubeMusic.UiSoundVolume = Math.Clamp(e.NewValue, 0, 1);
-        UiSoundPlayer.Volume = settingsService.Settings.YoutubeMusic.UiSoundVolume;
         settingsService.Save();
     }
 
@@ -3133,7 +3193,8 @@ public sealed partial class MainWindow : Window
             var hwnd = WindowInterop.GetHwnd(this);
             var root = Content as UIElement ?? ContentHost;
             var point = VideoFrame.TransformToVisual(root).TransformPoint(new Point(0, 0));
-            var fill = ThemeService.GetColor("LeafBackgroundBrush");
+            // Paints the corners outside the round video. With acrylic there is no color that matches the blur.
+            var fill = ThemeService.IsAcrylic ? Microsoft.UI.Colors.Transparent : ThemeService.GetColor("LeafBackgroundBrush");
             var border = ThemeService.GetColor("LeafAccentBrush");
             videoCornerOverlay.Show(
                 hwnd,

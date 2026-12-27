@@ -9,16 +9,17 @@ internal static class ThemeCatalog
 {
     public const string LightId = "light";
     public const string DarkId = "dark";
-    private const string TemplateId = "usertheme";
+    public const string TemplateId = "usertheme";
     private const string LegacySuffix = "-theme";
 
+    private const string NewThemeId = "my-theme";
+    private const string NewThemeName = "my theme";
+
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private static readonly string[] Roots =
-    [
-        Path.Combine(AppContext.BaseDirectory, "plugins"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "plugins"),
-    ];
+    private static readonly string UserRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "plugins");
+    private static readonly string[] Roots = [Path.Combine(AppContext.BaseDirectory, "plugins"), UserRoot];
 
     public static List<ThemeChoice> List() => Roots
         .Where(Directory.Exists)
@@ -40,6 +41,27 @@ internal static class ThemeCatalog
             ?? themes.Find(theme => IsSame(theme.Id, shortId))
             ?? themes.Find(theme => IsSame(theme.Id, LightId))
             ?? new ThemeChoice(LightId, LightId, LightId, "");
+    }
+
+    // Makes a theme of the user's own that starts with the colors of another one. Never writes over an existing folder.
+    public static ThemeChoice CreateFrom(ThemeChoice source)
+    {
+        var usedIds = List().Select(theme => theme.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var number = 1;
+        while (usedIds.Contains(IdOf(number)) || Directory.Exists(Path.Combine(UserRoot, IdOf(number)))) number++;
+
+        var id = IdOf(number);
+        var name = number == 1 ? NewThemeName : $"{NewThemeName} {number}";
+        var folder = Path.Combine(UserRoot, id);
+        var cssPath = Path.Combine(folder, "theme.css");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(cssPath, File.ReadAllText(source.CssPath));
+        // Last, because a folder counts as a theme once it has this file.
+        File.WriteAllText(Path.Combine(folder, "plugin.json"), JsonSerializer.Serialize(
+            new { id, name, version = "1.0.0", enabledByDefault = false, kind = "theme", @base = source.BaseId, theme = "theme.css" }, WriteOptions));
+        return new ThemeChoice(id, name, source.BaseId, cssPath);
+
+        static string IdOf(int number) => number == 1 ? NewThemeId : $"{NewThemeId}-{number}";
     }
 
     public static bool IsSame(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);

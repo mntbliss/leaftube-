@@ -10,14 +10,14 @@
     mc:Ignorable="d">
 
     <Grid x:Name="ThemeRevealHost" Background="{StaticResource LeafThemeBlendBrush}">
-    <Grid x:Name="RootGrid" Background="{ThemeResource LeafBackgroundBrush}">
+    <Grid x:Name="RootGrid" Background="{ThemeResource LeafPageBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="46" />
             <RowDefinition Height="*" />
             <RowDefinition Height="88" />
         </Grid.RowDefinitions>
 
-        <Grid x:Name="TitleBarHost" Background="{ThemeResource LeafBackgroundBrush}" Padding="10,0,140,0">
+        <Grid x:Name="TitleBarHost" Background="{ThemeResource LeafPageBrush}" Padding="10,0,140,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -31,7 +31,6 @@
                 <Button x:Name="ReloadButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnReloadClicked">
                     <local:LeafIcon Icon="refresh" IconSize="16" />
                 </Button>
-                <local:LeafIcon Icon="search" IconSize="16" VerticalAlignment="Center" Margin="4,0,0,0" />
                 <Grid Width="320" Height="32">
                     <Border
                         x:Name="SearchBorderHost"
@@ -44,10 +43,12 @@
                         x:Name="SearchBox"
                         Width="320"
                         Height="32"
-                        PlaceholderText="search"
+                        Padding="36,6,12,6"
+                        AutomationProperties.Name="search"
                         Style="{StaticResource LeafSearchBoxStyle}"
                         KeyDown="OnSearchKeyDown"
                         TextChanged="OnSearchTextChanged" />
+                    <local:LeafIcon Icon="search" IconSize="15" BrushKey="LeafButtonInactiveBrush" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" />
                 </Grid>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" Margin="0,0,8,0">
@@ -88,7 +89,7 @@
 
             <Border
                 x:Name="RailBorder"
-                Background="{ThemeResource LeafSurfaceBrush}"
+                Background="{ThemeResource LeafPanelBrush}"
                 BorderBrush="{ThemeResource LeafBorderBrush}"
                 BorderThickness="0,0,1,0">
                 <StackPanel Padding="0,10" HorizontalAlignment="Center">
@@ -129,7 +130,7 @@
                     <WebView2 x:Name="YoutubeWebView" />
                 </Grid>
 
-                <Grid x:Name="PageHost" Background="{ThemeResource LeafBackgroundBrush}" Canvas.ZIndex="10">
+                <Grid x:Name="PageHost" Background="{ThemeResource LeafPageBrush}" Canvas.ZIndex="10">
                     <ScrollViewer
                         x:Name="NativePageScrollViewer"
                         Padding="0,0,0,0"
@@ -253,7 +254,7 @@
                     </Grid>
                 </Grid>
 
-                <Grid x:Name="SettingsOverlay" Visibility="Collapsed" Background="{ThemeResource LeafBackgroundBrush}" Canvas.ZIndex="30">
+                <Grid x:Name="SettingsOverlay" Visibility="Collapsed" Background="{ThemeResource LeafPageBrush}" Canvas.ZIndex="30">
                     <ScrollViewer Padding="28,18,28,24" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="14" MaxWidth="920" HorizontalAlignment="Stretch">
                             <TextBlock Text="settings" FontSize="28" Foreground="{ThemeResource LeafTextBrush}" />
@@ -301,13 +302,17 @@
                             <StackPanel x:Name="SettingsLookPanel" Spacing="12">
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="theme" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
-                                    <StackPanel x:Name="ThemeListHost" Orientation="Horizontal" Spacing="12" Margin="0,8" />
-                                    <TextBlock Text="chooses the app colors." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <VariableSizedWrapGrid x:Name="ThemeListHost" Orientation="Horizontal" ItemWidth="56" ItemHeight="56" Margin="-6,2,0,2" />
+                                    <TextBlock Text="chooses the app colors. + copies the current theme and opens its folder, so you can make your own." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <ToggleSwitch x:Name="AcrylicToggle" Header="acrylic" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnAcrylicToggled" />
+                                    <TextBlock Text="makes the window see-through and blurs what is behind it. works with every theme." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="font" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
                                     <StackPanel x:Name="FontListHost" Orientation="Horizontal" Spacing="6" Margin="-12,4,0,4" />
-                                    <TextBlock Text="chooses outfit or manrope for the native shell." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="chooses the app font. hachi maru pop and zen antique also have russian and japanese letters." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="hover" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
@@ -370,10 +375,6 @@
                                     <Slider x:Name="SongSaveSlider" Header="save song time" Minimum="0" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnSongSaveIntervalChanged" />
                                     <TextBlock x:Name="SongSaveText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" />
                                 </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <Slider x:Name="UiSoundVolumeSlider" Header="click sounds" Minimum="0" Maximum="1" StepFrequency="0.01" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnUiSoundVolumeChanged" />
-                                    <TextBlock Text="sets click and type sounds." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
-                                </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsPluginsPanel" Spacing="12" Visibility="Collapsed">
                                 <TextBlock Text="turns each installed plugin on or off." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
@@ -406,7 +407,7 @@
                                     <TextBlock x:Name="CacheStaleText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="KeepAliveSlider" Header="keep-alive" Minimum="4" Maximum="60" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnKeepAliveChanged" />
+                                    <Slider x:Name="KeepAliveSlider" Header="keep-alive" Minimum="10" Maximum="60" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnKeepAliveChanged" />
                                     <TextBlock x:Name="KeepAliveText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
@@ -427,7 +428,7 @@
             </Grid>
         </Grid>
 
-        <Border x:Name="PlayerBarBorder" Grid.Row="2" Background="{ThemeResource LeafSurfaceBrush}" BorderBrush="{ThemeResource LeafBorderBrush}" BorderThickness="0,1,0,0" Padding="14,8">
+        <Border x:Name="PlayerBarBorder" Grid.Row="2" Background="{ThemeResource LeafPanelBrush}" BorderBrush="{ThemeResource LeafBorderBrush}" BorderThickness="0,1,0,0" Padding="14,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="260" />

@@ -13,10 +13,13 @@ internal static partial class ThemeService
 
     private const byte FadeEndAlpha = 230;
     private const byte BadgeAlpha = 210;
+    private const byte AcrylicPanelAlpha = 120;
 
     private static ResourceDictionary? brushes;
 
     public static ThemeChoice Current { get; private set; } = new(ThemeCatalog.LightId, ThemeCatalog.LightId, ThemeCatalog.LightId, "");
+    // Set this before Apply.
+    public static bool IsAcrylic { get; set; }
     public static bool IsDark => Current.BaseId == ThemeCatalog.DarkId;
     // See-through forms of the overlay color. Cards share them too, so a theme change does not have to build the page again.
     public static LinearGradientBrush OverlayFade { get; } = new()
@@ -39,6 +42,9 @@ internal static partial class ThemeService
             foreach (var brushKey in token.FollowingBrushKeys.Prepend(token.BrushKey))
                 GetBrush(brushKey).Color = color;
         }
+
+        GetBrush("LeafPageBrush").Color = IsAcrylic ? Microsoft.UI.Colors.Transparent : GetColor("LeafBackgroundBrush");
+        GetBrush("LeafPanelBrush").Color = IsAcrylic ? GetColor("LeafSurfaceBrush", AcrylicPanelAlpha) : GetColor("LeafSurfaceBrush");
 
         OverlayFade.GradientStops[0].Color = GetColor("LeafOverlayBrush", alpha: 0);
         OverlayFade.GradientStops[1].Color = GetColor("LeafOverlayBrush", FadeEndAlpha);
