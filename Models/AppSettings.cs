@@ -53,6 +53,7 @@ public sealed class WindowSettings
     public string Theme { get; set; } = "light";
     public string FontFamily { get; set; } = "Outfit";
     public string HoverMotion { get; set; } = "scale";
+    public string SliderHandle { get; set; } = "leaf";
 }
 
 public sealed class DiscordRichPresenceSettings

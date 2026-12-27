@@ -28,7 +28,10 @@ internal static class ThemeTokens
             "TextFillColorSecondaryBrush", "TextControlPlaceholderForeground",
             "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused"),
         new("--accent-color", "LeafAccentBrush",
-            "AccentFillColorSecondaryBrush", "ToggleSwitchFillOnPointerOver", "ToggleSwitchStrokeOnPointerOver", "ToolTipBorderBrush"),
+            "AccentFillColorSecondaryBrush", "ToggleSwitchFillOnPointerOver", "ToggleSwitchStrokeOnPointerOver", "ToolTipBorderBrush",
+            "ScrollBarThumbFill", "ScrollBarThumbFillPointerOver", "ScrollBarThumbFillPressed",
+            "ScrollBarThumbBackground", "ScrollBarPanningThumbBackground", "ScrollBarButtonArrowForeground",
+            "ScrollBarButtonArrowForegroundPointerOver", "ScrollBarButtonArrowForegroundPressed"),
         new("--primary-color", "LeafPrimaryBrush",
             "AccentFillColorDefaultBrush", "SystemAccentColorBrush", "ToggleSwitchFillOn", "ToggleSwitchStrokeOn"),
 

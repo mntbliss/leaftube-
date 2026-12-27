@@ -8,6 +8,15 @@ namespace leaftube.UI.Helpers;
 
 internal sealed class HomeShelfRenderer
 {
+    // Two cards are this far apart to the side. Rows and titles use the same distance.
+    private const double CardDistance = 20;
+    private const double CardMargin = 6;
+    public const double CardSpacing = CardDistance - CardMargin * 2;
+    // Between cards and a title only the card has a margin.
+    public const double TitleSpacing = CardDistance - CardMargin;
+    // Space inside a shelf for cards that grow when hovered. It does not move anything.
+    private const double HoverRoom = 24;
+
     public void Render(
         StackPanel host,
         IReadOnlyList<HomeShelf> shelves,
@@ -20,7 +29,7 @@ internal sealed class HomeShelfRenderer
         var shelfIndex = 0;
         foreach (var shelf in shelves)
         {
-            var section = new StackPanel { Spacing = 10, Opacity = 1 };
+            var section = new StackPanel { Spacing = TitleSpacing, Opacity = 1 };
             section.Children.Add(new TextBlock
             {
                 Text = shelf.Title,
@@ -28,11 +37,12 @@ internal sealed class HomeShelfRenderer
                 Foreground = getBrush("LeafMutedTextBrush"),
             });
 
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CardSpacing, Margin = new Thickness(0, HoverRoom, 8, HoverRoom) };
             var cardIndex = 0;
             foreach (var card in shelf.Cards.Take(14))
             {
                 var button = createCard(card);
+                button.VerticalAlignment = VerticalAlignment.Top;
                 row.Children.Add(button);
                 dropIn(button, 40 + shelfIndex * 70 + cardIndex * 28);
                 cardIndex++;
@@ -44,9 +54,7 @@ internal sealed class HomeShelfRenderer
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 HorizontalScrollMode = ScrollMode.Enabled,
                 VerticalScrollMode = ScrollMode.Disabled,
-                Height = 248,
-                MinHeight = 248,
-                Padding = new Thickness(0, 4, 8, 4),
+                Margin = new Thickness(0, -HoverRoom, 0, -HoverRoom),
                 Content = row,
             };
             scroller.PointerWheelChanged += shelfWheelHandler;
@@ -157,7 +165,7 @@ internal sealed class HomeShelfRenderer
             Style = (Style)Application.Current.Resources["LeafCardButtonStyle"],
             Content = content,
             Tag = new HomeCardVisual(card, titleOverlay, fadeOverlay, author),
-            Margin = new Thickness(6),
+            Margin = new Thickness(CardMargin),
             Width = cardWidth,
             Height = cardHeight,
         };
@@ -257,7 +265,7 @@ internal sealed class HomeShelfRenderer
             Content = stack,
             Tag = track,
             Width = artSize + 8,
-            Margin = new Thickness(6),
+            Margin = new Thickness(CardMargin),
             CanDrag = false,
             AllowDrop = false,
         };

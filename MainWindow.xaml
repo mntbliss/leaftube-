@@ -137,7 +137,7 @@
                         VerticalScrollMode="Enabled"
                         IsVerticalRailEnabled="True"
                         PointerWheelChanged="OnNativePageScrollWheel">
-                        <StackPanel x:Name="NativePageContent" Spacing="18" Padding="5,8,5,16" />
+                        <StackPanel x:Name="NativePageContent" Spacing="14" Padding="5,8,5,16" />
                     </ScrollViewer>
 
                     <Grid x:Name="PlayerPageHost" Visibility="Collapsed" Padding="14,10,14,10">
@@ -301,18 +301,23 @@
                             <StackPanel x:Name="SettingsLookPanel" Spacing="12">
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="theme" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
-                                    <StackPanel x:Name="ThemeListHost" Spacing="6" />
+                                    <StackPanel x:Name="ThemeListHost" Orientation="Horizontal" Spacing="12" Margin="0,8" />
                                     <TextBlock Text="chooses the app colors." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="font" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
-                                    <StackPanel x:Name="FontListHost" Spacing="6" />
+                                    <StackPanel x:Name="FontListHost" Orientation="Horizontal" Spacing="6" Margin="-12,4,0,4" />
                                     <TextBlock Text="chooses outfit or manrope for the native shell." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="hover" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
-                                    <StackPanel x:Name="HoverMotionListHost" Spacing="6" />
-                                    <TextBlock Text="chooses the card hover motion, including motion plugins." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <StackPanel x:Name="HoverMotionListHost" Orientation="Horizontal" Spacing="20" Margin="0,10" />
+                                    <TextBlock Text="chooses the card hover motion, including motion plugins. hover a preview to play it." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="slider handle" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <VariableSizedWrapGrid x:Name="HandleListHost" Orientation="Horizontal" ItemWidth="44" ItemHeight="44" Margin="-8,4,0,4" />
+                                    <TextBlock Text="chooses the handle of the song, volume and settings sliders." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsHomePanel" Spacing="12" Visibility="Collapsed">
@@ -488,6 +493,7 @@
                             <Canvas x:Name="ProgressWaveCanvas" Height="22" HorizontalAlignment="Stretch" VerticalAlignment="Center" IsHitTestVisible="False">
                                 <Path x:Name="ProgressWaveTrack" Stroke="{ThemeResource LeafProgressInactiveBrush}" StrokeThickness="3" Opacity="0.7" />
                                 <Path x:Name="ProgressWaveFill" Stroke="{ThemeResource LeafProgressActiveBrush}" StrokeThickness="3.2" />
+                                <local:LeafIcon x:Name="ProgressHandle" Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
                             </Canvas>
                             <Slider
                                 x:Name="ProgressSlider"
@@ -518,6 +524,7 @@
                         <Canvas x:Name="VolumeWaveCanvas" Height="22" IsHitTestVisible="False">
                             <Path x:Name="VolumeWaveTrack" Stroke="{ThemeResource LeafSliderOuterBrush}" StrokeThickness="3" Opacity="0.7" />
                             <Path x:Name="VolumeWaveFill" Stroke="{ThemeResource LeafSliderInnerBrush}" StrokeThickness="3.2" />
+                            <local:LeafIcon x:Name="VolumeHandle" Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
                         </Canvas>
                         <Slider
                             x:Name="VolumeSlider"

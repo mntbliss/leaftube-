@@ -37,6 +37,14 @@
     <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" />
     <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" />
     <SolidColorBrush x:Key="ToolTipBorderBrush" />
+    <SolidColorBrush x:Key="ScrollBarThumbFill" />
+    <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" />
+    <SolidColorBrush x:Key="ScrollBarThumbFillPressed" />
+    <SolidColorBrush x:Key="ScrollBarThumbBackground" />
+    <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForeground" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForegroundPointerOver" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForegroundPressed" />
     <SolidColorBrush x:Key="LeafPrimaryBrush" />
     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" />
     <SolidColorBrush x:Key="SystemAccentColorBrush" />
@@ -73,6 +81,14 @@
     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
     <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="Transparent" />
     <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="Transparent" />
+
+    <!-- Behind the scroll handle: black at 40%. -->
+    <SolidColorBrush x:Key="ScrollBarTrackFill" Color="#66000000" />
+    <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="#66000000" />
+    <SolidColorBrush x:Key="ScrollBarTrackFillDisabled" Color="#66000000" />
+    <SolidColorBrush x:Key="ScrollBarTrackStroke" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackStrokeDisabled" Color="Transparent" />
 
     <CornerRadius x:Key="LeafVideoCornerRadius">28</CornerRadius>
 
@@ -141,7 +157,7 @@
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Grid Background="Transparent">
-                                                <local:LeafIcon Icon="star-bright" IconSize="16" BrushKey="LeafSliderHandleBrush" />
+                                                <local:LeafIcon Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
                                             </Grid>
                                         </ControlTemplate>
                                     </Thumb.Template>

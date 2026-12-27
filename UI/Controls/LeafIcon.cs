@@ -19,6 +19,9 @@ public sealed class LeafIcon : Grid
     public static readonly DependencyProperty BrushKeyProperty = DependencyProperty.Register(
         nameof(BrushKey), typeof(string), typeof(LeafIcon), new PropertyMetadata("LeafButtonBrush", OnIconChanged));
 
+    // An icon with this name shows the slider handle picked in the settings.
+    public const string HandleIcon = "handle";
+
     private readonly PathShape fillPath = CreatePath();
 
     public LeafIcon()
@@ -61,11 +64,18 @@ public sealed class LeafIcon : Grid
         }
     }
 
+    public static void RebuildHandles(DependencyObject root)
+    {
+        if (root is LeafIcon { Icon: HandleIcon } icon) icon.Rebuild();
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+            RebuildHandles(VisualTreeHelper.GetChild(root, index));
+    }
+
     private void RebuildCore()
     {
         Width = IconSize;
         Height = IconSize;
-        var spec = LeafIconGeometry.Get(Icon);
+        var spec = LeafIconGeometry.Get(Icon == HandleIcon ? SliderHandles.Current.Icon : Icon);
         fillPath.Data = spec.CreateGeometry();
         fillPath.Width = IconSize;
         fillPath.Height = IconSize;
@@ -217,6 +227,10 @@ internal static class LeafIconGeometry
                     current = start;
                     break;
             }
+
+            // A smooth curve mirrors the last control point only when it follows another curve of its kind.
+            if (op is not ('C' or 'S')) cubicControl = current;
+            if (op is not ('Q' or 'T')) quadControl = current;
         }
         if (figure is not null) geometry.Figures.Add(figure);
     }

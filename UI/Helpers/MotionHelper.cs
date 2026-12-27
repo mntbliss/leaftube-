@@ -101,11 +101,12 @@ internal static class MotionHelper
         AnimateStackLayer(stack.Children[2], entered ? new Vector3(-8 * spread, -10 * spread, 0) : Vector3.Zero);
     }
 
-    public static void HoverLift(UIElement element, bool entered)
+    public static void HoverLift(UIElement element, bool entered) => HoverLift(element, entered, HoverMotionRegistry.Current);
+
+    public static void HoverLift(UIElement element, bool entered, HoverMotionProfile profile)
     {
         ElementCompositionPreview.SetIsTranslationEnabled(element, true);
         var visual = ElementCompositionPreview.GetElementVisual(element);
-        var profile = HoverMotionRegistry.Current;
         visual.StopAnimation("Opacity");
         visual.Opacity = 1;
         visual.CenterPoint = CenterOf(element);

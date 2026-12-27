@@ -9,9 +9,10 @@
     "height": 800,
     "minWidth": 960,
     "minHeight": 640,
-    "theme": "strawberry",
+    "theme": "light",
     "fontFamily": "Outfit",
-    "hoverMotion": "scale"
+    "hoverMotion": "scale",
+    "sliderHandle": "petal-4"
   },
   "discordRichPresence": {
     "isEnabledByDefault": true,
@@ -30,7 +31,7 @@
     "isAutoplayEnabled": true,
     "repeatMode": "All",
     "preferredQuality": "hd720",
-    "volumeLevel": 0.10909090909090909,
+    "volumeLevel": 0.16363636363636364,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
     "queueAutoscrollResumeSeconds": 5,

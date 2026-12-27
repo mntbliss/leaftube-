@@ -20,9 +20,7 @@ internal static partial class ThemeService
     public static void Apply(string? themeId)
     {
         Current = ThemeCatalog.Resolve(themeId);
-        // A theme may set only a few colors. The rest come from the light or dark theme it is based on.
-        var values = ReadCss(ThemeCatalog.Resolve(Current.BaseId).CssPath);
-        foreach (var (name, value) in ReadCss(Current.CssPath)) values[name] = value;
+        var values = ReadValues(Current);
 
         foreach (var token in ThemeTokens.Colors)
         {
@@ -39,6 +37,24 @@ internal static partial class ThemeService
             && radius >= 0
                 ? radius
                 : DefaultVideoCornerRadius;
+    }
+
+    // The two colors that show a theme in the settings without switching to it.
+    public static (Windows.UI.Color Background, Windows.UI.Color Accent) ReadPreview(ThemeChoice theme)
+    {
+        var values = ReadValues(theme);
+        return (ReadColor("--background-color"), ReadColor("--accent-color"));
+
+        Windows.UI.Color ReadColor(string name) =>
+            values.TryGetValue(name, out var text) && TryParseColor(text, out var color) ? color : default;
+    }
+
+    // A theme may set only a few colors. The rest come from the light or dark theme it is based on.
+    private static Dictionary<string, string> ReadValues(ThemeChoice theme)
+    {
+        var values = ReadCss(ThemeCatalog.Resolve(theme.BaseId).CssPath);
+        foreach (var (name, value) in ReadCss(theme.CssPath)) values[name] = value;
+        return values;
     }
 
     public static SolidColorBrush GetBrush(string key)

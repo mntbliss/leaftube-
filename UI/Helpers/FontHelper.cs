@@ -4,6 +4,9 @@ using Microsoft.UI.Xaml.Media;
 
 namespace leaftube.UI.Helpers;
 
+// Put in the Tag of an element that shows a font. It keeps that font when the app font changes.
+internal sealed record FontSample(string FontName);
+
 internal static class FontHelper
 {
     public static readonly string[] Options =
@@ -39,6 +42,8 @@ internal static class FontHelper
 
     private static void ApplyCore(DependencyObject node, FontFamily family)
     {
+        if (node is FrameworkElement { Tag: FontSample })
+            return;
         if (node is TextBlock textBlock)
             textBlock.FontFamily = family;
         if (node is FontIcon)

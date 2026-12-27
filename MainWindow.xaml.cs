@@ -125,6 +125,7 @@ public sealed partial class MainWindow : Window
         searchUi = new SearchUiService(navigationUi);
         queueUi = new QueueUiService(innerTubeCatalog);
         playlistService = new PlaylistService(innerTubeClient);
+        SliderHandles.Select(settingsService.Settings.Window.SliderHandle);
         InitializeComponent();
         Title = "leaftube";
         ExtendsContentIntoTitleBar = true;
@@ -2596,65 +2597,138 @@ public sealed partial class MainWindow : Window
     {
         ThemeListHost.Children.Clear();
         foreach (var theme in ThemeCatalog.List())
-        {
-            var selected = ThemeCatalog.IsSame(ThemeService.Current.Id, theme.Id);
-            var button = new Button
-            {
-                Content = theme.Name,
-                Tag = theme.Id,
-                Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-                Width = double.NaN,
-                MinWidth = 120,
-                Height = 34,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Opacity = selected ? 1 : 0.55,
-                Foreground = GetThemeBrush("LeafTextBrush"),
-            };
-            button.Click += OnThemeChoiceClicked;
-            ThemeListHost.Children.Add(button);
-        }
+            ThemeListHost.Children.Add(CreateThemeCircle(theme));
 
         FontListHost.Children.Clear();
         foreach (var fontName in FontHelper.Options)
         {
-            var selected = string.Equals(settingsService.Settings.Window.FontFamily, fontName, StringComparison.OrdinalIgnoreCase);
-            var button = new Button
-            {
-                Content = fontName.ToLowerInvariant(),
-                Tag = fontName,
-                Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-                Width = double.NaN,
-                MinWidth = 120,
-                Height = 34,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                FontFamily = FontHelper.Resolve(fontName),
-                Opacity = selected ? 1 : 0.55,
-                Foreground = GetThemeBrush("LeafTextBrush"),
-            };
-            button.Click += OnFontChoiceClicked;
-            FontListHost.Children.Add(button);
+            if (FontListHost.Children.Count > 0)
+                FontListHost.Children.Add(new LeafIcon { Icon = LeafIcon.HandleIcon, IconSize = 12, BrushKey = "LeafAccentBrush", VerticalAlignment = VerticalAlignment.Center });
+            FontListHost.Children.Add(CreateFontSample(fontName));
         }
 
         HoverMotionRegistry.Reload();
         HoverMotionListHost.Children.Clear();
         foreach (var motion in HoverMotionRegistry.List())
+            HoverMotionListHost.Children.Add(CreateHoverPreview(motion));
+
+        RenderHandleList();
+    }
+
+    private Button CreateThemeCircle(ThemeChoice theme)
+    {
+        const double size = 44;
+        var isSelected = ThemeCatalog.IsSame(ThemeService.Current.Id, theme.Id);
+        var (background, accent) = ThemeService.ReadPreview(theme);
+        var button = new Button
         {
-            var selected = string.Equals(HoverMotionRegistry.Current.Id, motion.Id, StringComparison.OrdinalIgnoreCase);
+            Tag = theme.Id,
+            Style = (Style)Application.Current.Resources["LeafCardButtonStyle"],
+            Content = new Border
+            {
+                Width = size,
+                Height = size,
+                CornerRadius = new CornerRadius(size / 2),
+                Background = new SolidColorBrush(background),
+                BorderBrush = new SolidColorBrush(accent),
+                BorderThickness = new Thickness(isSelected ? 5 : 2),
+            },
+        };
+        ToolTipService.SetToolTip(button, theme.Name);
+        button.Click += OnThemeChoiceClicked;
+        button.PointerEntered += (_, _) => MotionHelper.HoverLift(button, true);
+        button.PointerExited += (_, _) => MotionHelper.HoverLift(button, false);
+        return button;
+    }
+
+    private Button CreateFontSample(string fontName)
+    {
+        var isSelected = string.Equals(settingsService.Settings.Window.FontFamily, fontName, StringComparison.OrdinalIgnoreCase);
+        var button = new Button
+        {
+            Tag = new FontSample(fontName),
+            Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
+            Width = double.NaN,
+            Content = new TextBlock
+            {
+                Text = "leaftube",
+                FontSize = 18,
+                FontFamily = FontHelper.Resolve(fontName),
+                Foreground = GetThemeBrush("LeafTextBrush"),
+                Opacity = isSelected ? 1 : 0.55,
+                Margin = new Thickness(12, 0, 12, 0),
+            },
+        };
+        ToolTipService.SetToolTip(button, fontName.ToLowerInvariant());
+        button.Click += OnFontChoiceClicked;
+        return button;
+    }
+
+    private Button CreateHoverPreview(HoverMotionProfile motion)
+    {
+        const double size = 96;
+        var isSelected = string.Equals(HoverMotionRegistry.Current.Id, motion.Id, StringComparison.OrdinalIgnoreCase);
+        var card = new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(16),
+            Background = new ImageBrush { ImageSource = new BitmapImage(new Uri(DefaultCoverPath)), Stretch = Stretch.UniformToFill },
+            BorderBrush = GetThemeBrush("LeafAccentBrush"),
+            BorderThickness = new Thickness(isSelected ? 3 : 0),
+        };
+        var name = new TextBlock
+        {
+            Text = motion.Name,
+            FontSize = 12,
+            Foreground = GetThemeBrush("LeafTextBrush"),
+            Opacity = isSelected ? 1 : 0.55,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        var button = new Button
+        {
+            Tag = motion.Id,
+            Style = (Style)Application.Current.Resources["LeafCardButtonStyle"],
+            Content = new StackPanel { Spacing = 10, Children = { card, name } },
+        };
+        button.Click += OnHoverMotionChoiceClicked;
+        button.PointerEntered += (_, _) => MotionHelper.HoverLift(card, true, motion);
+        button.PointerExited += (_, _) => MotionHelper.HoverLift(card, false, motion);
+        return button;
+    }
+
+    private void RenderHandleList()
+    {
+        HandleListHost.Children.Clear();
+        foreach (var handle in SliderHandles.All)
+        {
             var button = new Button
             {
-                Content = motion.Name,
-                Tag = motion.Id,
+                Tag = handle.Name,
                 Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-                Width = double.NaN,
-                MinWidth = 120,
-                Height = 34,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Opacity = selected ? 1 : 0.55,
-                Foreground = GetThemeBrush("LeafTextBrush"),
+                Width = 40,
+                Height = 40,
+                Content = new LeafIcon
+                {
+                    Icon = handle.Icon,
+                    IconSize = 24,
+                    BrushKey = handle == SliderHandles.Current ? "LeafAccentBrush" : "LeafButtonInactiveBrush",
+                },
             };
-            button.Click += OnHoverMotionChoiceClicked;
-            HoverMotionListHost.Children.Add(button);
+            ToolTipService.SetToolTip(button, handle.Name);
+            button.Click += OnSliderHandleClicked;
+            HandleListHost.Children.Add(button);
         }
+    }
+
+    private void OnSliderHandleClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string handleName }) return;
+        SliderHandles.Select(handleName);
+        settingsService.Settings.Window.SliderHandle = handleName;
+        settingsService.Save();
+        RenderHandleList();
+        LeafIcon.RebuildHandles(RootGrid);
     }
 
     private void OnHoverMotionChoiceClicked(object sender, RoutedEventArgs e)
@@ -2675,8 +2749,8 @@ public sealed partial class MainWindow : Window
 
     private void OnFontChoiceClicked(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string fontName }) return;
-        ApplyFont(fontName);
+        if (sender is not Button { Tag: FontSample sample }) return;
+        ApplyFont(sample.FontName);
         settingsService.Save();
         RenderLookLists();
         FontHelper.Apply(RootGrid, settingsService.Settings.Window.FontFamily);
@@ -3000,8 +3074,8 @@ public sealed partial class MainWindow : Window
 
     private void DrawWaveBars()
     {
-        waveBarRenderer.Draw(ProgressWaveCanvas, ProgressWaveTrack, ProgressWaveFill, ProgressSlider.Value);
-        waveBarRenderer.Draw(VolumeWaveCanvas, VolumeWaveTrack, VolumeWaveFill, VolumeSlider.Value);
+        waveBarRenderer.Draw(ProgressWaveCanvas, ProgressWaveTrack, ProgressWaveFill, ProgressHandle, ProgressSlider.Value);
+        waveBarRenderer.Draw(VolumeWaveCanvas, VolumeWaveTrack, VolumeWaveFill, VolumeHandle, VolumeSlider.Value);
         if (SettingsOverlay.Visibility != Visibility.Visible) return;
         DrawSettingsWave(SettingsWaveTop, SettingsWaveTopPath, settingsWavePhase);
         DrawSettingsWave(SettingsWaveMid, SettingsWaveMidPath, settingsWavePhase + 0.8);
@@ -3121,11 +3195,12 @@ public sealed partial class MainWindow : Window
         if (playerService is not null) await playerService.PreviousAsync();
     }
 
+    private static string DefaultCoverPath => Path.Combine(AppContext.BaseDirectory, "Assets", "default_cover.jpg");
+
     private void ApplyDefaultPlayerArt()
     {
-        var coverPath = Path.Combine(AppContext.BaseDirectory, "Assets", "default_cover.jpg");
-        miniCoverController.ApplyDefault(PlayerArtFront, PlayerArtBack, coverPath);
-        playerCoverController.ApplyDefault(PlayerPageArtFront, PlayerPageArtBack, coverPath);
+        miniCoverController.ApplyDefault(PlayerArtFront, PlayerArtBack, DefaultCoverPath);
+        playerCoverController.ApplyDefault(PlayerPageArtFront, PlayerPageArtBack, DefaultCoverPath);
     }
 
     private static string FormatTime(double seconds)

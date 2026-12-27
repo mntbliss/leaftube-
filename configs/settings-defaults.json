@@ -14,7 +14,8 @@
     "minWidth": 960,
     "minHeight": 640,
     "theme": "light",
-    "hoverMotion": "scale"
+    "hoverMotion": "scale",
+    "sliderHandle": "leaf"
   },
   "discordRichPresence": {
     "isEnabledByDefault": true,

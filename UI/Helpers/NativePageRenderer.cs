@@ -30,7 +30,7 @@ internal sealed class NativePageRenderer
         host.Children.Clear();
         for (var shelfIndex = 0; shelfIndex < 3; shelfIndex++)
         {
-            var section = new StackPanel { Spacing = 10 };
+            var section = new StackPanel { Spacing = 20 };
             section.Children.Add(new Border
             {
                 Width = 140,
@@ -39,7 +39,7 @@ internal sealed class NativePageRenderer
                 Background = getBrush("LeafSurfaceBrush"),
                 HorizontalAlignment = HorizontalAlignment.Left,
             });
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 20, Margin = new Thickness(6, 0, 0, 6) };
             for (var cardIndex = 0; cardIndex < 5; cardIndex++)
             {
                 row.Children.Add(new Border
@@ -125,7 +125,6 @@ internal sealed class NativePageRenderer
                     Text = shelf.Title,
                     FontSize = 15,
                     Foreground = getBrush("LeafMutedTextBrush"),
-                    Margin = new Thickness(0, 4, 0, 0),
                 });
                 host.Children.Add(CreateCubeGrid(shelf.Cards, createCard));
             }
@@ -160,7 +159,7 @@ internal sealed class NativePageRenderer
 
         if (page.Shelves.Count > 0 && (page.Kind is not "detail" || page.Tracks.Count == 0))
         {
-            var shelvesHost = new StackPanel { Spacing = 22 };
+            var shelvesHost = new StackPanel { Spacing = HomeShelfRenderer.TitleSpacing };
             shelfRenderer.Render(
                 shelvesHost,
                 page.Shelves,
@@ -190,7 +189,7 @@ internal sealed class NativePageRenderer
                 || (card.Href ?? "").Contains("playlist", StringComparison.OrdinalIgnoreCase)).ToList();
             if (playlistShelves.Count > 0)
             {
-                var shelvesHost = new StackPanel { Spacing = 22 };
+                var shelvesHost = new StackPanel { Spacing = HomeShelfRenderer.TitleSpacing };
                 shelfRenderer.Render(shelvesHost, playlistShelves, getBrush, createCard, shelfWheelHandler, MotionHelper.DropIn);
                 host.Children.Add(shelvesHost);
             }
@@ -223,7 +222,6 @@ internal sealed class NativePageRenderer
                     Text = shelf.Title,
                     FontSize = 15,
                     Foreground = getBrush("LeafMutedTextBrush"),
-                    Margin = new Thickness(0, 4, 0, 0),
                 });
                 host.Children.Add(CreateCubeGrid(shelf.Cards, createCard));
             }
@@ -298,11 +296,11 @@ internal sealed class NativePageRenderer
 
     private static StackPanel CreateCubeGrid(IReadOnlyList<HomeCard> cards, Func<HomeCard, Button> createCard)
     {
-        var grid = new StackPanel { Spacing = 10, Margin = new Thickness(0, 4, 8, 24) };
+        var grid = new StackPanel { Spacing = HomeShelfRenderer.CardSpacing, Margin = new Thickness(0, 0, 8, 0) };
         const int columns = 6;
         for (var index = 0; index < cards.Count; index += columns)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = HomeShelfRenderer.CardSpacing };
             foreach (var card in cards.Skip(index).Take(columns))
             {
                 var button = createCard(card);
