@@ -283,6 +283,12 @@ public sealed class YoutubePlayerService
             """);
     }
 
+    public async Task SetQualityAsync(string level) =>
+        await webView.ExecuteScriptAsync($"typeof window.__leafSetQuality === 'function' && window.__leafSetQuality({JsonSerializer.Serialize(level)})");
+
+    public Task<VideoQualityState?> ReadQualityAsync() =>
+        ExecuteJsonAsync<VideoQualityState>("typeof window.__leafReadQuality === 'function' ? window.__leafReadQuality() : null");
+
     public async Task OpenWatchLinkAsync(string href) =>
         await webView.ExecuteScriptAsync($"typeof window.__leafOpenWatchLink === 'function' && window.__leafOpenWatchLink({JsonSerializer.Serialize(href)})");
 

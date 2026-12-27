@@ -11,10 +11,11 @@ internal sealed class VideoCornerOverlay : IDisposable
     private int lastWidth;
     private int lastHeight;
     private int lastRadius;
+    private int lastBorderWidth;
     private uint lastFill;
     private uint lastBorder;
 
-    public void Show(IntPtr ownerHwnd, int x, int y, int width, int height, int radius, Windows.UI.Color fill, Windows.UI.Color border)
+    public void Show(IntPtr ownerHwnd, int x, int y, int width, int height, int radius, int borderWidth, Windows.UI.Color fill, Windows.UI.Color border)
     {
         if (width < 16 || height < 16 || ownerHwnd == IntPtr.Zero || IsIconic(ownerHwnd) || !IsWindowVisible(ownerHwnd))
         {
@@ -25,15 +26,16 @@ internal sealed class VideoCornerOverlay : IDisposable
         EnsureWindow(ownerHwnd);
         var fillKey = ToBgra(fill);
         var borderKey = ToBgra(border);
-        if (x != lastX || y != lastY || width != lastWidth || height != lastHeight || radius != lastRadius || fillKey != lastFill || borderKey != lastBorder)
+        if (x != lastX || y != lastY || width != lastWidth || height != lastHeight || radius != lastRadius || borderWidth != lastBorderWidth || fillKey != lastFill || borderKey != lastBorder)
         {
-            Paint(width, height, radius, fill, border);
+            Paint(width, height, radius, borderWidth, fill, border);
             SetWindowPos(hwnd, HwndTop, x, y, width, height, SwpNoActivate | SwpShowWindow);
             lastX = x;
             lastY = y;
             lastWidth = width;
             lastHeight = height;
             lastRadius = radius;
+            lastBorderWidth = borderWidth;
             lastFill = fillKey;
             lastBorder = borderKey;
         }
@@ -86,7 +88,7 @@ internal sealed class VideoCornerOverlay : IDisposable
             IntPtr.Zero);
     }
 
-    private void Paint(int width, int height, int radius, Windows.UI.Color fill, Windows.UI.Color border)
+    private void Paint(int width, int height, int radius, int borderWidth, Windows.UI.Color fill, Windows.UI.Color border)
     {
         var screenDc = GetDC(IntPtr.Zero);
         var memDc = CreateCompatibleDC(screenDc);
@@ -107,13 +109,13 @@ internal sealed class VideoCornerOverlay : IDisposable
         var pixels = new int[width * height];
         var fillPixel = Premultiply(fill);
         var borderPixel = Premultiply(border);
-        var innerRadius = Math.Max(0, radius - 2);
+        var innerRadius = Math.Max(0, radius - borderWidth);
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
             {
                 var insideOuter = InsideRoundedRect(x + 0.5, y + 0.5, 0, 0, width, height, radius);
-                var insideInner = InsideRoundedRect(x + 0.5, y + 0.5, 2, 2, width - 2, height - 2, innerRadius);
+                var insideInner = InsideRoundedRect(x + 0.5, y + 0.5, borderWidth, borderWidth, width - borderWidth, height - borderWidth, innerRadius);
                 pixels[y * width + x] = !insideOuter ? fillPixel : !insideInner ? borderPixel : 0;
             }
         }

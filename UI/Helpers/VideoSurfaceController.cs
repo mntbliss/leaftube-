@@ -32,15 +32,17 @@ internal sealed class VideoSurfaceController
         var stageHeight = stage.ActualHeight >= 32 ? stage.ActualHeight : fallbackHeight;
         if (stageWidth < 32 || stageHeight < 32) return;
         var ratio = VideoHeight <= 0 ? 16d / 9d : (double)VideoWidth / VideoHeight;
-        var width = stageWidth;
+        // The space inside the border has the shape of the video. Otherwise a thin black line shows next to it.
+        var borders = videoFrame.BorderThickness.Left * 2;
+        var width = stageWidth - borders;
         var height = width / ratio;
-        if (height > stageHeight)
+        if (height > stageHeight - borders)
         {
-            height = stageHeight;
+            height = stageHeight - borders;
             width = height * ratio;
         }
-        videoFrame.Width = Math.Max(32, width);
-        videoFrame.Height = Math.Max(32, height);
+        videoFrame.Width = Math.Max(32, width + borders);
+        videoFrame.Height = Math.Max(32, height + borders);
         videoFrame.HorizontalAlignment = HorizontalAlignment.Center;
         videoFrame.VerticalAlignment = VerticalAlignment.Center;
     }

@@ -44,7 +44,6 @@
     <SolidColorBrush x:Key="ToggleSwitchStrokeOn" />
     <SolidColorBrush x:Key="LeafButtonBrush" />
     <SolidColorBrush x:Key="LeafButtonInactiveBrush" />
-    <SolidColorBrush x:Key="LeafButtonActiveBrush" />
     <SolidColorBrush x:Key="LeafProgressActiveBrush" />
     <SolidColorBrush x:Key="LeafProgressInactiveBrush" />
     <SolidColorBrush x:Key="LeafSliderInnerBrush" />
@@ -76,6 +75,14 @@
     <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="Transparent" />
 
     <CornerRadius x:Key="LeafVideoCornerRadius">28</CornerRadius>
+
+    <Style x:Key="LeafMenuPresenterStyle" TargetType="MenuFlyoutPresenter">
+        <Setter Property="Background" Value="{ThemeResource LeafSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource LeafBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="MaxHeight" Value="380" />
+    </Style>
 
     <Style x:Key="LeafToggleSwitchStyle" TargetType="ToggleSwitch">
         <Setter Property="Foreground" Value="{ThemeResource LeafTextBrush}" />

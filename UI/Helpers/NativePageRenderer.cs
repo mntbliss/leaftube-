@@ -107,7 +107,7 @@ internal sealed class NativePageRenderer
 
         if (page.Kind == "profile" || YoutubeUrlHelper.SectionForUrl(page.Href ?? "") == "profile")
         {
-            host.Children.Add(CreateProfileHeader(page, getBrush, actions));
+            host.Children.Add(CreateProfileHeader(page, getBrush, actions, host.Padding));
             host.Children.Add(CreateProfileTabs(actions?.ProfileTab ?? "videos", getBrush, actions?.ProfileTabHandler));
             RenderProfileBody(host, page, getBrush, createCard, trackClickHandler, shelfWheelHandler, actions?.ProfileTab ?? "videos");
             return;
@@ -457,14 +457,17 @@ internal sealed class NativePageRenderer
         return tabs;
     }
 
-    private UIElement CreateProfileHeader(CatalogPage page, Func<string, Brush> getBrush, NativePageActions? actions)
+    private UIElement CreateProfileHeader(CatalogPage page, Func<string, Brush> getBrush, NativePageActions? actions, Thickness pagePadding)
     {
         const double bannerHeight = 214;
         const double avatarSize = 118;
+        // High enough that even the lowest point of the wave covers the flat end of the image.
+        const double waveTop = bannerHeight - 17;
         var host = new Grid
         {
             Height = bannerHeight + avatarSize / 2 + 10,
-            Margin = new Thickness(-12, -8, -8, 8),
+            // The banner reaches the window edges, so it steps out of the page padding.
+            Margin = new Thickness(-pagePadding.Left, -pagePadding.Top, -pagePadding.Right, 8),
         };
 
         var banner = new Border
@@ -480,23 +483,22 @@ internal sealed class NativePageRenderer
         var waveMask = new Microsoft.UI.Xaml.Shapes.Path
         {
             Fill = getBrush("LeafBackgroundBrush"),
-            Height = bannerHeight,
             VerticalAlignment = VerticalAlignment.Top,
             Stretch = Stretch.None,
         };
         var wave = new Microsoft.UI.Xaml.Shapes.Path
         {
             Stroke = getBrush("LeafAccentBrush"),
-            StrokeThickness = 3.4,
+            StrokeThickness = 7,
             Height = 18,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, bannerHeight - 9, 0, 0),
+            Margin = new Thickness(0, waveTop, 0, 0),
             Stretch = Stretch.None,
         };
         void DrawProfileWave()
         {
             var width = Math.Max(host.ActualWidth, 640);
-            DrawWaveMask(waveMask, width, bannerHeight);
+            DrawWaveMask(waveMask, width, waveTop, bannerHeight + 2);
             DrawHairline(wave, width);
         }
         host.Loaded += (_, _) => DrawProfileWave();
@@ -574,22 +576,22 @@ internal sealed class NativePageRenderer
         path.Width = width;
     }
 
-    private static void DrawWaveMask(Microsoft.UI.Xaml.Shapes.Path path, double width, double bannerHeight)
+    private static void DrawWaveMask(Microsoft.UI.Xaml.Shapes.Path path, double width, double waveTop, double bottom)
     {
         var geometry = new PathGeometry();
-        var figure = new PathFigure { StartPoint = new Windows.Foundation.Point(0, bannerHeight - 9 + WaveY(0)), IsClosed = true };
+        var figure = new PathFigure { StartPoint = new Windows.Foundation.Point(0, waveTop + WaveY(0)), IsClosed = true };
         const int steps = 64;
         for (var index = 1; index <= steps; index++)
         {
             var x = width * index / steps;
-            figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(x, bannerHeight - 9 + WaveY(index)) });
+            figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(x, waveTop + WaveY(index)) });
         }
-        figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(width, bannerHeight) });
-        figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(0, bannerHeight) });
+        figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(width, bottom) });
+        figure.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(0, bottom) });
         geometry.Figures.Add(figure);
         path.Data = geometry;
         path.Width = width;
-        path.Height = bannerHeight;
+        path.Height = bottom;
     }
 
     private static double WaveY(int index) => 9 + Math.Sin(index * 0.42) * 3.4;
@@ -712,7 +714,7 @@ internal sealed class NativePageRenderer
                 {
                     Icon = "bookmark",
                     IconSize = 18,
-                    BrushKey = page.IsSaved ? "LeafButtonActiveBrush" : "LeafButtonBrush",
+                    BrushKey = page.IsSaved ? "LeafAccentBrush" : "LeafButtonInactiveBrush",
                 },
             };
             var like = new Button
@@ -724,7 +726,7 @@ internal sealed class NativePageRenderer
                 {
                     Icon = "like",
                     IconSize = 18,
-                    BrushKey = page.IsLiked ? "LeafButtonActiveBrush" : "LeafButtonBrush",
+                    BrushKey = page.IsLiked ? "LeafAccentBrush" : "LeafButtonInactiveBrush",
                 },
             };
             ToolTipService.SetToolTip(save, page.IsSaved ? "saved" : "save");

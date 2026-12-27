@@ -75,7 +75,10 @@ internal sealed class InnerTubeClient
             request.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
         var sapisid = ReadCookieValue("SAPISID") ?? ReadCookieValue("__Secure-3PAPISID");
         if (!string.IsNullOrWhiteSpace(sapisid))
+        {
             request.Headers.TryAddWithoutValidation("Authorization", BuildSapisidHash(sapisid));
+            request.Headers.TryAddWithoutValidation("X-Goog-AuthUser", "0");
+        }
 
         using var response = await http.SendAsync(request);
         var json = await response.Content.ReadAsStringAsync();

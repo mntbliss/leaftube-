@@ -14,10 +14,10 @@
   --accent-color: #8CC0CC;
   --primary-color: #7DB3C2;
 
-  /* icon buttons: normal, switched off, switched on */
+  /* icon buttons: normal, switched off (switched on uses the accent color) */
   --buttons-color: #90ABB4;
   --buttons-inactive-color: #84A0AA;
-  --buttons-active-color: #B9ECEE;
+  --buttons-inactive-grayscale: 50%;
 
   /* song progress: played part, rest */
   --progress-bar-active-color: #7DB3C2;

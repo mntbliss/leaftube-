@@ -29,6 +29,7 @@
     "isVideosInsteadOfPicture": true,
     "isAutoplayEnabled": true,
     "repeatMode": "All",
+    "preferredQuality": "hd720",
     "volumeLevel": 0.10909090909090909,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,

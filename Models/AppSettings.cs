@@ -74,6 +74,8 @@ public sealed class YoutubeMusicSettings
     public bool IsVideosInsteadOfPicture { get; set; } = true;
     public bool IsAutoplayEnabled { get; set; } = true;
     public RepeatMode RepeatMode { get; set; } = RepeatMode.Off;
+    // A level from VideoQuality, or "auto".
+    public string PreferredQuality { get; set; } = VideoQuality.Default;
     public double VolumeLevel { get; set; } = 0.5;
     public bool IsMuted { get; set; }
     public bool IsQueueAutoscrollEnabled { get; set; } = true;

@@ -104,6 +104,19 @@ internal static class InnerTubeParser
         return tracks;
     }
 
+    public static List<PlaylistOption> ParsePlaylistOptions(JsonDocument document)
+    {
+        var options = new List<PlaylistOption>();
+        foreach (var node in Walk(document.RootElement))
+        {
+            if (!TryPath(node, out var option, "playlistAddToOptionRenderer")) continue;
+            var id = ReadString(option, "playlistId");
+            if (id.Length == 0 || options.Exists(existing => existing.Id == id)) continue;
+            options.Add(new PlaylistOption(id, ReadText(option, "title"), ReadString(option, "containsSelectedVideos") == "ALL"));
+        }
+        return options;
+    }
+
     private static IEnumerable<JsonElement> QueueItems(JsonElement root)
     {
         foreach (var node in Walk(root))
@@ -163,9 +176,27 @@ internal static class InnerTubeParser
                     page.ThumbnailUrl = ReadThumb(header);
                 if (string.IsNullOrWhiteSpace(page.AvatarUrl))
                     page.AvatarUrl = page.ThumbnailUrl;
+                ReadHeaderButtons(header, page);
             }
         }
     }
+
+    private static void ReadHeaderButtons(JsonElement header, CatalogPage page)
+    {
+        foreach (var node in Walk(header))
+        {
+            // Saving and liking a playlist is the same thing on YouTube Music.
+            if (TryPath(node, out var toggle, "toggleButtonRenderer")
+                && ReadString(toggle, "defaultIcon", "iconType") == "BOOKMARK_BORDER"
+                && IsTrue(toggle, "isToggled"))
+                page.IsSaved = page.IsLiked = true;
+            if (TryPath(node, out var subscribe, "subscribeButtonRenderer") && IsTrue(subscribe, "subscribed"))
+                page.IsSubscribed = true;
+        }
+    }
+
+    private static bool IsTrue(JsonElement node, string name) =>
+        TryPath(node, out var value, name) && value.ValueKind == JsonValueKind.True;
 
     private static List<HomeCard> ReadCards(JsonElement shelf)
     {

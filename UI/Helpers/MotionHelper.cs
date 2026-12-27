@@ -217,6 +217,16 @@ internal static class MotionHelper
             visual.Clip = null;
     }
 
+    // Shows only a rounded rectangle of the element, this far inside its edges.
+    public static void ClipRounded(UIElement element, double width, double height, double inset, double radius)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var corner = new Vector2((float)radius);
+        visual.Clip = visual.Compositor.CreateRectangleClip((float)inset, (float)inset, (float)(width - inset), (float)(height - inset), corner, corner, corner, corner);
+    }
+
+    public static void ClearClip(UIElement element) => ElementCompositionPreview.GetElementVisual(element).Clip = null;
+
     public static void SearchPunch(UIElement element)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);

@@ -5,6 +5,7 @@ internal sealed record ThemeToken(string CssName, string BrushKey, params string
 
 internal static class ThemeTokens
 {
+    public const string InactiveGrayscale = "--buttons-inactive-grayscale";
     public const string VideoCornerRadius = "--video-corner-radius";
 
     public static readonly ThemeToken[] Colors =
@@ -33,7 +34,6 @@ internal static class ThemeTokens
 
         new("--buttons-color", "LeafButtonBrush"),
         new("--buttons-inactive-color", "LeafButtonInactiveBrush"),
-        new("--buttons-active-color", "LeafButtonActiveBrush"),
 
         new("--progress-bar-active-color", "LeafProgressActiveBrush"),
         new("--progress-bar-inactive-color", "LeafProgressInactiveBrush"),

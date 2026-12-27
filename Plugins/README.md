@@ -31,9 +31,10 @@ Every theme uses the same names, and the built-in themes (`light`, `dark`, `stra
 | `--placeholder-color` | covers that are still loading |
 | `--borders-color` | borders |
 | `--text-color`, `--muted-text-color` | text, less important text |
-| `--accent-color`, `--primary-color` | highlights, switches |
+| `--accent-color`, `--primary-color` | highlights, switches, active buttons (liked, in a playlist, open page) |
 | `--buttons-color` | icons |
-| `--buttons-inactive-color`, `--buttons-active-color` | like and repeat when off, when on |
+| `--buttons-inactive-color` | like, playlist and repeat when off |
+| `--buttons-inactive-grayscale` | how gray the "off" color gets, `0%` to `100%`. `50%` if left out |
 | `--progress-bar-active-color`, `--progress-bar-inactive-color` | played part of the song, the rest |
 | `--slider-inner-color`, `--slider-outer-color`, `--slider-handle-color` | volume and settings sliders: filled part, the rest, handle |
 | `--overlay-color`, `--overlay-text-color` | labels on covers, tooltips |

@@ -9,6 +9,7 @@ namespace leaftube.UI.Theming;
 internal static partial class ThemeService
 {
     private const double DefaultVideoCornerRadius = 28;
+    private const double DefaultInactiveGrayscalePercent = 50;
 
     private static ResourceDictionary? brushes;
 
@@ -29,6 +30,9 @@ internal static partial class ThemeService
             foreach (var brushKey in token.FollowingBrushKeys.Prepend(token.BrushKey))
                 GetBrush(brushKey).Color = color;
         }
+
+        var inactive = GetBrush("LeafButtonInactiveBrush");
+        inactive.Color = ToGrayscale(inactive.Color, ReadPercent(values, ThemeTokens.InactiveGrayscale, DefaultInactiveGrayscalePercent) / 100);
 
         VideoCornerRadius = values.TryGetValue(ThemeTokens.VideoCornerRadius, out var radiusText)
             && double.TryParse(radiusText.Replace("px", ""), CultureInfo.InvariantCulture, out var radius)
@@ -55,6 +59,19 @@ internal static partial class ThemeService
 
     public static void ApplyElementTheme(FrameworkElement root) =>
         root.RequestedTheme = IsDark ? ElementTheme.Dark : ElementTheme.Light;
+
+    private static double ReadPercent(Dictionary<string, string> values, string name, double fallback) =>
+        values.TryGetValue(name, out var text) && double.TryParse(text.TrimEnd('%'), CultureInfo.InvariantCulture, out var percent)
+            ? Math.Clamp(percent, 0, 100)
+            : fallback;
+
+    // Same as grayscale() in css: 0 keeps the color, 1 makes it fully gray.
+    private static Windows.UI.Color ToGrayscale(Windows.UI.Color color, double amount)
+    {
+        var gray = 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B;
+        byte Mix(byte channel) => (byte)Math.Round(channel + (gray - channel) * amount);
+        return Windows.UI.Color.FromArgb(color.A, Mix(color.R), Mix(color.G), Mix(color.B));
+    }
 
     private static Dictionary<string, string> ReadCss(string path)
     {

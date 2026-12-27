@@ -29,6 +29,7 @@ public sealed class WebViewInjectionService
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("ads.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("video-mode.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("playback-events.js"));
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("quality.js"));
         await ApplyPlaybackHelpersAsync(webView);
     }
 

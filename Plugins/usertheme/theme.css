@@ -14,7 +14,7 @@
 
   --buttons-color: #707B93;
   --buttons-inactive-color: #636E85;
-  --buttons-active-color: #9CC4FF;
+  --buttons-inactive-grayscale: 50%;
 
   --progress-bar-active-color: #7FA8E0;
   --progress-bar-inactive-color: #3A4356;

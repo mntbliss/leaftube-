@@ -93,13 +93,13 @@
                 BorderThickness="0,0,1,0">
                 <StackPanel Padding="0,10" HorizontalAlignment="Center">
                     <Button x:Name="HomeRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnHomeClicked" ToolTipService.ToolTip="home">
-                        <local:LeafIcon Icon="home" IconSize="22" />
+                        <local:LeafIcon x:Name="HomeRailIcon" Icon="home" IconSize="22" />
                     </Button>
                     <Button x:Name="ExploreRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnExploreClicked" ToolTipService.ToolTip="explore">
-                        <local:LeafIcon Icon="recommendations" IconSize="22" />
+                        <local:LeafIcon x:Name="ExploreRailIcon" Icon="recommendations" IconSize="22" />
                     </Button>
                     <Button x:Name="LibraryRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnLibraryClicked" ToolTipService.ToolTip="library" Visibility="Collapsed">
-                        <local:LeafIcon Icon="saved" IconSize="22" />
+                        <local:LeafIcon x:Name="LibraryRailIcon" Icon="saved" IconSize="22" />
                     </Button>
                     <Button
                         x:Name="AccountRailButton"
@@ -119,7 +119,7 @@
                         </Grid>
                     </Button>
                     <Button x:Name="SettingsRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnSettingsClicked" ToolTipService.ToolTip="settings">
-                        <local:LeafIcon Icon="settings" IconSize="22" />
+                        <local:LeafIcon x:Name="SettingsRailIcon" Icon="settings" IconSize="22" />
                     </Button>
                 </StackPanel>
             </Border>
@@ -132,12 +132,12 @@
                 <Grid x:Name="PageHost" Background="{ThemeResource LeafBackgroundBrush}" Canvas.ZIndex="10">
                     <ScrollViewer
                         x:Name="NativePageScrollViewer"
-                        Padding="12,8,8,16"
+                        Padding="0,0,0,0"
                         VerticalScrollBarVisibility="Auto"
                         VerticalScrollMode="Enabled"
                         IsVerticalRailEnabled="True"
                         PointerWheelChanged="OnNativePageScrollWheel">
-                        <StackPanel x:Name="NativePageContent" Spacing="18" />
+                        <StackPanel x:Name="NativePageContent" Spacing="18" Padding="5,8,5,16" />
                     </ScrollViewer>
 
                     <Grid x:Name="PlayerPageHost" Visibility="Collapsed" Padding="14,10,14,10">
@@ -191,7 +191,7 @@
                                     CornerRadius="{ThemeResource LeafVideoCornerRadius}"
                                     Background="{ThemeResource LeafDeepBrush}"
                                     BorderBrush="{ThemeResource LeafAccentBrush}"
-                                    BorderThickness="2"
+                                    BorderThickness="4"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
                                     Visibility="Collapsed" />
@@ -332,6 +332,10 @@
                                     <TextBlock Text="chooses video or audio when a track has a video." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
+                                    <ComboBox x:Name="QualityBox" Header="video quality" MinWidth="160" SelectionChanged="OnPreferredQualityChanged" />
+                                    <TextBlock Text="plays this quality, or the closest lower one a video has." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
                                     <ToggleSwitch x:Name="AutoplaySettingsToggle" Header="autoplay" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnAutoplaySettingsToggled" />
                                     <TextBlock Text="continues to the next track when the current one ends." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
@@ -456,8 +460,14 @@
                         <Button x:Name="LikeButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnLikeClicked">
                             <local:LeafIcon x:Name="LikeIcon" Icon="like" IconSize="18" />
                         </Button>
+                        <Button x:Name="PlaylistButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnPlaylistClicked" ToolTipService.ToolTip="add to playlist">
+                            <local:LeafIcon x:Name="PlaylistIcon" Icon="playlist" IconSize="18" BrushKey="LeafButtonInactiveBrush" />
+                        </Button>
                         <Button x:Name="LoopButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnLoopClicked">
                             <local:LeafIcon x:Name="LoopIcon" Icon="no-repeat" IconSize="18" />
+                        </Button>
+                        <Button x:Name="QualityButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnQualityClicked" ToolTipService.ToolTip="video quality">
+                            <local:LeafIcon Icon="quality" IconSize="16" />
                         </Button>
                     </StackPanel>
                     <Grid>

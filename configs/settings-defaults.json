@@ -31,6 +31,7 @@
     "url": "https://music.youtube.com",
     "isVideosInsteadOfPicture": true,
     "isAutoplayEnabled": true,
+    "preferredQuality": "hd1080",
     "volumeLevel": 0.5,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
