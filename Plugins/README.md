@@ -1,0 +1,48 @@
+# leaftube plugins
+
+Drop a folder here, or in `%LOCALAPPDATA%\leaftube\plugins`.
+
+Each plugin folder needs `plugin.json`:
+
+```json
+{
+  "id": "example",
+  "name": "example",
+  "version": "1.0.0",
+  "enabledByDefault": true,
+  "script": "inject.js",
+  "style": "inject.css"
+}
+```
+
+`script` and `style` are optional files inside the same folder. Built-in Discord uses the same plugin list in settings.
+
+## Make a theme
+
+1. Copy `usertheme` to `%LOCALAPPDATA%\leaftube\plugins` and rename the folder.
+2. In `plugin.json` set your own `id` and `name`, and `base` to `light` or `dark`.
+3. Change the colors in `theme.css`, then open settings > look and pick the theme.
+
+Every theme uses the same names, and the built-in `light` and `dark` folders are made the same way. A name you leave out comes from the base theme. After changing the active theme's file, pick another theme and come back to see it.
+
+| Name | Colors |
+|------|--------|
+| `--background-color`, `--surface-color`, `--hover-color` | window, panels, hovered items |
+| `--placeholder-color` | covers that are still loading |
+| `--borders-color` | borders |
+| `--text-color`, `--muted-text-color` | text, less important text |
+| `--accent-color`, `--primary-color` | highlights, switches |
+| `--buttons-color` | icons |
+| `--buttons-inactive-color`, `--buttons-active-color` | like and repeat when off, when on |
+| `--progress-bar-active-color`, `--progress-bar-inactive-color` | played part of the song, the rest |
+| `--slider-inner-color`, `--slider-outer-color`, `--slider-handle-color` | volume and settings sliders: filled part, the rest, handle |
+| `--overlay-color`, `--overlay-text-color` | labels on covers, tooltips |
+| `--drag-preview-color` | song being dragged |
+| `--theme-switch-color` | circle shown while the theme changes |
+| `--video-corner-radius` | round corners of the big cover and video, such as `28px` |
+
+Colors are `#RRGGBB`, or `#RRGGBBAA` to make them see-through.
+
+## Make a hover motion
+
+Motion plugins use `"kind": "motion"` and a `hover.json` file with lift, scale, rotation, durationMs, and easing (`parabola`, `arc`, or `smooth`). Copy `motion-drift`, edit the numbers, and drop the folder in `plugins` or `%LOCALAPPDATA%\leaftube\plugins`.
