@@ -1,0 +1,462 @@
+using System.Numerics;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+
+namespace leaftube.UI.Helpers;
+
+internal static class MotionHelper
+{
+    private static readonly Dictionary<UIElement, int> motionGenerations = [];
+
+    public static void Prepare(UIElement element)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.Opacity = 1;
+        visual.Properties.InsertVector3("Translation", Vector3.Zero);
+        visual.Scale = Vector3.One;
+        visual.CenterPoint = CenterOf(element);
+    }
+
+    public static async Task SlidePageOutAsync(UIElement element)
+    {
+        Prepare(element);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = CenterOf(element);
+
+        var slide = compositor.CreateVector3KeyFrameAnimation();
+        slide.InsertKeyFrame(1f, new Vector3(-36, 0, 0));
+        slide.Duration = TimeSpan.FromMilliseconds(280);
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(1f, new Vector3(0.96f, 0.96f, 1f));
+        scale.Duration = TimeSpan.FromMilliseconds(280);
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1f, 0f);
+        fade.Duration = TimeSpan.FromMilliseconds(240);
+
+        visual.StartAnimation("Translation", slide);
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("Opacity", fade);
+        await Task.Delay(280);
+    }
+
+    public static void SlidePageIn(UIElement element)
+    {
+        Prepare(element);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = CenterOf(element);
+        visual.Opacity = 0;
+        visual.Properties.InsertVector3("Translation", new Vector3(42, 0, 0));
+        visual.Scale = new Vector3(0.97f, 0.97f, 1f);
+
+        var slide = compositor.CreateSpringVector3Animation();
+        slide.FinalValue = Vector3.Zero;
+        slide.DampingRatio = 0.82f;
+        slide.Period = TimeSpan.FromMilliseconds(46);
+
+        var scale = compositor.CreateSpringVector3Animation();
+        scale.FinalValue = Vector3.One;
+        scale.DampingRatio = 0.8f;
+        scale.Period = TimeSpan.FromMilliseconds(48);
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1f, 1f);
+        fade.Duration = TimeSpan.FromMilliseconds(260);
+
+        visual.StartAnimation("Translation", slide);
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("Opacity", fade);
+    }
+
+    public static void DropIn(UIElement element, int delayMs)
+    {
+        if (element is FrameworkElement frameworkElement && !frameworkElement.IsLoaded)
+        {
+            PrepareDropInStart(element);
+            void OnLoaded(object sender, RoutedEventArgs e)
+            {
+                frameworkElement.Loaded -= OnLoaded;
+                StartDropIn(element, delayMs);
+            }
+            frameworkElement.Loaded += OnLoaded;
+            return;
+        }
+
+        StartDropIn(element, delayMs);
+    }
+
+    public static void OpenPlaylistStack(Grid stack, bool entered)
+    {
+        if (stack.Children.Count < 3) return;
+        var profile = HoverMotionRegistry.Current;
+        var spread = Math.Max(0.6f, (float)profile.Lift / 10f);
+        AnimateStackLayer(stack.Children[0], entered ? new Vector3(8 * spread, 8 * spread, 0) : Vector3.Zero);
+        AnimateStackLayer(stack.Children[1], entered ? new Vector3(4 * spread, 4 * spread, 0) : Vector3.Zero);
+        AnimateStackLayer(stack.Children[2], entered ? new Vector3(-8 * spread, -10 * spread, 0) : Vector3.Zero);
+    }
+
+    public static void HoverLift(UIElement element, bool entered)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var profile = HoverMotionRegistry.Current;
+        visual.StopAnimation("Opacity");
+        visual.Opacity = 1;
+        visual.CenterPoint = CenterOf(element);
+        visual.RotationAxis = new Vector3(0, 0, 1);
+
+        var liftTarget = entered ? new Vector3(0, (float)-profile.Lift, 0) : Vector3.Zero;
+        var scaleTarget = entered ? new Vector3((float)profile.Scale, (float)profile.Scale, 1f) : Vector3.One;
+        var rotationTarget = entered ? (float)profile.Rotation : 0f;
+        var generation = NextGeneration(element);
+        visual.StartAnimation("Translation", CreateHoverMove(visual.Compositor, profile, liftTarget));
+        visual.StartAnimation("Scale", CreateHoverScale(visual.Compositor, profile, scaleTarget));
+        visual.StartAnimation("RotationAngleInDegrees", CreateHoverRotation(visual.Compositor, profile, rotationTarget));
+        _ = CommitHoverAsync(element, generation, liftTarget, scaleTarget, rotationTarget, profile.DurationMs + 20);
+    }
+
+    public static void PrepareHoverCaption(UIElement title, UIElement fade)
+    {
+        PrepareCaptionLayer(title);
+        PrepareCaptionLayer(fade);
+    }
+
+    public static void SlideHoverCaption(UIElement title, UIElement fade, bool entered)
+    {
+        SlideCaptionLayer(fade, entered);
+        SlideCaptionLayer(title, entered);
+    }
+
+    public static void CoverDropOut(UIElement element)
+    {
+        Prepare(element);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = CenterOf(element);
+
+        var drop = compositor.CreateVector3KeyFrameAnimation();
+        drop.InsertKeyFrame(1f, new Vector3(0, 28, 0));
+        drop.Duration = TimeSpan.FromMilliseconds(280);
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1f, 0f);
+        fade.Duration = TimeSpan.FromMilliseconds(240);
+
+        visual.StartAnimation("Translation", drop);
+        visual.StartAnimation("Opacity", fade);
+    }
+
+    public static void CoverDropIn(UIElement element)
+    {
+        Prepare(element);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = CenterOf(element);
+        visual.Opacity = 0;
+        visual.Properties.InsertVector3("Translation", new Vector3(0, -32, 0));
+        visual.Scale = new Vector3(0.96f, 0.96f, 1f);
+
+        var drop = compositor.CreateSpringVector3Animation();
+        drop.FinalValue = Vector3.Zero;
+        drop.DampingRatio = 0.76f;
+        drop.Period = TimeSpan.FromMilliseconds(44);
+
+        var scale = compositor.CreateSpringVector3Animation();
+        scale.FinalValue = Vector3.One;
+        scale.DampingRatio = 0.8f;
+        scale.Period = TimeSpan.FromMilliseconds(46);
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1f, 1f);
+        fade.Duration = TimeSpan.FromMilliseconds(220);
+
+        visual.StartAnimation("Translation", drop);
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("Opacity", fade);
+    }
+
+    public static async Task RevealCircleAsync(UIElement element, bool expand, int durationMs = 460, Action? onHalfway = null)
+    {
+        if (element is not FrameworkElement frameworkElement) return;
+        var width = (float)Math.Max(1, frameworkElement.ActualWidth);
+        var height = (float)Math.Max(1, frameworkElement.ActualHeight);
+        var center = new Vector2(width / 2f, height / 2f);
+        var maxRadius = MathF.Sqrt((width * width) + (height * height)) / 2f + 24f;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        var ellipse = compositor.CreateEllipseGeometry();
+        ellipse.Center = center;
+        var startRadius = expand ? Vector2.Zero : new Vector2(maxRadius, maxRadius);
+        ellipse.Radius = startRadius;
+        visual.Clip = compositor.CreateGeometricClip(ellipse);
+
+        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+        var radius = compositor.CreateVector2KeyFrameAnimation();
+        radius.InsertKeyFrame(0f, startRadius);
+        radius.InsertKeyFrame(1f, expand ? new Vector2(maxRadius, maxRadius) : Vector2.Zero, easing);
+        radius.Duration = TimeSpan.FromMilliseconds(durationMs);
+        ellipse.StartAnimation("Radius", radius);
+        if (onHalfway is not null)
+        {
+            var halfwayMs = Math.Max(1, durationMs / 2);
+            await Task.Delay(halfwayMs);
+            onHalfway();
+            await Task.Delay(Math.Max(0, durationMs - halfwayMs));
+        }
+        else
+        {
+            await Task.Delay(durationMs);
+        }
+        if (expand)
+            visual.Clip = null;
+    }
+
+    public static void SearchPunch(UIElement element)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        visual.StopAnimation("Scale");
+        visual.CenterPoint = CenterOf(element);
+        var punch = new Vector3(1.045f, 1.08f, 1f);
+        visual.Scale = punch;
+
+        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.2f, 0.9f), new Vector2(0.2f, 1f));
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0f, punch);
+        scale.InsertKeyFrame(1f, Vector3.One, easing);
+        scale.Duration = TimeSpan.FromMilliseconds(170);
+        visual.StartAnimation("Scale", scale);
+    }
+
+    public static void SlideToggleThumb(UIElement thumb, bool toVideo, float travel, bool animate)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(thumb, true);
+        var visual = ElementCompositionPreview.GetElementVisual(thumb);
+        var target = new Vector3(toVideo ? travel : 0f, 0, 0);
+        if (!animate)
+        {
+            visual.StopAnimation("Translation");
+            visual.Properties.InsertVector3("Translation", target);
+            return;
+        }
+
+        var slide = visual.Compositor.CreateSpringVector3Animation();
+        slide.FinalValue = target;
+        slide.DampingRatio = 0.88f;
+        slide.Period = TimeSpan.FromMilliseconds(140);
+        visual.StartAnimation("Translation", slide);
+    }
+
+    public static void Reset(UIElement element)
+    {
+        Prepare(element);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation("Translation");
+        visual.StopAnimation("Scale");
+        visual.StopAnimation("Opacity");
+        visual.Opacity = 1;
+        visual.Scale = Vector3.One;
+        visual.Properties.InsertVector3("Translation", Vector3.Zero);
+        if (element is FrameworkElement frameworkElement)
+            frameworkElement.Opacity = 1;
+    }
+
+    private static void PrepareDropInStart(UIElement element)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.Opacity = 0;
+        visual.Properties.InsertVector3("Translation", new Vector3(0, -18, 0));
+        visual.Scale = new Vector3(0.96f, 0.96f, 1f);
+    }
+
+    private static void StartDropIn(UIElement element, int delayMs)
+    {
+        PrepareDropInStart(element);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = CenterOf(element);
+
+        var delay = TimeSpan.FromMilliseconds(Math.Max(0, delayMs));
+
+        var slide = compositor.CreateSpringVector3Animation();
+        slide.FinalValue = Vector3.Zero;
+        slide.DampingRatio = 0.78f;
+        slide.Period = TimeSpan.FromMilliseconds(42);
+        slide.DelayTime = delay;
+
+        var scale = compositor.CreateSpringVector3Animation();
+        scale.FinalValue = Vector3.One;
+        scale.DampingRatio = 0.8f;
+        scale.Period = TimeSpan.FromMilliseconds(44);
+        scale.DelayTime = delay;
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0f, 0f);
+        fade.InsertKeyFrame(1f, 1f);
+        fade.Duration = TimeSpan.FromMilliseconds(240);
+        fade.DelayTime = delay;
+
+        var generation = NextGeneration(element);
+        visual.StartAnimation("Translation", slide);
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("Opacity", fade);
+        _ = CommitDropInRestAsync(element, generation, delayMs);
+    }
+
+    private static void AnimateStackLayer(UIElement layer, Vector3 target)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(layer, true);
+        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        visual.CenterPoint = CenterOf(layer);
+        var generation = NextGeneration(layer);
+        var profile = HoverMotionRegistry.Current;
+        visual.StartAnimation("Translation", CreateHoverMove(visual.Compositor, profile, target));
+        _ = CommitTranslationAsync(layer, generation, target, profile.DurationMs + 20);
+    }
+
+    private static void PrepareCaptionLayer(UIElement element)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.Opacity = 0;
+        visual.Properties.InsertVector3("Translation", new Vector3(0, 16, 0));
+        if (element is FrameworkElement frameworkElement)
+            frameworkElement.Opacity = 1;
+    }
+
+    private static void SlideCaptionLayer(UIElement element, bool entered)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        var target = entered ? Vector3.Zero : new Vector3(0, 16, 0);
+        var opacityTarget = entered ? 1f : 0f;
+        var generation = NextGeneration(element);
+        visual.StartAnimation("Translation", CreateSmoothMove(compositor, target, 450));
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1f, opacityTarget, compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f)));
+        fade.Duration = TimeSpan.FromMilliseconds(450);
+        visual.StartAnimation("Opacity", fade);
+        _ = CommitCaptionAsync(element, generation, target, opacityTarget, 470);
+    }
+
+    private static Vector3KeyFrameAnimation CreateSmoothMove(Compositor compositor, Vector3 target, int durationMs)
+    {
+        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+        var move = compositor.CreateVector3KeyFrameAnimation();
+        move.InsertKeyFrame(1f, target, easing);
+        move.Duration = TimeSpan.FromMilliseconds(durationMs);
+        return move;
+    }
+
+    private static Vector3KeyFrameAnimation CreateHoverMove(Compositor compositor, HoverMotionProfile profile, Vector3 target)
+    {
+        var easing = CreateHoverEasing(compositor, profile.Easing);
+        var move = compositor.CreateVector3KeyFrameAnimation();
+        move.InsertKeyFrame(1f, target, easing);
+        move.Duration = TimeSpan.FromMilliseconds(profile.DurationMs);
+        return move;
+    }
+
+    private static Vector3KeyFrameAnimation CreateHoverScale(Compositor compositor, HoverMotionProfile profile, Vector3 target)
+    {
+        var easing = CreateHoverEasing(compositor, profile.Easing);
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(1f, target, easing);
+        scale.Duration = TimeSpan.FromMilliseconds(profile.DurationMs);
+        return scale;
+    }
+
+    private static ScalarKeyFrameAnimation CreateHoverRotation(Compositor compositor, HoverMotionProfile profile, float target)
+    {
+        var easing = CreateHoverEasing(compositor, profile.Easing);
+        var rotation = compositor.CreateScalarKeyFrameAnimation();
+        rotation.InsertKeyFrame(1f, target, easing);
+        rotation.Duration = TimeSpan.FromMilliseconds(profile.DurationMs);
+        return rotation;
+    }
+
+    private static CompositionEasingFunction CreateHoverEasing(Compositor compositor, string? easingName)
+    {
+        var easingKey = string.IsNullOrWhiteSpace(easingName) ? "parabola" : easingName.Trim().ToLowerInvariant();
+        return easingKey switch
+        {
+            "smooth" => compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f)),
+            "spring" => compositor.CreateCubicBezierEasingFunction(new Vector2(0.18f, 0.9f), new Vector2(0.22f, 1.12f)),
+            "arc" => compositor.CreateCubicBezierEasingFunction(new Vector2(0.22f, 1f), new Vector2(0.36f, 1f)),
+            _ => compositor.CreateCubicBezierEasingFunction(new Vector2(0.45f, 0.05f), new Vector2(0.55f, 0.95f)),
+        };
+    }
+
+    private static async Task CommitHoverAsync(UIElement element, int generation, Vector3 translation, Vector3 scale, float rotation, int waitMs)
+    {
+        await Task.Delay(waitMs);
+        if (CurrentGeneration(element) != generation) return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation("Translation");
+        visual.StopAnimation("Scale");
+        visual.StopAnimation("RotationAngleInDegrees");
+        visual.Properties.InsertVector3("Translation", translation);
+        visual.Scale = scale;
+        visual.RotationAngleInDegrees = rotation;
+    }
+
+    private static async Task CommitTranslationAsync(UIElement element, int generation, Vector3 target, int waitMs)
+    {
+        await Task.Delay(waitMs);
+        if (CurrentGeneration(element) != generation) return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation("Translation");
+        visual.Properties.InsertVector3("Translation", target);
+    }
+
+    private static async Task CommitCaptionAsync(UIElement element, int generation, Vector3 target, float opacity, int waitMs)
+    {
+        await Task.Delay(waitMs);
+        if (CurrentGeneration(element) != generation) return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation("Translation");
+        visual.StopAnimation("Opacity");
+        visual.Properties.InsertVector3("Translation", target);
+        visual.Opacity = opacity;
+    }
+
+    private static async Task CommitDropInRestAsync(UIElement element, int generation, int delayMs)
+    {
+        await Task.Delay(Math.Max(0, delayMs) + 420);
+        if (CurrentGeneration(element) != generation) return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation("Translation");
+        visual.StopAnimation("Scale");
+        visual.StopAnimation("Opacity");
+        visual.Properties.InsertVector3("Translation", Vector3.Zero);
+        visual.Scale = Vector3.One;
+        visual.Opacity = 1;
+    }
+
+    private static int NextGeneration(UIElement element)
+    {
+        motionGenerations.TryGetValue(element, out var generation);
+        generation++;
+        motionGenerations[element] = generation;
+        return generation;
+    }
+
+    private static int CurrentGeneration(UIElement element) =>
+        motionGenerations.TryGetValue(element, out var generation) ? generation : 0;
+
+    private static Vector3 CenterOf(UIElement element)
+    {
+        if (element is FrameworkElement frameworkElement)
+            return new Vector3((float)Math.Max(1, frameworkElement.ActualWidth) / 2f, (float)Math.Max(1, frameworkElement.ActualHeight) / 2f, 0);
+        return new Vector3(0.5f, 0.5f, 0);
+    }
+}

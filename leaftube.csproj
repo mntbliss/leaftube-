@@ -33,7 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Injections\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Legacy\Injections\**\*" Link="Injections\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="plugins\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="configs\settings-defaults.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

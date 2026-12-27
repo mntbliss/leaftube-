@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
-using leaftube.Services;
+
 using WinRT.Interop;
 
 namespace leaftube;
@@ -17,15 +17,7 @@ public partial class App : Application
         InitializeComponent();
         UnhandledException += (_, args) =>
         {
-            try
-            {
-                var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube");
-                Directory.CreateDirectory(directory);
-                File.AppendAllText(Path.Combine(directory, "error.log"), DateTime.UtcNow.ToString("o") + " " + args.Exception + Environment.NewLine);
-            }
-            catch
-            {
-            }
+            ErrorLog.Write("unhandled", args.Exception);
             args.Handled = true;
         };
     }

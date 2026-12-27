@@ -7,10 +7,10 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
-using leaftube.Helpers;
+
 using leaftube.Models;
 using leaftube.Plugins;
-using leaftube.Services;
+
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Graphics;
@@ -23,14 +23,26 @@ public sealed partial class MainWindow : Window
     private readonly WebViewInjectionService injectionService = new();
     private readonly CatalogScrapeService catalogScrapeService = new();
     private readonly PageCacheService pageCacheService = new();
+    private readonly InnerTubeClient innerTubeClient = new();
+    private readonly InnerTubeCatalogService innerTubeCatalog;
+    private readonly NavigationUiService navigationUi;
+    private readonly SearchUiService searchUi;
+    private readonly CatalogPageUiService catalogPageUi = new();
+    private readonly QueueUiService queueUi;
+    private readonly ShellUiService shellUi = new();
+    private readonly PlayerPageUiService playerPageUi = new();
+    private readonly SettingsUiService settingsUi = new();
+    private readonly LoginUiService loginUi = new();
     private readonly NativePageRenderer nativePageRenderer = new();
     private readonly CoverArtController miniCoverController = new();
     private readonly CoverArtController playerCoverController = new();
     private readonly WebViewSessionService webViewSessionService = App.WebViewSession;
     private YoutubePlayerService? playerService;
+    private YoutubePlayerService? catalogNavService;
     private HiddenSessionService? hiddenSessionService;
     private YoutubeChannelVideoService? channelVideoService;
     private YoutubeWatchPlayerService? youtubeWatchPlayer;
+    private WebView2? catalogWebView;
     private WebView2? youtubeBrowseWebView;
     private WebView2? youtubePlayerWebView;
     private CoreWebView2Environment? webViewEnvironment;
@@ -84,9 +96,16 @@ public sealed partial class MainWindow : Window
     private string lastQueueSignature = "";
     private string lastQueueVideoId = "";
     private int lastQueueCount;
-    private DateTime lastQueueRefreshUtc = DateTime.MinValue;
-    private bool queueHydrated;
+    private const int MaxQueueRetries = 8;
+    private const double QueueAdvanceWindowSeconds = 3;
+    private string handledEndVideoId = "";
+    private readonly LastPlayedStore lastPlayedStore = new();
+    private NowPlaying? songToResume;
+    private const int PlayerReadyAttempts = 100;
+    private const int PlayerReadyDelayMs = 150;
+    private string queueLoadingVideoId = "";
     private int queueRefreshAttempts;
+    private int pageLoadGeneration;
     private bool? lastAppliedVideoSurface;
     private bool? lastToggleShowsVideo;
     private bool isVideoSurfaceReady;
@@ -110,6 +129,10 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
+        innerTubeCatalog = new InnerTubeCatalogService(innerTubeClient);
+        navigationUi = new NavigationUiService(innerTubeCatalog, pageCacheService);
+        searchUi = new SearchUiService(navigationUi);
+        queueUi = new QueueUiService(innerTubeCatalog);
         InitializeComponent();
         Title = "leaftube";
         ExtendsContentIntoTitleBar = true;
@@ -196,6 +219,9 @@ public sealed partial class MainWindow : Window
 
     private async Task InitializeWebViewAsync()
     {
+        try
+        {
+        ShowLastPlayedSong();
         var userDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "WebView2");
         Directory.CreateDirectory(userDataFolder);
         var options = new CoreWebView2EnvironmentOptions
@@ -219,7 +245,10 @@ public sealed partial class MainWindow : Window
         core.Navigate(settingsService.Settings.YoutubeMusic.Url);
 
         playerService = new YoutubePlayerService(YoutubeWebView);
-        hiddenSessionService = new HiddenSessionService(YoutubeWebView, playerService, catalogScrapeService);
+        hiddenSessionService = new HiddenSessionService(YoutubeWebView, YoutubeWebView, playerService, playerService, catalogScrapeService);
+        hiddenSessionService.HasCompletedFirstNavigation = true;
+        if (YoutubeWebView.CoreWebView2 is not null)
+            await innerTubeClient.CopyCookiesAsync(YoutubeWebView.CoreWebView2);
         pageCacheService.SetStaleMinutes(settingsService.Settings.Developer.PageCacheStaleMinutes);
         playerService.RememberVolume(settingsService.Settings.YoutubeMusic.VolumeLevel, settingsService.Settings.YoutubeMusic.IsMuted);
         await playerService.SetVolumeAsync(settingsService.Settings.YoutubeMusic.VolumeLevel);
@@ -246,6 +275,7 @@ public sealed partial class MainWindow : Window
         UiSoundVolumeSlider.Value = Math.Clamp(settingsService.Settings.YoutubeMusic.UiSoundVolume, 0, 1);
         UiSoundPlayer.Volume = settingsService.Settings.YoutubeMusic.UiSoundVolume;
         AutoplaySettingsToggle.IsOn = settingsService.Settings.YoutubeMusic.IsAutoplayEnabled;
+        LoopIcon.Icon = settingsService.Settings.YoutubeMusic.RepeatMode.IconName();
         GreetingBox.Text = settingsService.Settings.Home.GreetingTemplate;
         ShowHomePlaylistsToggle.IsOn = settingsService.Settings.Home.ShowHomePlaylists;
         YoutubeUnloadSlider.Value = Math.Clamp(settingsService.Settings.YoutubeMusic.YoutubePlayerUnloadMinutes, 0, 30);
@@ -270,6 +300,11 @@ public sealed partial class MainWindow : Window
         isWebViewReady = true;
         await RefreshAccountAvatarAsync();
         await OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: false);
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("init", ex);
+        }
     }
 
     private void StartTimers()
@@ -333,8 +368,6 @@ public sealed partial class MainWindow : Window
 
     private async void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
     {
-        if (hiddenSessionService is not null)
-            hiddenSessionService.HasCompletedFirstNavigation = true;
         await injectionService.ApplyPlaybackHelpersAsync(YoutubeWebView);
         if (playerService is not null)
         {
@@ -364,10 +397,9 @@ public sealed partial class MainWindow : Window
     private async Task PollPlaybackAsync()
     {
         if (!isWebViewReady || playerService is null) return;
-        var nowPlaying = youtubePlayerActive && youtubeWatchPlayer is not null
-            ? await youtubeWatchPlayer.ReadNowPlayingAsync()
-            : await playerService.ReadNowPlayingAsync();
+        var nowPlaying = await ReadNowPlayingAsync();
         if (nowPlaying is null) return;
+        if (await ContinueAfterSongEndAsync(nowPlaying)) return;
         if (youtubePlayerActive && !string.IsNullOrWhiteSpace(nowPlaying.Title) && nowPlaying.Title.Contains("unavailable", StringComparison.OrdinalIgnoreCase))
             PageStatusText.Text = "this youtube video cannot play here";
         if (!playerBarController.IsVolumeDragging && nowPlaying.VolumeLevel is double currentVolume && Math.Abs(currentVolume - playerService.LastVolumeLevel) > 0.02)
@@ -392,6 +424,7 @@ public sealed partial class MainWindow : Window
             optimisticVideoId = "";
         }
         lastNowPlaying = nowPlaying;
+        lastPlayedStore.Track(nowPlaying);
         RefreshMediaIdButton();
         UpdatePlayerUi(nowPlaying);
         await UpdateDiscordPresenceIfChangedAsync(nowPlaying);
@@ -407,17 +440,14 @@ public sealed partial class MainWindow : Window
             UpdatePlayerModeToggle(animate: lastToggleShowsVideo != ToggleShowsVideo());
             if (videoId != lastQueueVideoId)
             {
-                queueHydrated = false;
                 queueRefreshAttempts = 0;
                 await RefreshQueueAsync();
             }
-            else if (lastQueueCount <= 1 && queueRefreshAttempts < 6)
+            else if (lastQueueCount <= 1 && queueLoadingVideoId.Length == 0 && queueRefreshAttempts < MaxQueueRetries)
             {
                 queueRefreshAttempts++;
                 await RefreshQueueAsync();
             }
-            else if ((DateTime.UtcNow - lastQueueRefreshUtc).TotalSeconds >= 4)
-                await RefreshQueueAsync();
             else
             {
                 HighlightQueue();
@@ -428,16 +458,56 @@ public sealed partial class MainWindow : Window
         await pluginHost.NotifyNativeEventAsync("now-playing", JsonSerializer.Serialize(nowPlaying));
     }
 
+    private async Task<NowPlaying?> ReadNowPlayingAsync()
+    {
+        if (songToResume is not null) return songToResume;
+        if (youtubePlayerActive && youtubeWatchPlayer is not null) return await youtubeWatchPlayer.ReadNowPlayingAsync();
+        return playerService is null ? null : await playerService.ReadNowPlayingAsync();
+    }
+
+    // Shows the song from last time without loading it. Play loads it at the saved time.
+    private void ShowLastPlayedSong()
+    {
+        songToResume = lastPlayedStore.Load();
+        if (songToResume is null) return;
+        lastNowPlaying = songToResume;
+        UpdatePlayerUi(songToResume);
+    }
+
+    private async Task ResumeSongAsync(NowPlaying song)
+    {
+        // Not paused means play was already pressed and the song is on its way.
+        if (!song.IsPaused) return;
+        var href = "https://music.youtube.com/watch?v=" + song.VideoId;
+        ApplyOptimisticNowPlaying(href, song.Title, song.Channel, thumbnailUrl: null, song.IsVideo);
+        await WaitForPlayerAsync();
+        if (songToResume != song) return;
+        await PlayHrefAsync(href, startSeconds: song.PositionSeconds);
+        if (playerService is null || !string.IsNullOrWhiteSpace(await playerService.ReadCurrentVideoIdAsync())) return;
+        // The song did not start. Keep it in the bar so play can be pressed again.
+        song.IsPaused = true;
+        songToResume = song;
+    }
+
+    // Right after launch the page is still loading, so play has to wait for it.
+    private async Task WaitForPlayerAsync()
+    {
+        for (var attempt = 0; attempt < PlayerReadyAttempts; attempt++)
+        {
+            if (isWebViewReady && playerService is not null && await playerService.IsReadyAsync()) return;
+            await Task.Delay(PlayerReadyDelayMs);
+        }
+    }
+
     private void UpdatePlayerUi(NowPlaying nowPlaying)
     {
-        PlayerTitle.Text = string.IsNullOrWhiteSpace(nowPlaying.Title) ? "—" : nowPlaying.Title;
-        PlayerChannel.Text = string.IsNullOrWhiteSpace(nowPlaying.Channel) ? "" : nowPlaying.Channel;
+        PlayerTitle.Text = nowPlaying.Title ?? string.Empty;
+        PlayerChannel.Text = nowPlaying.Channel ?? string.Empty;
         PlayerPageTitle.Text = PlayerTitle.Text;
         PlayerPageChannel.Text = PlayerChannel.Text;
         PlayPauseIcon.Icon = nowPlaying.IsPaused ? "play" : "pause";
         LikeIcon.Opacity = 1;
         LikeIcon.BrushKey = nowPlaying.IsLiked ? "LeafAccentBrush" : "LeafTextBrush";
-        LoopIcon.Icon = RepeatIconName(nowPlaying.RepeatMode);
         MuteIcon.Icon = nowPlaying.IsMuted == true || playerService?.LastMuted == true ? "unmute" : "mute";
         PositionText.Text = FormatTime(nowPlaying.PositionSeconds);
         DurationText.Text = FormatTime(nowPlaying.DurationSeconds);
@@ -471,7 +541,8 @@ public sealed partial class MainWindow : Window
 
     private async Task OpenNativePageAsync(string section, string url, bool pushHistory, bool forceRefresh = false)
     {
-        if (!isWebViewReady || hiddenSessionService is null) return;
+        if (!isWebViewReady) return;
+        var generation = ++pageLoadGeneration;
         if (pushHistory && !string.Equals(currentUrl, url, StringComparison.OrdinalIgnoreCase))
             history.Push(new NativeRoute { Section = currentSection, Url = currentUrl });
 
@@ -498,17 +569,16 @@ public sealed partial class MainWindow : Window
         SettingsOverlay.Visibility = Visibility.Collapsed;
         PageHost.Visibility = Visibility.Visible;
         SetWebViewHostMode(WebViewHostMode.Hidden);
-        await injectionService.ApplyPlaybackHelpersAsync(YoutubeWebView);
+        if (YoutubeWebView.CoreWebView2 is not null)
+            await innerTubeClient.CopyCookiesAsync(YoutubeWebView.CoreWebView2);
         await pluginHost.NotifyNativeEventAsync("page-open", JsonSerializer.Serialize(new { section, url }));
+        if (generation != pageLoadGeneration) return;
 
         var cacheKey = CacheKeyFor(section, url);
-        var token = hiddenSessionService.BeginGeneration();
         if (!forceRefresh && pageCacheService.TryGet(cacheKey, out var cachedPage, out var isStale) && nativeHasContent(cachedPage) && CachedPageMatchesRequest(cachedPage, url) && HasPlayableCards(cachedPage))
         {
             await ShowCatalogPageAsync(cachedPage, animate: true);
-            if (string.Equals(section, "profile", StringComparison.OrdinalIgnoreCase))
-                _ = EnrichProfileVideosAsync(url, cacheKey, cachedPage);
-            if (!playlistLocallyReordered && !localTrackOrders.ContainsKey(cacheKey) && (isStale || (string.Equals(section, "search", StringComparison.OrdinalIgnoreCase) && cachedPage.Shelves.Sum(shelf => shelf.Cards.Count) < 24)))
+            if (!playlistLocallyReordered && !localTrackOrders.ContainsKey(cacheKey) && isStale)
                 _ = RefreshPageInBackgroundAsync(section, url, cacheKey);
             return;
         }
@@ -518,8 +588,10 @@ public sealed partial class MainWindow : Window
         await ShowSkeletonAsync();
         try
         {
-            var page = await hiddenSessionService.LoadPageAsync(url, token);
-            if (!hiddenSessionService.IsCurrent(token)) return;
+            var page = await navigationUi.LoadAsync(section, url, searchTab, cacheKey, forceRefresh: true);
+            UpdateInnerTubeDump();
+            // The user opened another page while this one was loading.
+            if (generation != pageLoadGeneration) return;
             if (!nativeHasContent(page))
             {
                 if (pageCacheService.TryGet(cacheKey, out var fallback, out _) && nativeHasContent(fallback) && CachedPageMatchesRequest(fallback, url))
@@ -528,18 +600,14 @@ public sealed partial class MainWindow : Window
                     ShowRetry();
                 return;
             }
-            if (!CachedPageMatchesRequest(page, url))
-            {
-                ShowRetry();
-                return;
-            }
             page.RequestedHref = url;
             pageCacheService.Set(cacheKey, page);
-            await ShowCatalogPageAsync(page, animate: true);
-            if (string.Equals(section, "profile", StringComparison.OrdinalIgnoreCase))
-                _ = EnrichProfileVideosAsync(url, cacheKey, page);
-            if (string.Equals(section, "search", StringComparison.OrdinalIgnoreCase))
-                _ = ExpandSearchInBackgroundAsync(url, cacheKey, token);
+            await ShowCatalogPageAsync(page, animate: !isPlayerPageVisible && !isPlayerRevealAnimating);
+        }
+        catch (Exception exception)
+        {
+            ErrorLog.Write("page " + url, exception);
+            if (generation == pageLoadGeneration) ShowRetry();
         }
         finally
         {
@@ -550,34 +618,48 @@ public sealed partial class MainWindow : Window
 
     private async Task RefreshPageInBackgroundAsync(string section, string url, string cacheKey)
     {
-        if (hiddenSessionService is null || playlistLocallyReordered || localTrackOrders.ContainsKey(cacheKey)) return;
-        var token = hiddenSessionService.BeginGeneration();
-        var page = await hiddenSessionService.LoadPageAsync(url, token);
-        if (!hiddenSessionService.IsCurrent(token) || !nativeHasContent(page) || !CachedPageMatchesRequest(page, url)) return;
-        if (string.Equals(section, "search", StringComparison.OrdinalIgnoreCase) && !string.Equals(searchTab, "all", StringComparison.OrdinalIgnoreCase)) return;
-        if (string.Equals(section, "search", StringComparison.OrdinalIgnoreCase))
-            page = await MergeAllSearchAsync(url, page, token);
+        if (playlistLocallyReordered || localTrackOrders.ContainsKey(cacheKey)) return;
+        var generation = pageLoadGeneration;
+        CatalogPage page;
+        try
+        {
+            page = await innerTubeCatalog.LoadPageAsync(url, searchTab);
+        }
+        catch (Exception exception) when (IsLoadFailure(exception))
+        {
+            ErrorLog.Write("page refresh " + url, exception);
+            return;
+        }
+        UpdateInnerTubeDump();
+        if (!nativeHasContent(page) || !CachedPageMatchesRequest(page, url)) return;
         page.RequestedHref = url;
         pageCacheService.Set(cacheKey, page);
-        if (string.Equals(section, "profile", StringComparison.OrdinalIgnoreCase))
-            page = await MergeProfileVideosAsync(url, page);
-        if (string.Equals(currentUrl, url, StringComparison.OrdinalIgnoreCase) && !isPlayerPageVisible && !isLoginVisible && !CatalogPageContentMatches(currentPage, page))
+        if (generation == pageLoadGeneration && !isPlayerPageVisible && !isLoginVisible && !CatalogPageContentMatches(currentPage, page))
             await ShowCatalogPageAsync(page, animate: false);
-        if (string.Equals(section, "profile", StringComparison.OrdinalIgnoreCase))
-            pageCacheService.Set(cacheKey, page);
     }
 
     private async Task ExpandSearchInBackgroundAsync(string url, string cacheKey, int token)
     {
         if (hiddenSessionService is null || !hiddenSessionService.IsCurrent(token)) return;
-        var page = await hiddenSessionService.LoadPageAsync(url, token);
+        await hiddenSessionService.RevealSearchImagesAsync();
+        if (!hiddenSessionService.IsCurrent(token)) return;
+        var page = currentPage is not null && string.Equals(currentUrl, url, StringComparison.OrdinalIgnoreCase)
+            ? currentPage
+            : await hiddenSessionService.LoadPageAsync(url, token);
         if (!hiddenSessionService.IsCurrent(token) || !nativeHasContent(page)) return;
         page = await hiddenSessionService.ExpandSearchPageAsync(url, page, token);
         if (!hiddenSessionService.IsCurrent(token) || !nativeHasContent(page)) return;
-        if (string.Equals(searchTab, "all", StringComparison.OrdinalIgnoreCase))
-            page = await MergeAllSearchAsync(url, page, token);
+        for (var attempt = 0; attempt < 6 && !HiddenSessionService.SearchPageHasArt(page) && hiddenSessionService.IsCurrent(token); attempt++)
+        {
+            await hiddenSessionService.RevealSearchImagesAsync();
+            await Task.Delay(120);
+            var rescrape = await catalogScrapeService.ScrapeAsync(CatalogView, url);
+            if (nativeHasContent(rescrape)) page = rescrape;
+        }
         if (!hiddenSessionService.IsCurrent(token)) return;
-        pageCacheService.Set(cacheKey, page);
+        page.RequestedHref = url;
+        if (HiddenSessionService.SearchPageHasArt(page))
+            pageCacheService.Set(cacheKey, page);
         if (string.Equals(currentUrl, url, StringComparison.OrdinalIgnoreCase) && !isPlayerPageVisible && !isLoginVisible)
             await ShowCatalogPageAsync(page, animate: false);
     }
@@ -616,6 +698,42 @@ public sealed partial class MainWindow : Window
     }
 
     private WebView2 ActiveVideoView() => youtubePlayerActive && youtubePlayerWebView is not null ? youtubePlayerWebView : YoutubeWebView;
+
+    private WebView2 CatalogView => catalogWebView ?? YoutubeWebView;
+
+    private async Task EnsureCatalogWebViewAsync()
+    {
+        if (webViewEnvironment is null || catalogWebView is not null) return;
+        catalogWebView = new WebView2
+        {
+            Width = 1280,
+            Height = 720,
+            Opacity = 0,
+            IsHitTestVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(-4000, 0, 0, 0),
+        };
+        ContentHost.Children.Insert(0, catalogWebView);
+        var core = await webViewSessionService.PrepareAsync(catalogWebView, webViewEnvironment, enableContextMenus: false, url => YoutubeUrlHelper.IsAllowedSessionUrl(url, false));
+        await injectionService.InstallAsync(catalogWebView, false);
+        try { core.IsMuted = true; } catch { }
+        core.NavigationCompleted += (_, _) =>
+        {
+            if (hiddenSessionService is not null)
+                hiddenSessionService.HasCompletedFirstNavigation = true;
+        };
+        var loaded = new TaskCompletionSource<bool>();
+        void OnCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs args) => loaded.TrySetResult(args.IsSuccess);
+        core.NavigationCompleted += OnCompleted;
+        core.Navigate(settingsService.Settings.YoutubeMusic.Url);
+        await Task.WhenAny(loaded.Task, Task.Delay(8000));
+        core.NavigationCompleted -= OnCompleted;
+        catalogNavService = new YoutubePlayerService(catalogWebView);
+        if (hiddenSessionService is not null)
+            hiddenSessionService.HasCompletedFirstNavigation = true;
+        ChildWindowHelper.HideOffscreenWebViews(WindowInterop.GetHwnd(this));
+    }
 
     private async Task EnsureBrowseWebViewAsync()
     {
@@ -661,27 +779,16 @@ public sealed partial class MainWindow : Window
         return CatalogDedupe.Apply(page);
     }
 
-    private async Task<CatalogPage> MergeAllSearchAsync(string url, CatalogPage primary, int token)
-    {
-        if (hiddenSessionService is null) return primary;
-        var songs = await hiddenSessionService.LoadSearchSliceAsync(url, "songs", token);
-        if (!hiddenSessionService.IsCurrent(token)) return primary;
-        var videos = await hiddenSessionService.LoadSearchSliceAsync(url, "videos", token);
-        if (!hiddenSessionService.IsCurrent(token)) return primary;
-        await hiddenSessionService.SelectSearchTabAsync("all", token);
-        return HiddenSessionService.MergeSearchPages(primary, songs, videos);
-    }
-
     private async Task ShowSkeletonAsync()
     {
         PageStatusText.Visibility = Visibility.Collapsed;
-        nativePageRenderer.RenderSkeleton(NativePageContent, GetThemeBrush);
+        catalogPageUi.ShowSkeleton(NativePageContent, GetThemeBrush);
         await Task.Yield();
     }
 
     private void ShowRetry()
     {
-        nativePageRenderer.RenderRetry(NativePageContent, GetThemeBrush, OnRetryClicked);
+        catalogPageUi.ShowRetry(NativePageContent, GetThemeBrush, OnRetryClicked);
     }
 
     private async void OnRetryClicked(object sender, RoutedEventArgs e)
@@ -694,6 +801,7 @@ public sealed partial class MainWindow : Window
     {
         if (playlistLocallyReordered && currentPage is not null)
             ApplyLocalTrackOrder(page, currentPage.Tracks);
+        var generation = pageLoadGeneration;
         currentPage = page;
         if (page.Kind == "home")
         {
@@ -713,6 +821,11 @@ public sealed partial class MainWindow : Window
             await WaitForFirstImagesAsync(page);
         if (animate)
             await MotionHelper.SlidePageOutAsync(PageHost);
+        if (generation != pageLoadGeneration || !ReferenceEquals(currentPage, page))
+        {
+            MotionHelper.Reset(PageHost);
+            return;
+        }
         nativePageRenderer.RenderBrowse(
             NativePageContent,
             page,
@@ -811,10 +924,7 @@ public sealed partial class MainWindow : Window
 
     private async Task PlayHrefAsyncRouted(string href, bool fromQueue = false, bool fromPlaylist = false)
     {
-        if (YoutubeUrlHelper.IsRegularYoutubeUrl(href))
-            await PlayYoutubeHrefAsync(href, fromQueue, fromPlaylist);
-        else
-            await PlayHrefAsync(href, fromQueue, fromPlaylist);
+        await PlayHrefAsync(href, fromQueue, fromPlaylist);
     }
 
     private void ApplyOptimisticNowPlaying(string href, string? title, string? channel, string? thumbnailUrl, bool? isVideo)
@@ -868,9 +978,10 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task PlayHrefAsync(string href, bool fromQueue = false, bool fromPlaylist = false)
+    private async Task PlayHrefAsync(string href, bool fromQueue = false, bool fromPlaylist = false, double startSeconds = 0)
     {
         if (hiddenSessionService is null || playerService is null) return;
+        songToResume = null;
         if (youtubeWatchPlayer is not null)
         {
             await youtubeWatchPlayer.PauseAsync();
@@ -880,58 +991,78 @@ public sealed partial class MainWindow : Window
         href = AttachPlaylistContext(href, fromQueue, fromPlaylist);
         var videoId = YoutubeUrlHelper.ReadVideoId(href);
         await injectionService.ApplyPlaybackHelpersAsync(YoutubeWebView);
-        var token = hiddenSessionService.BeginGeneration();
-        var playingFromQueue = BeginQueueForPlay(videoId, fromQueue, fromPlaylist);
-        await hiddenSessionService.PlayHrefAsync(href, token);
+        var token = hiddenSessionService.BeginPlay();
+        BeginQueueForPlay(videoId, fromQueue, fromPlaylist);
+        await hiddenSessionService.PlayHrefAsync(href, token, startSeconds);
+        // A newer song was picked while this one was starting.
+        if (!hiddenSessionService.IsPlayCurrent(token)) return;
+        await playerService.TurnOffYoutubeRepeatAsync();
         await playerService.EnsurePlaybackAsync();
         await playerService.SetVolumeAsync(playerService.LastVolumeLevel);
         await playerService.SetMutedAsync(playerService.LastMuted);
         await RefreshTrackVideoFlagAsync();
-        if (isPlayerPageVisible)
-        {
-            if (playingFromQueue)
-            {
-                HighlightQueue();
-                MaybeAutoscrollQueue(force: true);
-            }
-            else if (playlistQueueOwned)
-                RenderQueue(lastQueueTracks.ToList());
-            else
-            {
-                RenderCurrentTrackQueue();
-                _ = RefreshQueueAsync();
-            }
-        }
-        else if (!playingFromQueue && !playlistQueueOwned)
-            _ = PrefetchQueueAsync(videoId);
+        if (!isPlayerPageVisible && !isPlayerRevealAnimating) return;
+        if (!playlistQueueOwned && lastQueueTracks.Count <= 1)
+            RenderCurrentTrackQueue();
+        _ = RefreshQueueAsync();
     }
 
-    private bool BeginQueueForPlay(string videoId, bool fromQueue, bool fromPlaylist = false)
+    private void BeginQueueForPlay(string videoId, bool fromQueue, bool fromPlaylist = false)
     {
-        var playingFromQueue = fromQueue
-            && !string.IsNullOrWhiteSpace(videoId)
-            && lastQueueTracks.Any(track => (track.Href ?? "").Contains(videoId, StringComparison.OrdinalIgnoreCase));
-        if (playingFromQueue)
+        if (fromQueue && QueueIndexOf(videoId) >= 0)
         {
             lastQueueVideoId = videoId;
             HighlightQueue();
             MaybeAutoscrollQueue(force: true);
-            return true;
+            return;
         }
         lastQueueSignature = "";
         lastQueueVideoId = "";
-        queueHydrated = false;
         queueRefreshAttempts = 0;
         queueLocallyReordered = false;
         lastQueueTracks.Clear();
-        _ = YoutubeWebView.ExecuteScriptAsync("window.__leafQueueCache = []; window.__leafQueueCacheVideoId = ''");
-        if (fromPlaylist && SeedPlaylistQueue(videoId))
-            return false;
+        if (fromPlaylist && SeedPlaylistQueue(videoId)) return;
         playlistQueueOwned = false;
         activePlaylistId = "";
         activePlaylistKey = "";
-        _ = PrefetchQueueAsync(videoId);
-        return false;
+    }
+
+    private int QueueIndexOf(string? videoId) => string.IsNullOrWhiteSpace(videoId)
+        ? -1
+        : lastQueueTracks.FindIndex(track => YoutubeUrlHelper.ReadVideoId(track.Href) == videoId);
+
+    // The player holds one song at a time, so the app decides what follows it.
+    private async Task<bool> ContinueAfterSongEndAsync(NowPlaying nowPlaying)
+    {
+        if (!nowPlaying.HasEnded) handledEndVideoId = "";
+        if (lastNowPlaying is not { } previous || playerService is null) return false;
+        if (string.IsNullOrWhiteSpace(nowPlaying.VideoId) || DateTime.UtcNow < optimisticUntilUtc) return false;
+
+        var stoppedAtEnd = nowPlaying.HasEnded && nowPlaying.VideoId == previous.VideoId && handledEndVideoId != nowPlaying.VideoId;
+        if (!stoppedAtEnd && !YoutubeLeftQueue(previous, nowPlaying)) return false;
+        handledEndVideoId = nowPlaying.VideoId;
+
+        var settings = settingsService.Settings.YoutubeMusic;
+        if (settings.RepeatMode == RepeatMode.One)
+        {
+            if (stoppedAtEnd) await playerService.RestartAsync();
+            else await PlayQueueTrackAsync(lastQueueTracks[QueueIndexOf(previous.VideoId)]);
+            return true;
+        }
+        var mayContinue = playlistQueueOwned || settings.IsAutoplayEnabled || settings.RepeatMode == RepeatMode.All;
+        return mayContinue && await PlayNextTrackAsync();
+    }
+
+    // YouTube can still move on by itself. True when a finished song was followed by one we did not show as next.
+    private bool YoutubeLeftQueue(NowPlaying previous, NowPlaying nowPlaying)
+    {
+        if (nowPlaying.HasEnded || nowPlaying.VideoId == previous.VideoId) return false;
+        var hadFinished = previous.DurationSeconds > 0
+            && previous.DurationSeconds - previous.PositionSeconds <= QueueAdvanceWindowSeconds;
+        var previousIndex = QueueIndexOf(previous.VideoId);
+        if (!hadFinished || previousIndex < 0) return false;
+        return settingsService.Settings.YoutubeMusic.RepeatMode == RepeatMode.One
+            || QueueIndexOf(nowPlaying.VideoId) != previousIndex + 1;
     }
 
     private bool SeedPlaylistQueue(string videoId)
@@ -1028,8 +1159,36 @@ public sealed partial class MainWindow : Window
         lastAppliedVideoSurface = null;
         isVideoSurfaceReady = false;
         SetWebViewHostMode(WebViewHostMode.Hidden);
+        await RunPlayerRevealAsync("player open", () => SwitchToPlayerPageAsync(playTask));
+        ShowPlayerVideoIfReady();
+        _ = SyncVideoSurfaceLayoutSoonAsync();
+    }
+
+    // Always reveals the page again and clears the flag, so one failed request cannot lock the player.
+    private async Task RunPlayerRevealAsync(string context, Func<Task> switchPage)
+    {
         isPlayerRevealAnimating = true;
         playerRevealVideoShown = false;
+        try
+        {
+            await switchPage();
+        }
+        catch (Exception exception)
+        {
+            ErrorLog.Write(context, exception);
+        }
+        try
+        {
+            await MotionHelper.RevealCircleAsync(PageHost, expand: true);
+        }
+        finally
+        {
+            isPlayerRevealAnimating = false;
+        }
+    }
+
+    private async Task SwitchToPlayerPageAsync(Task? playTask)
+    {
         var collapseTask = MotionHelper.RevealCircleAsync(PageHost, expand: false);
         var prepareTask = PreparePlayerOpenAsync(playTask);
         await collapseTask;
@@ -1059,10 +1218,6 @@ public sealed partial class MainWindow : Window
         PlayerPageHost.UpdateLayout();
         PlayerStage.UpdateLayout();
         LayoutPlayerVideoFrame();
-        await MotionHelper.RevealCircleAsync(PageHost, expand: true);
-        isPlayerRevealAnimating = false;
-        ShowPlayerVideoIfReady();
-        _ = SyncVideoSurfaceLayoutSoonAsync();
     }
 
     private async Task PreparePlayerOpenAsync(Task? playTask)
@@ -1131,9 +1286,7 @@ public sealed partial class MainWindow : Window
     private async Task RefreshTrackVideoFlagAsync()
     {
         if (playerService is null || lastNowPlaying is null) return;
-        var nowPlaying = youtubePlayerActive && youtubeWatchPlayer is not null
-            ? await youtubeWatchPlayer.ReadNowPlayingAsync()
-            : await playerService.ReadNowPlayingAsync();
+        var nowPlaying = await ReadNowPlayingAsync();
         if (nowPlaying is null) return;
         if (!string.IsNullOrWhiteSpace(nowPlaying.VideoId)
             && !string.IsNullOrWhiteSpace(lastNowPlaying.VideoId)
@@ -1179,33 +1332,19 @@ public sealed partial class MainWindow : Window
 
     private bool pushHistoryNeeded() => !isPlayerPageVisible;
 
-    private async Task PrefetchQueueAsync(string? videoId = null)
-    {
-        var videoLiteral = System.Text.Json.JsonSerializer.Serialize(videoId ?? lastNowPlaying?.VideoId ?? "");
-        try
-        {
-            await YoutubeWebView.ExecuteScriptAsync($"typeof window.__leafHydrateQueue === 'function' ? window.__leafHydrateQueue({videoLiteral}) : 0");
-        }
-        catch
-        {
-        }
-    }
-
     private void RenderCurrentTrackQueue()
     {
-        if (lastNowPlaying is null) return;
-        var videoId = lastNowPlaying.VideoId ?? "";
-        RenderQueue(
-        [
-            new CatalogTrack
-            {
-                Title = lastNowPlaying.Title ?? "",
-                Subtitle = lastNowPlaying.Channel ?? "",
-                ThumbnailUrl = ResolveNowPlayingThumbnail(lastNowPlaying),
-                Href = string.IsNullOrWhiteSpace(videoId) ? "" : "https://music.youtube.com/watch?v=" + videoId
-            }
-        ]);
+        if (lastNowPlaying is not null)
+            RenderQueue([TrackFor(lastNowPlaying)]);
     }
+
+    private static CatalogTrack TrackFor(NowPlaying nowPlaying) => new()
+    {
+        Title = nowPlaying.Title ?? "",
+        Subtitle = nowPlaying.Channel ?? "",
+        ThumbnailUrl = ResolveNowPlayingThumbnail(nowPlaying),
+        Href = string.IsNullOrWhiteSpace(nowPlaying.VideoId) ? "" : "https://music.youtube.com/watch?v=" + nowPlaying.VideoId,
+    };
 
     private void RenderQueue(IReadOnlyList<CatalogTrack> tracks, bool force = false)
     {
@@ -1220,8 +1359,7 @@ public sealed partial class MainWindow : Window
         lastQueueTracks.Clear();
         lastQueueTracks.AddRange(tracks);
         QueueHost.Children.Clear();
-        var currentId = lastNowPlaying?.VideoId ?? "";
-        var currentIndex = lastQueueTracks.FindIndex(track => (track.Href ?? "").Contains(currentId, StringComparison.OrdinalIgnoreCase));
+        var currentIndex = QueueIndexOf(lastNowPlaying?.VideoId);
         var grid = new StackPanel { Spacing = 8 };
         for (var index = 0; index < tracks.Count; index += 2)
         {
@@ -1266,8 +1404,7 @@ public sealed partial class MainWindow : Window
     private void HighlightQueue()
     {
         if (QueueHost.Children.Count == 0) return;
-        var currentId = lastNowPlaying?.VideoId ?? "";
-        var currentIndex = lastQueueTracks.FindIndex(track => (track.Href ?? "").Contains(currentId, StringComparison.OrdinalIgnoreCase));
+        var currentIndex = QueueIndexOf(lastNowPlaying?.VideoId);
         var index = 0;
         foreach (var row in QueueHost.Children.OfType<StackPanel>().SelectMany(panel => panel.Children.OfType<StackPanel>()))
         {
@@ -1292,7 +1429,7 @@ public sealed partial class MainWindow : Window
         if (!force && !userScrolledSinceAutoscroll && string.Equals(lastAutoscrollVideoId, currentId, StringComparison.OrdinalIgnoreCase))
             return;
 
-        var currentIndex = lastQueueTracks.FindIndex(track => (track.Href ?? "").Contains(currentId, StringComparison.OrdinalIgnoreCase));
+        var currentIndex = QueueIndexOf(currentId);
         Button? currentCube = null;
         var index = 0;
         foreach (var row in QueueHost.Children.OfType<StackPanel>().SelectMany(panel => panel.Children.OfType<StackPanel>()))
@@ -1334,72 +1471,68 @@ public sealed partial class MainWindow : Window
         lastUserQueueScrollUtc = DateTime.UtcNow;
     }
 
-    private async Task RefreshQueueAsync()
+    private async Task RefreshQueueAsync(bool force = false)
     {
-        if (!isPlayerPageVisible) return;
-        lastQueueRefreshUtc = DateTime.UtcNow;
-        lastQueueVideoId = lastNowPlaying?.VideoId ?? lastQueueVideoId;
-        if (playlistQueueOwned)
+        if (!force && !isPlayerPageVisible && !isPlayerRevealAnimating) return;
+        var videoId = lastNowPlaying?.VideoId ?? "";
+        lastQueueVideoId = videoId;
+        if (playlistQueueOwned || (!force && QueueContinuesAfter(videoId)))
         {
-            if (lastQueueTracks.Count > 0)
-                RenderQueue(lastQueueTracks.ToList());
-            else
-                RenderCurrentTrackQueue();
+            RenderPlayerQueue();
             return;
         }
-        if (youtubePlayerActive && !queueLocallyReordered)
+        if (string.IsNullOrWhiteSpace(videoId) || queueLoadingVideoId == videoId) return;
+
+        queueLoadingVideoId = videoId;
+        try
         {
-            if (lastQueueTracks.Count > 0)
-                RenderQueue(lastQueueTracks.ToList());
-            else
-                RenderCurrentTrackQueue();
-            return;
+            var tracks = await queueUi.LoadAsync(videoId);
+            UpdateInnerTubeDump();
+            if (tracks.Count == 0 || playlistQueueOwned || lastNowPlaying?.VideoId != videoId) return;
+            if (!tracks.Any(track => YoutubeUrlHelper.ReadVideoId(track.Href) == videoId))
+                tracks.Insert(0, TrackFor(lastNowPlaying));
+            FillQueueTitles(tracks);
+            queueLocallyReordered = false;
+            RenderQueue(tracks);
+            await SyncAutoplayAsync();
         }
-        if (!queueHydrated)
+        catch (Exception exception) when (IsLoadFailure(exception))
         {
-            await PrefetchQueueAsync();
-            queueHydrated = true;
+            ErrorLog.Write("queue", exception);
         }
-        var tracks = await catalogScrapeService.ScrapeQueueAsync(YoutubeWebView);
-        if (tracks.Count <= 1 && queueRefreshAttempts < 6)
+        finally
         {
-            await PrefetchQueueAsync();
-            for (var attempt = 0; attempt < 6 && tracks.Count <= 1; attempt++)
+            if (queueLoadingVideoId == videoId) queueLoadingVideoId = "";
+        }
+    }
+
+    private bool QueueContinuesAfter(string videoId)
+    {
+        var index = QueueIndexOf(videoId);
+        var isLast = index == lastQueueTracks.Count - 1;
+        var wraps = settingsService.Settings.YoutubeMusic.RepeatMode == RepeatMode.All && lastQueueTracks.Count > 1;
+        return index >= 0 && (!isLast || wraps);
+    }
+
+    private static bool IsLoadFailure(Exception exception) =>
+        exception is HttpRequestException or TaskCanceledException or JsonException;
+
+    private void FillQueueTitles(List<CatalogTrack> tracks)
+    {
+        var currentId = lastNowPlaying?.VideoId ?? "";
+        foreach (var track in tracks)
+        {
+            if (CatalogTitleHelper.HasRealTitle(track.Title)) continue;
+            var videoId = YoutubeUrlHelper.ReadVideoId(track.Href);
+            if (!string.IsNullOrWhiteSpace(currentId)
+                && string.Equals(videoId, currentId, StringComparison.OrdinalIgnoreCase)
+                && CatalogTitleHelper.HasRealTitle(lastNowPlaying?.Title))
             {
-                await Task.Delay(140);
-                tracks = await catalogScrapeService.ScrapeQueueAsync(YoutubeWebView);
+                track.Title = lastNowPlaying!.Title ?? "";
+                if (string.IsNullOrWhiteSpace(track.Subtitle))
+                    track.Subtitle = lastNowPlaying.Channel ?? "";
             }
         }
-        if (IsVideoSurfaceActive())
-            await ActiveVideoView().ExecuteScriptAsync("typeof window.__leafPinVideoSurface === 'function' && window.__leafPinVideoSurface()");
-        if (tracks.Count == 0)
-        {
-            if (lastQueueTracks.Count > 0)
-                RenderQueue(lastQueueTracks.ToList());
-            return;
-        }
-        var currentId = lastNowPlaying?.VideoId ?? "";
-        if (!string.IsNullOrWhiteSpace(currentId)
-            && tracks.Count > 1
-            && !tracks.Any(track => (track.Href ?? "").Contains(currentId, StringComparison.OrdinalIgnoreCase)))
-        {
-            if (lastQueueTracks.Any(track => (track.Href ?? "").Contains(currentId, StringComparison.OrdinalIgnoreCase)))
-                RenderQueue(lastQueueTracks.ToList());
-            else
-                RenderCurrentTrackQueue();
-            return;
-        }
-        if (queueLocallyReordered && lastQueueTracks.Count > 1)
-        {
-            var scraped = tracks.ToList();
-            var ordered = new CatalogPage { Tracks = scraped.ToList() };
-            ApplyLocalTrackOrder(ordered, lastQueueTracks);
-            tracks = ordered.Tracks;
-            if (QueueOrderMatches(scraped, lastQueueTracks))
-                queueLocallyReordered = false;
-        }
-        RenderQueue(tracks);
-        await SyncAutoplayFromPageAsync();
     }
 
     private bool QueueCubesMatch(IReadOnlyList<CatalogTrack> tracks)
@@ -1619,17 +1752,32 @@ public sealed partial class MainWindow : Window
     private async Task<bool> PlayAdjacentNativeAsync(int delta)
     {
         if (lastQueueTracks.Count <= 1) return false;
-        var currentId = lastNowPlaying?.VideoId ?? "";
-        var currentIndex = lastQueueTracks.FindIndex(track => (track.Href ?? "").Contains(currentId, StringComparison.OrdinalIgnoreCase));
+        var currentIndex = QueueIndexOf(lastNowPlaying?.VideoId);
         if (currentIndex < 0) return false;
         var nextIndex = currentIndex + delta;
+        if (settingsService.Settings.YoutubeMusic.RepeatMode == RepeatMode.All)
+            nextIndex = (nextIndex + lastQueueTracks.Count) % lastQueueTracks.Count;
         if (nextIndex < 0 || nextIndex >= lastQueueTracks.Count) return false;
         var next = lastQueueTracks[nextIndex];
         if (string.IsNullOrWhiteSpace(next.Href)) return false;
-        var nextHref = AttachPlaylistContext(next.Href, fromQueue: true, fromPlaylist: false);
-        ApplyOptimisticNowPlaying(nextHref, next.Title, next.Subtitle, next.ThumbnailUrl, isVideo: null);
-        await PlayHrefAsyncRouted(nextHref, fromQueue: true);
+        await PlayQueueTrackAsync(next);
         return true;
+    }
+
+    private async Task PlayQueueTrackAsync(CatalogTrack track)
+    {
+        var href = AttachPlaylistContext(track.Href, fromQueue: true, fromPlaylist: false);
+        ApplyOptimisticNowPlaying(href, track.Title, track.Subtitle, track.ThumbnailUrl, isVideo: null);
+        await PlayHrefAsyncRouted(href, fromQueue: true);
+    }
+
+    // A radio list has no real end: load more songs when it runs out.
+    private async Task<bool> PlayNextTrackAsync()
+    {
+        if (await PlayAdjacentNativeAsync(1)) return true;
+        if (playlistQueueOwned) return false;
+        await RefreshQueueAsync(force: true);
+        return await PlayAdjacentNativeAsync(1);
     }
 
     private static bool IsPlaylistOrAlbumUrl(string section, string url) =>
@@ -1791,6 +1939,7 @@ public sealed partial class MainWindow : Window
         if (hiddenSessionService is not null)
         {
             var token = hiddenSessionService.BeginGeneration();
+            await EnsureCatalogWebViewAsync();
             await hiddenSessionService.NavigateAsync("https://music.youtube.com/", token);
         }
         AccountAvatar.Visibility = Visibility.Collapsed;
@@ -1858,14 +2007,7 @@ public sealed partial class MainWindow : Window
         settingsService.Settings.Window.Theme = resolved;
         ThemePluginService.Apply(resolved);
         ApplyVideoThemeCorners();
-        ThemeHelper.ApplyElementTheme(RootGrid, isDark);
-        ThemeHelper.ApplyElementTheme(SettingsOverlay, isDark);
-        ThemeHelper.ApplyAccentControls(isDark);
-        ThemeHelper.ApplySettingsText(SettingsOverlay, isDark);
-        ThemeHelper.ApplyTextBoxColors(SearchBox, isDark);
-        SearchBorderHost.BorderBrush = GetThemeBrush("LeafBorderBrush");
-        ThemeHelper.ApplyShellIconColors(RootGrid, isDark);
-        ThemeHelper.ApplyLeafIcons(RootGrid);
+        ApplyShellTheme(isDark);
         injectionService.IsDarkTheme = isDark;
         ThemeIcon.Icon = isDark ? "theme-dark" : "theme";
         ApplyTitleBarButtonColors();
@@ -1875,8 +2017,10 @@ public sealed partial class MainWindow : Window
             _ = injectionService.ApplyPlaybackHelpersAsync(YoutubeWebView);
             _ = pluginHost.NotifyNativeEventAsync("theme", JsonSerializer.Serialize(new { theme = settingsService.Settings.Window.Theme }));
         }
-        if (currentPage is not null && !isPlayerPageVisible && !isLoginVisible)
+        if (currentPage is not null && !isLoginVisible)
             _ = ShowCatalogPageAsync(currentPage, animate: false);
+        if (isPlayerPageVisible && lastQueueTracks.Count > 0)
+            RenderQueue(lastQueueTracks.ToList(), force: true);
     }
 
     private async Task ApplyThemeAsync(string themeName)
@@ -1888,14 +2032,7 @@ public sealed partial class MainWindow : Window
         settingsService.Settings.Window.Theme = resolved;
         ThemePluginService.Apply(resolved);
         ApplyVideoThemeCorners();
-        ThemeHelper.ApplyElementTheme(RootGrid, isDark);
-        ThemeHelper.ApplyElementTheme(SettingsOverlay, isDark);
-        ThemeHelper.ApplyAccentControls(isDark);
-        ThemeHelper.ApplySettingsText(SettingsOverlay, isDark);
-        ThemeHelper.ApplyTextBoxColors(SearchBox, isDark);
-        SearchBorderHost.BorderBrush = GetThemeBrush("LeafBorderBrush");
-        ThemeHelper.ApplyShellIconColors(RootGrid, isDark);
-        ThemeHelper.ApplyLeafIcons(RootGrid);
+        ApplyShellTheme(isDark);
         injectionService.IsDarkTheme = isDark;
         ThemeIcon.Icon = isDark ? "theme-dark" : "theme";
         ApplyTitleBarButtonColors();
@@ -1905,11 +2042,65 @@ public sealed partial class MainWindow : Window
             await injectionService.ApplyPlaybackHelpersAsync(YoutubeWebView);
             _ = pluginHost.NotifyNativeEventAsync("theme", JsonSerializer.Serialize(new { theme = settingsService.Settings.Window.Theme }));
         }
-        if (currentPage is not null && !isPlayerPageVisible && !isLoginVisible)
+        if (currentPage is not null && !isLoginVisible)
             await ShowCatalogPageAsync(currentPage, animate: false);
+        if (isPlayerPageVisible && lastQueueTracks.Count > 0)
+            RenderQueue(lastQueueTracks.ToList(), force: true);
         RootGrid.UpdateLayout();
+        TitleBarHost.UpdateLayout();
+        PlayerPageHost.UpdateLayout();
+        PlayerBarBorder.UpdateLayout();
         videoCornerOverlay.Hide();
         ChildWindowHelper.SetWebViewWindowsVisible(WindowInterop.GetHwnd(this), false);
+    }
+
+    private void ApplyShellTheme(bool isDark)
+    {
+        ThemeHelper.ApplyElementTheme(ThemeRevealHost, isDark);
+        RootGrid.RequestedTheme = ElementTheme.Default;
+        ThemeHelper.ApplyElementTheme(RootGrid, isDark);
+        ThemeHelper.ApplyElementTheme(TitleBarHost, isDark);
+        ThemeHelper.ApplyElementTheme(PageHost, isDark);
+        ThemeHelper.ApplyElementTheme(PlayerPageHost, isDark);
+        ThemeHelper.ApplyElementTheme(SettingsOverlay, isDark);
+        ThemeHelper.ApplyAccentControls(isDark);
+        ThemeHelper.ApplySettingsText(SettingsOverlay, isDark);
+        ThemeHelper.ApplyTextBoxColors(SearchBox, isDark);
+        RootGrid.Background = GetThemeBrush("LeafBackgroundBrush");
+        TitleBarHost.Background = GetThemeBrush("LeafBackgroundBrush");
+        PageHost.Background = GetThemeBrush("LeafBackgroundBrush");
+        SettingsOverlay.Background = GetThemeBrush("LeafBackgroundBrush");
+        LoginChrome.Background = GetThemeBrush("LeafBackgroundBrush");
+        RailBorder.Background = GetThemeBrush("LeafSurfaceBrush");
+        RailBorder.BorderBrush = GetThemeBrush("LeafBorderBrush");
+        PlayerBarBorder.Background = GetThemeBrush("LeafSurfaceBrush");
+        PlayerBarBorder.BorderBrush = GetThemeBrush("LeafBorderBrush");
+        SearchBorderHost.BorderBrush = GetThemeBrush("LeafBorderBrush");
+        PlayerTitle.Foreground = GetThemeBrush("LeafTextBrush");
+        PlayerChannel.Foreground = GetThemeBrush("LeafMutedTextBrush");
+        PlayerPageTitle.Foreground = GetThemeBrush("LeafTextBrush");
+        PlayerPageChannel.Foreground = GetThemeBrush("LeafMutedTextBrush");
+        PlayerModeToggle.Background = GetThemeBrush("LeafSurfaceBrush");
+        PlayerModeToggle.BorderBrush = GetThemeBrush("LeafBorderBrush");
+        PlayerModeThumb.Background = GetThemeBrush("LeafAccentBrush");
+        PlayerModeAudioText.Foreground = GetThemeBrush("LeafTextBrush");
+        PlayerModeVideoText.Foreground = GetThemeBrush("LeafTextBrush");
+        AutoplayToggle.Background = GetThemeBrush("LeafSurfaceBrush");
+        AutoplayToggle.BorderBrush = GetThemeBrush("LeafBorderBrush");
+        AutoplayToggleText.Foreground = GetThemeBrush("LeafTextBrush");
+        VideoFrame.Background = GetThemeBrush("LeafDeepBrush");
+        VideoFrame.BorderBrush = GetThemeBrush("LeafAccentBrush");
+        PageStatusText.Foreground = GetThemeBrush("LeafMutedTextBrush");
+        PositionText.Foreground = GetThemeBrush("LeafMutedTextBrush");
+        DurationText.Foreground = GetThemeBrush("LeafMutedTextBrush");
+        MediaIdText.Foreground = GetThemeBrush("LeafTextBrush");
+        ProgressWaveTrack.Stroke = GetThemeBrush("LeafDeepBrush");
+        ProgressWaveFill.Stroke = GetThemeBrush("LeafPrimaryBrush");
+        VolumeWaveTrack.Stroke = GetThemeBrush("LeafDeepBrush");
+        VolumeWaveFill.Stroke = GetThemeBrush("LeafPrimaryBrush");
+        ThemeHelper.ApplyShellIconColors(RootGrid, isDark);
+        ThemeHelper.ApplyLeafIcons(RootGrid);
+        ThemeHelper.ApplyLeafIcons(TitleBarHost);
     }
 
     private void ApplyTitleBarButtonColors()
@@ -2005,6 +2196,7 @@ public sealed partial class MainWindow : Window
     private void QuitApp()
     {
         App.IsQuitting = true;
+        lastPlayedStore.Track(lastNowPlaying, isStopping: true);
         trayService?.Dispose();
         discordService?.Dispose();
         mediaControlsService?.Dispose();
@@ -2129,8 +2321,7 @@ public sealed partial class MainWindow : Window
         if (isPlayerPageVisible)
         {
             lastQueueSignature = "";
-            queueHydrated = false;
-            await RefreshQueueAsync();
+            await RefreshQueueAsync(force: true);
             return;
         }
         await OpenNativePageAsync(currentSection, currentUrl, pushHistory: false, forceRefresh: true);
@@ -2141,7 +2332,7 @@ public sealed partial class MainWindow : Window
         var query = SearchBox.Text?.Trim();
         if (string.IsNullOrWhiteSpace(query)) return;
         searchTab = "all";
-        _ = LeaveLoginThenAsync(() => OpenNativePageAsync("search", "https://music.youtube.com/search?q=" + Uri.EscapeDataString(query), pushHistory: true));
+        _ = LeaveLoginThenAsync(() => OpenNativePageAsync("search", searchUi.UrlFor(query), pushHistory: true));
     }
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
@@ -2178,11 +2369,16 @@ public sealed partial class MainWindow : Window
         isPlayerPageVisible = false;
         lastAppliedVideoSurface = null;
         isVideoSurfaceReady = false;
-        isPlayerRevealAnimating = true;
-        playerRevealVideoShown = false;
         PlayerPageHost.Opacity = 1;
         PlayerPageHost.IsHitTestVisible = true;
         SetWebViewHostMode(WebViewHostMode.Hidden);
+        await RunPlayerRevealAsync("player close", SwitchToCatalogPageAsync);
+        if (history.Count > 0 && history.Peek().Section == playerReturnSection)
+            history.Pop();
+    }
+
+    private async Task SwitchToCatalogPageAsync()
+    {
         await MotionHelper.RevealCircleAsync(PageHost, expand: false);
         PlayerPageHost.Visibility = Visibility.Collapsed;
         NativePageScrollViewer.Visibility = Visibility.Visible;
@@ -2197,10 +2393,6 @@ public sealed partial class MainWindow : Window
         }
         else
             await OpenNativePageAsync(playerReturnSection, playerReturnUrl, pushHistory: false);
-        await MotionHelper.RevealCircleAsync(PageHost, expand: true);
-        isPlayerRevealAnimating = false;
-        if (history.Count > 0 && history.Peek().Section == playerReturnSection)
-            history.Pop();
     }
 
     private async void OnPlayerModeToggleTapped(object sender, TappedRoutedEventArgs e)
@@ -2218,9 +2410,7 @@ public sealed partial class MainWindow : Window
         settingsService.Settings.YoutubeMusic.IsAutoplayEnabled = !settingsService.Settings.YoutubeMusic.IsAutoplayEnabled;
         settingsService.Save();
         UpdateAutoplayToggle();
-        await YoutubeWebView.ExecuteScriptAsync("typeof window.__leafOpenQueue === 'function' && window.__leafOpenQueue()");
-        var literal = settingsService.Settings.YoutubeMusic.IsAutoplayEnabled ? "true" : "false";
-        await YoutubeWebView.ExecuteScriptAsync($"typeof window.__leafSetAutoplay === 'function' && window.__leafSetAutoplay({literal})");
+        await SyncAutoplayAsync();
     }
 
     private async Task SetVideoPreferenceAsync(bool wantVideo)
@@ -2234,7 +2424,7 @@ public sealed partial class MainWindow : Window
         await injectionService.SetVideoModeAsync(YoutubeWebView, wantVideo);
         if (playerService is not null)
         {
-            var nowPlaying = await playerService.ReadNowPlayingAsync();
+            var nowPlaying = await ReadNowPlayingAsync();
             if (nowPlaying is not null)
             {
                 lastNowPlaying = nowPlaying;
@@ -2272,17 +2462,10 @@ public sealed partial class MainWindow : Window
         AutoplayToggle.Opacity = settingsService.Settings.YoutubeMusic.IsAutoplayEnabled ? 1 : 0.6;
     }
 
-    private async Task SyncAutoplayFromPageAsync()
+    private async Task SyncAutoplayAsync()
     {
-        try
-        {
-            await YoutubeWebView.ExecuteScriptAsync("typeof window.__leafOpenQueue === 'function' && window.__leafOpenQueue()");
-            var literal = settingsService.Settings.YoutubeMusic.IsAutoplayEnabled ? "true" : "false";
-            await YoutubeWebView.ExecuteScriptAsync($"typeof window.__leafSetAutoplay === 'function' && window.__leafSetAutoplay({literal})");
-        }
-        catch
-        {
-        }
+        var literal = settingsService.Settings.YoutubeMusic.IsAutoplayEnabled ? "true" : "false";
+        await YoutubeWebView.ExecuteScriptAsync($"typeof window.__leafSetAutoplay === 'function' && window.__leafSetAutoplay({literal})");
     }
 
     private void EnablePlaylistDrag(Button button, CatalogTrack track)
@@ -2304,18 +2487,6 @@ public sealed partial class MainWindow : Window
         }
         ordered.AddRange(remaining);
         page.Tracks = ordered;
-    }
-
-    private static bool QueueOrderMatches(IReadOnlyList<CatalogTrack> left, IReadOnlyList<CatalogTrack> right)
-    {
-        if (left.Count != right.Count) return false;
-        for (var index = 0; index < left.Count; index++)
-        {
-            if (!string.Equals(left[index].Href, right[index].Href, StringComparison.OrdinalIgnoreCase)
-                && IndexOfTrack([left[index]], right[index]) < 0)
-                return false;
-        }
-        return true;
     }
 
     private static int IndexOfTrack(IList<CatalogTrack> items, CatalogTrack track)
@@ -2349,7 +2520,7 @@ public sealed partial class MainWindow : Window
     private async Task ApplyAccountPageActionAsync(string action)
     {
         if (!await EnsureLoggedInAsync()) return;
-        var clicked = await catalogScrapeService.ClickPageActionAsync(YoutubeWebView, action);
+        var clicked = await catalogScrapeService.ClickPageActionAsync(CatalogView, action);
         if (!clicked || currentPage is null) return;
         pageCacheService.Invalidate(CacheKeyFor(currentSection, currentUrl));
         pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("playlists")));
@@ -2383,34 +2554,17 @@ public sealed partial class MainWindow : Window
 
     private async void OnSearchTabClicked(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string tab } || hiddenSessionService is null) return;
+        if (sender is not Button { Tag: string tab }) return;
         searchTab = tab;
-        var query = SearchBox.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            try { query = YoutubeUrlHelper.IsYoutubeMusicUrl(currentUrl) ? new Uri(currentUrl).Query : ""; } catch { query = ""; }
-        }
-        var searchUrl = currentUrl.Contains("/search", StringComparison.OrdinalIgnoreCase)
-            ? currentUrl
-            : "https://music.youtube.com/search?q=" + Uri.EscapeDataString(query ?? "");
-        currentSection = "search";
-        currentUrl = searchUrl;
-        pageCacheService.Invalidate(CacheKeyFor("search", searchUrl));
-        await ShowSkeletonAsync();
-        var token = hiddenSessionService.BeginGeneration();
-        await hiddenSessionService.NavigateAsync(searchUrl, token);
-        await hiddenSessionService.SelectSearchTabAsync(searchTab, token);
-        var page = await hiddenSessionService.LoadPageAsync(searchUrl, token);
-        if (!hiddenSessionService.IsCurrent(token)) return;
-        if (!nativeHasContent(page))
-        {
-            ShowRetry();
-            return;
-        }
-        if (string.Equals(searchTab, "all", StringComparison.OrdinalIgnoreCase))
-            page = await MergeAllSearchAsync(searchUrl, page, token);
-        pageCacheService.Set(CacheKeyFor("search", searchUrl), page);
-        await ShowCatalogPageAsync(page, animate: true);
+        await OpenNativePageAsync("search", currentUrl, pushHistory: false);
+    }
+
+    private void UpdateInnerTubeDump()
+    {
+        if (InnerTubeDumpText is null) return;
+        InnerTubeDumpText.Text = innerTubeClient.LastEndpoint + " " + innerTubeClient.LastRequestId
+            + " · " + innerTubeClient.LastByteCount + " bytes\n"
+            + innerTubeClient.LastJsonPreview;
     }
 
     private static string LibraryUrlForTab(string tab) => tab switch
@@ -2422,7 +2576,7 @@ public sealed partial class MainWindow : Window
     };
 
     private string CacheKeyFor(string section, string url) =>
-        section + ":v12:" + YoutubeUrlHelper.Normalize(url) + (string.Equals(section, "search", StringComparison.OrdinalIgnoreCase) ? ":" + searchTab : "");
+        section + ":v14:" + YoutubeUrlHelper.Normalize(url) + (string.Equals(section, "search", StringComparison.OrdinalIgnoreCase) ? ":" + searchTab : "");
 
     private static string ResolveNowPlayingThumbnail(NowPlaying nowPlaying)
     {
@@ -2444,6 +2598,9 @@ public sealed partial class MainWindow : Window
         || page.Tracks.Count > 0
         || (string.Equals(page.Kind, "profile", StringComparison.OrdinalIgnoreCase)
             && (!string.IsNullOrWhiteSpace(page.Title) || !string.IsNullOrWhiteSpace(page.AvatarUrl) || !string.IsNullOrWhiteSpace(page.BannerUrl)));
+
+    private static bool SearchCacheHasArt(string section, CatalogPage page) =>
+        !string.Equals(section, "search", StringComparison.OrdinalIgnoreCase) || HiddenSessionService.SearchPageHasArt(page);
 
     private static bool HasPlayableCards(CatalogPage page)
     {
@@ -2472,9 +2629,12 @@ public sealed partial class MainWindow : Window
         else if (playerService is not null)
             await playerService.ClickLikeAsync();
     }
-    private async void OnLoopClicked(object sender, RoutedEventArgs e)
+    private void OnLoopClicked(object sender, RoutedEventArgs e)
     {
-        if (playerService is not null) await playerService.ClickRepeatAsync();
+        var settings = settingsService.Settings.YoutubeMusic;
+        settings.RepeatMode = settings.RepeatMode.Next();
+        LoopIcon.Icon = settings.RepeatMode.IconName();
+        settingsService.Save();
     }
     private async void OnMuteClicked(object sender, RoutedEventArgs e)
     {
@@ -2525,6 +2685,7 @@ public sealed partial class MainWindow : Window
             await youtubeWatchPlayer.SeekToFractionAsync(ProgressSlider.Value);
         await playerBarController.FinishSeekAsync(ProgressHitHost, e, ProgressSlider, youtubePlayerActive ? null : playerService, DrawWaveBars);
         progressTarget = ProgressSlider.Value;
+        if (songToResume is not null) songToResume.PositionSeconds = ProgressSlider.Value * songToResume.DurationSeconds;
     }
 
     private async Task RefreshAccountAvatarAsync()
@@ -2794,12 +2955,13 @@ public sealed partial class MainWindow : Window
     private void ShowSettingsTab(string tab)
     {
         settingsTab = tab;
-        SettingsLookPanel.Visibility = tab == "look" ? Visibility.Visible : Visibility.Collapsed;
-        SettingsHomePanel.Visibility = tab == "home" ? Visibility.Visible : Visibility.Collapsed;
-        SettingsPlayerPanel.Visibility = tab == "player" ? Visibility.Visible : Visibility.Collapsed;
-        SettingsPluginsPanel.Visibility = tab == "plugins" ? Visibility.Visible : Visibility.Collapsed;
-        SettingsDiscordPanel.Visibility = tab == "discord" ? Visibility.Visible : Visibility.Collapsed;
-        SettingsDeveloperPanel.Visibility = tab == "developer" ? Visibility.Visible : Visibility.Collapsed;
+        settingsUi.ShowTab(tab,
+            ("look", SettingsLookPanel),
+            ("home", SettingsHomePanel),
+            ("player", SettingsPlayerPanel),
+            ("plugins", SettingsPluginsPanel),
+            ("discord", SettingsDiscordPanel),
+            ("developer", SettingsDeveloperPanel));
         SettingsLookTab.Opacity = tab == "look" ? 1 : 0.55;
         SettingsHomeTab.Opacity = tab == "home" ? 1 : 0.55;
         SettingsPlayerTab.Opacity = tab == "player" ? 1 : 0.55;
@@ -2946,7 +3108,7 @@ public sealed partial class MainWindow : Window
         }
         if (!nativePageRenderer.SwapPlaylistTracks(NativePageContent, playlistFrom, playlistTo))
             await ShowCatalogPageAsync(currentPage, animate: false);
-        await catalogScrapeService.MovePlaylistItemAsync(YoutubeWebView, playlistFrom, playlistTo);
+        await catalogScrapeService.MovePlaylistItemAsync(CatalogView, playlistFrom, playlistTo);
     }
 
     private bool SwapQueueCubes(int fromIndex, int toIndex)
@@ -3163,6 +3325,11 @@ public sealed partial class MainWindow : Window
 
     private async Task OnMediaPlayPause()
     {
+        if (songToResume is not null)
+        {
+            await ResumeSongAsync(songToResume);
+            return;
+        }
         if (youtubePlayerActive && youtubeWatchPlayer is not null)
             await youtubeWatchPlayer.PlayPauseAsync();
         else if (playerService is not null)
@@ -3175,7 +3342,7 @@ public sealed partial class MainWindow : Window
 
     private async Task OnMediaNext()
     {
-        if ((!youtubePlayerActive || queueLocallyReordered || playlistQueueOwned) && await PlayAdjacentNativeAsync(1)) return;
+        if ((!youtubePlayerActive || queueLocallyReordered || playlistQueueOwned) && await PlayNextTrackAsync()) return;
         if (youtubePlayerActive && youtubeWatchPlayer is not null)
             await youtubeWatchPlayer.NextAsync();
         else if (playerService is not null)
@@ -3186,6 +3353,7 @@ public sealed partial class MainWindow : Window
     {
         if ((lastNowPlaying?.PositionSeconds ?? 0) > 3)
         {
+            if (songToResume is not null) songToResume.PositionSeconds = 0;
             if (youtubePlayerActive && youtubeWatchPlayer is not null)
                 await youtubeWatchPlayer.SeekToFractionAsync(0);
             else if (playerService is not null)
@@ -3204,16 +3372,6 @@ public sealed partial class MainWindow : Window
         var coverPath = Path.Combine(AppContext.BaseDirectory, "Assets", "default_cover.jpg");
         miniCoverController.ApplyDefault(PlayerArtFront, PlayerArtBack, coverPath);
         playerCoverController.ApplyDefault(PlayerPageArtFront, PlayerPageArtBack, coverPath);
-    }
-
-    private static string RepeatIconName(string? repeatMode)
-    {
-        return repeatMode switch
-        {
-            "REPEAT_ALL" => "repeat-all",
-            "REPEAT_ONE" => "repeat-one",
-            _ => "no-repeat",
-        };
     }
 
     private static string FormatTime(double seconds)

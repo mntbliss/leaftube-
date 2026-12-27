@@ -52,6 +52,7 @@ public sealed class YoutubeMusicSettings
     public string Url { get; set; } = "https://music.youtube.com";
     public bool IsVideosInsteadOfPicture { get; set; } = true;
     public bool IsAutoplayEnabled { get; set; } = true;
+    public RepeatMode RepeatMode { get; set; } = RepeatMode.Off;
     public int PollIntervalMs { get; set; } = 400;
     public double VolumeLevel { get; set; } = 0.5;
     public bool IsMuted { get; set; }
@@ -72,10 +73,10 @@ public sealed class NowPlaying
     public double DurationSeconds { get; set; }
     public double ProgressPercent { get; set; }
     public bool IsPaused { get; set; } = true;
+    public bool HasEnded { get; set; }
     public double? VolumeLevel { get; set; }
     public bool? IsMuted { get; set; }
     public bool IsLiked { get; set; }
-    public string RepeatMode { get; set; } = "NO_REPEAT";
     public string WatchUrl { get; set; } = "";
 }
 

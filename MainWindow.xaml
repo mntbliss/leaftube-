@@ -87,6 +87,7 @@
             </Grid.ColumnDefinitions>
 
             <Border
+                x:Name="RailBorder"
                 Background="{ThemeResource LeafSurfaceBrush}"
                 BorderBrush="{ThemeResource LeafBorderBrush}"
                 BorderThickness="0,0,1,0">
@@ -202,7 +203,7 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <StackPanel Spacing="6" Margin="0,0,0,10">
-                                    <TextBlock x:Name="PlayerPageTitle" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource LeafTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="PlayerPageTitle" Text="" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource LeafTextBrush}" TextWrapping="Wrap" />
                                     <TextBlock x:Name="PlayerPageChannel" Text="" Foreground="{ThemeResource LeafMutedTextBrush}" TextWrapping="Wrap" Tapped="OnPlayerChannelTapped" />
                                 </StackPanel>
                                 <Border
@@ -411,6 +412,10 @@
                                     <Button x:Name="ClearCacheButton" Content="clear page cache" Click="OnClearCacheClicked" HorizontalAlignment="Left" Foreground="{ThemeResource LeafTextBrush}" />
                                     <TextBlock Text="Drops saved pages so the next open reads them again." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="last InnerTube response" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <TextBlock x:Name="InnerTubeDumpText" Text="No catalog request yet." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                </StackPanel>
                             </StackPanel>
                             <Canvas x:Name="SettingsWaveBottom" Height="18" HorizontalAlignment="Stretch" IsHitTestVisible="False">
                                 <Path x:Name="SettingsWaveBottomPath" Stroke="{ThemeResource LeafAccentBrush}" StrokeThickness="2" Opacity="0.8" />
@@ -421,7 +426,7 @@
             </Grid>
         </Grid>
 
-        <Border Grid.Row="2" Background="{ThemeResource LeafSurfaceBrush}" BorderBrush="{ThemeResource LeafBorderBrush}" BorderThickness="0,1,0,0" Padding="14,8">
+        <Border x:Name="PlayerBarBorder" Grid.Row="2" Background="{ThemeResource LeafSurfaceBrush}" BorderBrush="{ThemeResource LeafBorderBrush}" BorderThickness="0,1,0,0" Padding="14,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="260" />
@@ -440,7 +445,7 @@
                         <Border x:Name="PlayerArtFront" CornerRadius="16" Background="{ThemeResource LeafDeepBrush}" />
                     </Grid>
                     <StackPanel VerticalAlignment="Center" Width="170">
-                        <TextBlock x:Name="PlayerTitle" Text="—" Foreground="{ThemeResource LeafTextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="PlayerTitle" Text="" Foreground="{ThemeResource LeafTextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="PlayerChannel" Text="" Foreground="{ThemeResource LeafMutedTextBrush}" TextTrimming="CharacterEllipsis" FontSize="12" />
                     </StackPanel>
                 </StackPanel>
