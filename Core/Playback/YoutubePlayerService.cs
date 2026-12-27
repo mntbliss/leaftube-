@@ -7,6 +7,9 @@ namespace leaftube.Core.Playback;
 
 public sealed class YoutubePlayerService
 {
+    // Sent by playback-events.js.
+    public const string PlaybackChangedMessage = "leaf-playback-changed";
+
     private readonly WebView2 webView;
     private double lastVolumeLevel = 0.5;
     private bool lastMuted;
@@ -76,12 +79,13 @@ public sealed class YoutubePlayerService
               const isVideo = !!(videoModeSelected || hasVideoFrames);
               const mediaElements = Array.from(document.querySelectorAll('#movie_player video, video.html5-main-video, video, audio'));
               const mediaElement = mediaElements.find((element) => !element.paused) || mediaElements[0] || null;
-              let positionSeconds = 0, durationSeconds = 0, progressPercent = 0, isPaused = true, hasEnded = false;
+              let positionSeconds = 0, durationSeconds = 0, progressPercent = 0, isPaused = true, isWaiting = false, hasEnded = false;
               if (mediaElement && typeof mediaElement.currentTime === 'number' && typeof mediaElement.duration === 'number') {
                 positionSeconds = mediaElement.currentTime || 0;
                 durationSeconds = mediaElement.duration || 0;
                 if (durationSeconds > 0) progressPercent = Math.max(0, Math.min(100, (positionSeconds / durationSeconds) * 100));
                 isPaused = Boolean(mediaElement.paused);
+                isWaiting = !isPaused && mediaElement.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
                 hasEnded = Boolean(mediaElement.ended) && !document.querySelector('#movie_player.ad-showing');
               }
               const likeButton = playerBar && (playerBar.querySelector('#button-shape-like button, [aria-label*="like" i]'));
@@ -96,6 +100,7 @@ public sealed class YoutubePlayerService
                 durationSeconds,
                 progressPercent,
                 isPaused,
+                isWaiting,
                 hasEnded,
                 volumeLevel: mediaElement && typeof mediaElement.volume === 'number' ? mediaElement.volume : 0,
                 isMuted: mediaElement ? Boolean(mediaElement.muted) : false,
@@ -278,26 +283,8 @@ public sealed class YoutubePlayerService
             """);
     }
 
-    public async Task<string> NavigateInsideAsync(string url)
-    {
-        var encodedUrl = JsonSerializer.Serialize(url);
-        try
-        {
-            var raw = await webView.ExecuteScriptAsync($$"""
-                (() => {
-                  if (typeof window.__leafNavigate === 'function') return window.__leafNavigate({{encodedUrl}});
-                  if (typeof window.__leafOpenHomeCard === 'function') return window.__leafOpenHomeCard({{encodedUrl}});
-                  return 'missing';
-                })()
-                """);
-            if (string.IsNullOrWhiteSpace(raw) || raw == "null") return "missing";
-            return JsonSerializer.Deserialize<string>(raw) ?? "missing";
-        }
-        catch
-        {
-            return "error";
-        }
-    }
+    public async Task OpenWatchLinkAsync(string href) =>
+        await webView.ExecuteScriptAsync($"typeof window.__leafOpenWatchLink === 'function' && window.__leafOpenWatchLink({JsonSerializer.Serialize(href)})");
 
     public async Task<bool> IsPlayerPageOpenAsync()
     {
@@ -322,16 +309,6 @@ public sealed class YoutubePlayerService
         }
     }
 
-    public async Task OpenPlayerPageAsync()
-    {
-        for (var attempt = 0; attempt < 12; attempt++)
-        {
-            await webView.ExecuteScriptAsync("typeof window.__leafOpenPlayerPage === 'function' && window.__leafOpenPlayerPage()");
-            if (await IsPlayerPageOpenAsync()) return;
-            await Task.Delay(120);
-        }
-    }
-
     public async Task EnsurePlaybackAsync()
     {
         await webView.ExecuteScriptAsync("""
@@ -350,21 +327,6 @@ public sealed class YoutubePlayerService
               if (typeof window.__leafApplyLockedVolume === 'function') window.__leafApplyLockedVolume();
             })()
             """);
-    }
-
-    public async Task<bool> HasVisiblePageContentAsync(string? expectedUrl = null)
-    {
-        try
-        {
-            var encodedExpectedUrl = JsonSerializer.Serialize(expectedUrl ?? "");
-            var script = "typeof window.__leafPageHasContent === 'function' ? window.__leafPageHasContent(" + encodedExpectedUrl + " || undefined) : true";
-            var raw = await webView.ExecuteScriptAsync(script);
-            return string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     public async Task<bool> IsReadyAsync() =>

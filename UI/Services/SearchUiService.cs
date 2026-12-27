@@ -16,6 +16,4 @@ internal sealed class SearchUiService
     public string UrlFor(string query) =>
         "https://music.youtube.com/search?q=" + Uri.EscapeDataString(query.Trim());
 
-    public Task<CatalogPage> SearchAsync(string query, string cacheKey, bool forceRefresh = true) =>
-        navigation.LoadAsync("search", UrlFor(query), Tab, cacheKey, forceRefresh);
 }

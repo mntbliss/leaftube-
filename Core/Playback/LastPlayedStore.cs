@@ -10,6 +10,7 @@ internal sealed class LastPlayedStore
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "last-played.json");
 
     private LastPlayed? saved;
+    private DateTime savedAtUtc;
 
     public NowPlaying? Load()
     {
@@ -34,17 +35,22 @@ internal sealed class LastPlayedStore
         };
     }
 
-    // Keeps the time only for a stopped song. A playing song is saved from its start. Writes only when something changed.
-    public void Track(NowPlaying? nowPlaying, bool isStopping = false)
+    public void TrackEvery(TimeSpan interval, NowPlaying? nowPlaying)
+    {
+        if (interval > TimeSpan.Zero && DateTime.UtcNow - savedAtUtc >= interval) Track(nowPlaying);
+    }
+
+    // Writes only when something changed. A finished song is saved from its start.
+    public void Track(NowPlaying? nowPlaying)
     {
         if (string.IsNullOrWhiteSpace(nowPlaying?.VideoId)) return;
-        var keepsTime = (nowPlaying.IsPaused || isStopping) && !nowPlaying.HasEnded;
         var current = new LastPlayed(
             nowPlaying.VideoId,
             nowPlaying.Title ?? "",
             nowPlaying.Channel ?? "",
-            keepsTime ? WholeSeconds(nowPlaying.PositionSeconds) : 0,
+            nowPlaying.HasEnded ? 0 : WholeSeconds(nowPlaying.PositionSeconds),
             WholeSeconds(nowPlaying.DurationSeconds));
+        savedAtUtc = DateTime.UtcNow;
         if (current == saved) return;
         try
         {

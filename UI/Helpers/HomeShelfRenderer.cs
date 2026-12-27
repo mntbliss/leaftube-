@@ -67,7 +67,7 @@ internal sealed class HomeShelfRenderer
         var titleOverlay = new TextBlock
         {
             Text = card.Title,
-            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 244, 241, 230)),
+            Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
             FontSize = 12,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(10, 0, 10, 10),
@@ -86,8 +86,8 @@ internal sealed class HomeShelfRenderer
                 EndPoint = new Windows.Foundation.Point(0.5, 1),
                 GradientStops =
                 {
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(0, 12, 16, 10), Offset = 0 },
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(230, 12, 16, 10), Offset = 1 },
+                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 0), Offset = 0 },
+                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 230), Offset = 1 },
                 },
             },
             Opacity = 1,
@@ -164,9 +164,9 @@ internal sealed class HomeShelfRenderer
         ToolTipService.SetToolTip(button, new ToolTip
         {
             Content = card.Title,
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(245, 18, 22, 16)),
-            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 244, 241, 230)),
-            BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 138, 165, 110)),
+            Background = ThemeService.GetBrush("LeafOverlayBrush"),
+            Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
+            BorderBrush = ThemeService.GetBrush("LeafAccentBrush"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(10, 6, 10, 6),
             CornerRadius = new CornerRadius(8),
@@ -187,7 +187,7 @@ internal sealed class HomeShelfRenderer
         var titleOverlay = new TextBlock
         {
             Text = track.Title,
-            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 244, 241, 230)),
+            Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
             FontSize = 12,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(10, 0, 10, 10),
@@ -205,8 +205,8 @@ internal sealed class HomeShelfRenderer
                 EndPoint = new Windows.Foundation.Point(0.5, 1),
                 GradientStops =
                 {
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(0, 12, 16, 10), Offset = 0 },
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(230, 12, 16, 10), Offset = 1 },
+                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 0), Offset = 0 },
+                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 230), Offset = 1 },
                 },
             },
             Opacity = 1,
@@ -355,7 +355,7 @@ internal sealed class HomeShelfRenderer
         var titleOverlay = new TextBlock
         {
             Text = track.Title,
-            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 244, 241, 230)),
+            Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
             FontSize = 11,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(8, 0, 8, 8),
@@ -373,8 +373,8 @@ internal sealed class HomeShelfRenderer
                 EndPoint = new Windows.Foundation.Point(0.5, 1),
                 GradientStops =
                 {
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(0, 12, 16, 10), Offset = 0 },
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(230, 12, 16, 10), Offset = 1 },
+                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 0), Offset = 0 },
+                    new GradientStop { Color = ThemeService.GetColor("LeafOverlayBrush", alpha: 230), Offset = 1 },
                 },
             },
         });
@@ -449,7 +449,7 @@ internal sealed class HomeShelfRenderer
             Width = 28,
             Height = 28,
             CornerRadius = new CornerRadius(14),
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(210, 18, 22, 16)),
+            Background = new SolidColorBrush(ThemeService.GetColor("LeafOverlayBrush", alpha: 210)),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 8, 8, 0),
@@ -457,7 +457,7 @@ internal sealed class HomeShelfRenderer
             {
                 Glyph = glyph,
                 FontSize = 12,
-                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 244, 241, 230)),
+                Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },

@@ -53,12 +53,6 @@ public sealed class PluginHost
             await plugin.OnNativeEventAsync(eventName, payloadJson);
     }
 
-    public async Task StopAllAsync()
-    {
-        foreach (var plugin in plugins)
-            await plugin.StopAsync();
-    }
-
     private static IEnumerable<string> EnumeratePluginFolders()
     {
         var roots = new[]

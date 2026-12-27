@@ -9,20 +9,17 @@ namespace leaftube;
 public sealed partial class LoginWindow : Window
 {
     private readonly CoreWebView2Environment environment;
-    private readonly bool isDarkTheme;
     private readonly DispatcherTimer pollTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private bool finished;
 
     public event EventHandler<bool>? LoginClosed;
 
-    public LoginWindow(CoreWebView2Environment environment, bool isDarkTheme)
+    public LoginWindow(CoreWebView2Environment environment)
     {
         this.environment = environment;
-        this.isDarkTheme = isDarkTheme;
         InitializeComponent();
         Title = "account";
-        ThemeHelper.ApplyElementTheme(RootGrid, isDarkTheme);
-        ThemeHelper.ApplyLeafIcons(RootGrid);
+        ThemeService.ApplyElementTheme(RootGrid);
         FontHelper.Apply(RootGrid, App.SettingsService.Settings.Window.FontFamily);
         WindowChromeHelper.ApplyBorderlessRounded(this, TitleBarHost);
         var appWindow = WindowInterop.GetAppWindow(this);
@@ -36,9 +33,7 @@ public sealed partial class LoginWindow : Window
     private async Task InitializeAsync()
     {
         var core = await App.WebViewSession.PrepareAsync(LoginWebView, environment, enableContextMenus: true);
-        LoginWebView.DefaultBackgroundColor = isDarkTheme
-            ? Windows.UI.Color.FromArgb(255, 42, 51, 40)
-            : Windows.UI.Color.FromArgb(255, 183, 194, 168);
+        LoginWebView.DefaultBackgroundColor = ThemeService.GetColor("LeafBackgroundBrush");
         core.NavigationStarting += (_, args) =>
         {
             if (!YoutubeUrlHelper.IsAllowedSessionUrl(args.Uri, true))
@@ -68,7 +63,7 @@ public sealed partial class LoginWindow : Window
 
     private async Task ApplyLoginBackgroundAsync()
     {
-        var color = isDarkTheme ? "#2A3328" : "#B7C2A8";
+        var color = ThemeService.ToCss(ThemeService.GetColor("LeafBackgroundBrush"));
         try
         {
             await LoginWebView.ExecuteScriptAsync($$"""

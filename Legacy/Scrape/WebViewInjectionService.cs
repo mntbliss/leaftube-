@@ -6,6 +6,7 @@ namespace leaftube.Legacy.Scrape;
 public sealed class WebViewInjectionService
 {
     private readonly string injectionsDirectory;
+    private readonly Dictionary<string, string> loadedInjections = [];
 
     public WebViewInjectionService()
     {
@@ -24,21 +25,12 @@ public sealed class WebViewInjectionService
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("session.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("fullscreen-blocker.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("still-listening.js"));
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("queue-thumbnails.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("player-layout.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("volume-lock.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("ads.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("video-mode.js"));
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("playback-events.js"));
         await ApplyPlaybackHelpersAsync(webView);
-    }
-
-    public async Task InstallYoutubePlayerAsync(WebView2 webView)
-    {
-        var core = webView.CoreWebView2 ?? throw new InvalidOperationException("YouTube player failed to start.");
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("youtube-player.js"));
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("volume-lock.js"));
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("ads.js"));
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("fullscreen-blocker.js"));
     }
 
     public async Task ApplyPlaybackHelpersAsync(WebView2 webView)
@@ -70,25 +62,11 @@ public sealed class WebViewInjectionService
         await webView.ExecuteScriptAsync($"typeof window.__leafSetVideoMode === 'function' && window.__leafSetVideoMode({literal})");
     }
 
-    public async Task ApplyLiveCssAsync(WebView2 webView) => await ApplyPlaybackHelpersAsync(webView);
-
-    public async Task<bool> IsThemeReadyAsync(WebView2 webView)
-    {
-        try
-        {
-            var raw = await webView.ExecuteScriptAsync("!!document.querySelector('ytmusic-app')");
-            return string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     public string ReadInjection(string fileName)
     {
+        if (loadedInjections.TryGetValue(fileName, out var loaded)) return loaded;
         var path = Path.Combine(injectionsDirectory, fileName);
-        return File.Exists(path) ? File.ReadAllText(path) : "";
+        return loadedInjections[fileName] = File.Exists(path) ? File.ReadAllText(path) : "";
     }
 
     private static string BuildCssInjector(string cssText)

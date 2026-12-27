@@ -712,7 +712,7 @@ internal sealed class NativePageRenderer
                 {
                     Icon = "bookmark",
                     IconSize = 18,
-                    BrushKey = page.IsSaved ? "LeafAccentBrush" : "LeafTextBrush",
+                    BrushKey = page.IsSaved ? "LeafButtonActiveBrush" : "LeafButtonBrush",
                 },
             };
             var like = new Button
@@ -724,7 +724,7 @@ internal sealed class NativePageRenderer
                 {
                     Icon = "like",
                     IconSize = 18,
-                    BrushKey = page.IsLiked ? "LeafAccentBrush" : "LeafTextBrush",
+                    BrushKey = page.IsLiked ? "LeafButtonActiveBrush" : "LeafButtonBrush",
                 },
             };
             ToolTipService.SetToolTip(save, page.IsSaved ? "saved" : "save");

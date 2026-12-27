@@ -17,7 +17,7 @@ public sealed class LeafIcon : Grid
         nameof(IconSize), typeof(double), typeof(LeafIcon), new PropertyMetadata(18d, OnIconChanged));
 
     public static readonly DependencyProperty BrushKeyProperty = DependencyProperty.Register(
-        nameof(BrushKey), typeof(string), typeof(LeafIcon), new PropertyMetadata("LeafTextBrush", OnIconChanged));
+        nameof(BrushKey), typeof(string), typeof(LeafIcon), new PropertyMetadata("LeafButtonBrush", OnIconChanged));
 
     private readonly PathShape fillPath = CreatePath();
 
@@ -26,7 +26,6 @@ public sealed class LeafIcon : Grid
         IsHitTestVisible = false;
         Children.Add(fillPath);
         Loaded += (_, _) => Rebuild();
-        ActualThemeChanged += (_, _) => Rebuild();
         SizeChanged += (_, _) =>
         {
             if (fillPath.Data is null) Rebuild();
@@ -71,18 +70,11 @@ public sealed class LeafIcon : Grid
         fillPath.Width = IconSize;
         fillPath.Height = IconSize;
         fillPath.Stretch = Stretch.Uniform;
-        fillPath.Fill = ResolveBrush();
+        fillPath.Fill = ThemeService.GetBrush(BrushKey);
         fillPath.Stroke = null;
         fillPath.StrokeThickness = 0;
         fillPath.Opacity = 1;
         fillPath.RenderTransform = null;
-    }
-
-    private Brush ResolveBrush()
-    {
-        var dark = ActualTheme == ElementTheme.Dark
-            || (ActualTheme == ElementTheme.Default && Application.Current.RequestedTheme == ApplicationTheme.Dark);
-        return ThemeHelper.GetBrush(BrushKey, dark);
     }
 
     private static PathShape CreatePath() => new()

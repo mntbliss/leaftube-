@@ -30,16 +30,25 @@
     "isVideosInsteadOfPicture": true,
     "isAutoplayEnabled": true,
     "repeatMode": "All",
-    "pollIntervalMs": 400,
     "volumeLevel": 0.10909090909090909,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
     "queueAutoscrollResumeSeconds": 5,
-    "uiSoundVolume": 0.3,
-    "youtubePlayerUnloadMinutes": 5
+    "uiSoundVolume": 0.3
   },
   "home": {
     "greetingTemplate": "haii {user} (\u00B4\uA4B3\u0060)",
     "showHomePlaylists": true
+  },
+  "playback": {
+    "positionRefreshMs": 1000,
+    "resyncSeconds": 10,
+    "songSaveIntervalSeconds": 10,
+    "previousRestartSeconds": 3
+  },
+  "animation": {
+    "frameMs": 32,
+    "waveSpeed": 3.4,
+    "settingsWaveSpeed": 1.1
   }
 }

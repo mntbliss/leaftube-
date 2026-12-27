@@ -1,17 +1,27 @@
-/* Copy this folder, rename it, then edit the colors.
-   Drop it in plugins or %LOCALAPPDATA%\leaftube\plugins.
-   Set "base" in plugin.json to "light" or "dark". */
+/* Your own theme.
+   1. Copy this folder to %LOCALAPPDATA%\leaftube\plugins and rename it.
+   2. In plugin.json set your own "id" and "name", and "base" to "light" or "dark".
+   3. Change the colors below. Every line is optional: a missing one comes from the base theme.
+   All names are in plugins\light\theme.css. Colors are #RRGGBB, or #RRGGBBAA to make them see-through. */
 
 :root {
-  --leaf-bg: #B7C2A8;
-  --leaf-surface: #A8B496;
-  --leaf-hover: #97A586;
-  --leaf-deep: #849474;
-  --leaf-text: #2A3426;
-  --leaf-muted: #55604C;
-  --leaf-accent: #7D9464;
-  --leaf-primary: #647A50;
-  --leaf-border: #66849474;
-  --leaf-cream: #DDD8C6;
-  --leaf-radius: 28;
+  --background-color: #1F2430;
+  --surface-color: #282E3C;
+  --text-color: #DDE3F0;
+  --muted-text-color: #97A3BC;
+  --accent-color: #7FA8E0;
+  --primary-color: #7FA8E0;
+
+  --buttons-color: #97A3BC;
+  --buttons-inactive-color: #636E85;
+  --buttons-active-color: #9CC4FF;
+
+  --progress-bar-active-color: #7FA8E0;
+  --progress-bar-inactive-color: #3A4356;
+
+  --slider-inner-color: #7FA8E0;
+  --slider-outer-color: #3A4356;
+  --slider-handle-color: #9CC4FF;
+
+  --borders-color: #7FA8E066;
 }

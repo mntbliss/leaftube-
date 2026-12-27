@@ -12,3 +12,4 @@ global using leaftube.Core.Links;
 global using leaftube.Legacy.Scrape;
 global using leaftube.Models;
 global using leaftube.Plugins;
+global using leaftube.UI.Theming;

@@ -7,6 +7,28 @@ public sealed class AppSettings
     public DiscordRichPresenceSettings DiscordRichPresence { get; set; } = new();
     public YoutubeMusicSettings YoutubeMusic { get; set; } = new();
     public HomeSettings Home { get; set; } = new();
+    public PlaybackSettings Playback { get; set; } = new();
+    public AnimationSettings Animation { get; set; } = new();
+}
+
+public sealed class PlaybackSettings
+{
+    // How often the shown time changes while a song plays.
+    public int PositionRefreshMs { get; set; } = 1000;
+    // A slow check beside the player events, in case one was missed.
+    public int ResyncSeconds { get; set; } = 10;
+    // How often the song time is saved while playing. 0 saves only on play, pause, seek and song change.
+    public int SongSaveIntervalSeconds { get; set; } = 10;
+    // "Previous" restarts the song after this many seconds, and goes back one song before that.
+    public int PreviousRestartSeconds { get; set; } = 3;
+}
+
+public sealed class AnimationSettings
+{
+    public int FrameMs { get; set; } = 32;
+    // Wave speeds are in radians per second.
+    public double WaveSpeed { get; set; } = 3.4;
+    public double SettingsWaveSpeed { get; set; } = 1.1;
 }
 
 public sealed class DeveloperSettings
@@ -53,13 +75,11 @@ public sealed class YoutubeMusicSettings
     public bool IsVideosInsteadOfPicture { get; set; } = true;
     public bool IsAutoplayEnabled { get; set; } = true;
     public RepeatMode RepeatMode { get; set; } = RepeatMode.Off;
-    public int PollIntervalMs { get; set; } = 400;
     public double VolumeLevel { get; set; } = 0.5;
     public bool IsMuted { get; set; }
     public bool IsQueueAutoscrollEnabled { get; set; } = true;
     public int QueueAutoscrollResumeSeconds { get; set; } = 5;
     public double UiSoundVolume { get; set; } = 0.3;
-    public int YoutubePlayerUnloadMinutes { get; set; } = 5;
 }
 
 public sealed class NowPlaying
@@ -73,6 +93,7 @@ public sealed class NowPlaying
     public double DurationSeconds { get; set; }
     public double ProgressPercent { get; set; }
     public bool IsPaused { get; set; } = true;
+    public bool IsWaiting { get; set; }
     public bool HasEnded { get; set; }
     public double? VolumeLevel { get; set; }
     public bool? IsMuted { get; set; }

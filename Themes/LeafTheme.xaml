@@ -4,160 +4,79 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:leaftube">
 
-    <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-            <Color x:Key="LeafPrimaryColor">#FF647A50</Color>
-            <Color x:Key="LeafAccentColor">#FF7D9464</Color>
-            <Color x:Key="LeafBackgroundColor">#FFB7C2A8</Color>
-            <Color x:Key="LeafSurfaceColor">#FFA8B496</Color>
-            <Color x:Key="LeafSurfaceHoverColor">#FF97A586</Color>
-            <Color x:Key="LeafDeepColor">#FF849474</Color>
-            <Color x:Key="LeafBorderColor">#66849474</Color>
-            <Color x:Key="LeafTextColor">#FF2A3426</Color>
-            <Color x:Key="LeafMutedTextColor">#FF55604C</Color>
-            <Color x:Key="LeafCreamColor">#FFDDD8C6</Color>
-            <SolidColorBrush x:Key="LeafPrimaryBrush" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="LeafAccentBrush" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="LeafBackgroundBrush" Color="{StaticResource LeafBackgroundColor}" />
-            <SolidColorBrush x:Key="LeafSurfaceBrush" Color="{StaticResource LeafSurfaceColor}" />
-            <SolidColorBrush x:Key="LeafSurfaceHoverBrush" Color="{StaticResource LeafSurfaceHoverColor}" />
-            <SolidColorBrush x:Key="LeafDeepBrush" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="LeafBorderBrush" Color="{StaticResource LeafBorderColor}" />
-            <SolidColorBrush x:Key="LeafTextBrush" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="LeafMutedTextBrush" Color="{StaticResource LeafMutedTextColor}" />
-            <SolidColorBrush x:Key="LeafCreamBrush" Color="{StaticResource LeafCreamColor}" />
-            <CornerRadius x:Key="LeafVideoCornerRadius">28</CornerRadius>
-            <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="{StaticResource LeafMutedTextColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchHeaderForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchContentForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="SliderHeaderForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="TextControlForeground" Color="#802A3426" />
-            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#802A3426" />
-            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#802A3426" />
-            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#6B55604C" />
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#6B55604C" />
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#6B55604C" />
-            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-            <SolidColorBrush x:Key="ButtonForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{StaticResource LeafTextColor}" />
-            <Color x:Key="SystemAccentColor">#FF647A50</Color>
-            <Color x:Key="SystemAccentColorLight1">#FF7D9464</Color>
-            <Color x:Key="SystemAccentColorLight2">#FF7D9464</Color>
-            <Color x:Key="SystemAccentColorLight3">#FF97A586</Color>
-            <Color x:Key="SystemAccentColorDark1">#FF5C7348</Color>
-            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderThumbBackground" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderTrackValueFill" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderTrackFill" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="{StaticResource LeafBorderColor}" />
-            <SolidColorBrush x:Key="SliderTrackFillPressed" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderTrackFillDisabled" Color="{StaticResource LeafBorderColor}" />
-            <SolidColorBrush x:Key="TextControlHeaderForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="{StaticResource LeafDeepColor}" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-            <Color x:Key="LeafPrimaryColor">#FF8AA56E</Color>
-            <Color x:Key="LeafAccentColor">#FF9BB57E</Color>
-            <Color x:Key="LeafBackgroundColor">#FF2A3328</Color>
-            <Color x:Key="LeafSurfaceColor">#FF343E30</Color>
-            <Color x:Key="LeafSurfaceHoverColor">#FF3E4A38</Color>
-            <Color x:Key="LeafDeepColor">#FF465440</Color>
-            <Color x:Key="LeafBorderColor">#668AA56E</Color>
-            <Color x:Key="LeafTextColor">#FFE4E8D8</Color>
-            <Color x:Key="LeafMutedTextColor">#FFA8B39A</Color>
-            <Color x:Key="LeafCreamColor">#FF3A4536</Color>
-            <SolidColorBrush x:Key="LeafPrimaryBrush" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="LeafAccentBrush" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="LeafBackgroundBrush" Color="{StaticResource LeafBackgroundColor}" />
-            <SolidColorBrush x:Key="LeafSurfaceBrush" Color="{StaticResource LeafSurfaceColor}" />
-            <SolidColorBrush x:Key="LeafSurfaceHoverBrush" Color="{StaticResource LeafSurfaceHoverColor}" />
-            <SolidColorBrush x:Key="LeafDeepBrush" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="LeafBorderBrush" Color="{StaticResource LeafBorderColor}" />
-            <SolidColorBrush x:Key="LeafTextBrush" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="LeafMutedTextBrush" Color="{StaticResource LeafMutedTextColor}" />
-            <SolidColorBrush x:Key="LeafCreamBrush" Color="{StaticResource LeafCreamColor}" />
-            <CornerRadius x:Key="LeafVideoCornerRadius">28</CornerRadius>
-            <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="{StaticResource LeafMutedTextColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchHeaderForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchContentForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="SliderHeaderForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="TextControlForeground" Color="#80E4E8D8" />
-            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#80E4E8D8" />
-            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#80E4E8D8" />
-            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#6BA8B39A" />
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#6BA8B39A" />
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#6BA8B39A" />
-            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-            <SolidColorBrush x:Key="ButtonForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{StaticResource LeafTextColor}" />
-            <Color x:Key="SystemAccentColor">#FF8AA56E</Color>
-            <Color x:Key="SystemAccentColorLight1">#FF9BB57E</Color>
-            <Color x:Key="SystemAccentColorLight2">#FF9BB57E</Color>
-            <Color x:Key="SystemAccentColorLight3">#FFB7C2A8</Color>
-            <Color x:Key="SystemAccentColorDark1">#FF6F8A58</Color>
-            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderThumbBackground" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderTrackValueFill" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderTrackFill" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="{StaticResource LeafBorderColor}" />
-            <SolidColorBrush x:Key="SliderTrackFillPressed" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="SliderTrackFillDisabled" Color="{StaticResource LeafBorderColor}" />
-            <SolidColorBrush x:Key="TextControlHeaderForeground" Color="{StaticResource LeafTextColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="{StaticResource LeafDeepColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="{StaticResource LeafPrimaryColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="{StaticResource LeafAccentColor}" />
-            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="{StaticResource LeafDeepColor}" />
-        </ResourceDictionary>
-    </ResourceDictionary.ThemeDictionaries>
+    <!-- Colors come from the theme.css of the chosen theme. See UI/Theming/ThemeTokens.cs. -->
+    <SolidColorBrush x:Key="LeafBackgroundBrush" />
+    <SolidColorBrush x:Key="LeafSurfaceBrush" />
+    <SolidColorBrush x:Key="LeafSurfaceHoverBrush" />
+    <SolidColorBrush x:Key="LeafDeepBrush" />
+    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" />
+    <SolidColorBrush x:Key="LeafBorderBrush" />
+    <SolidColorBrush x:Key="LeafCreamBrush" />
+    <SolidColorBrush x:Key="LeafThemeBlendBrush" />
+    <SolidColorBrush x:Key="LeafTextBrush" />
+    <SolidColorBrush x:Key="TextFillColorPrimaryBrush" />
+    <SolidColorBrush x:Key="TextControlHeaderForeground" />
+    <SolidColorBrush x:Key="SliderHeaderForeground" />
+    <SolidColorBrush x:Key="ToggleSwitchHeaderForeground" />
+    <SolidColorBrush x:Key="ToggleSwitchContentForeground" />
+    <SolidColorBrush x:Key="ButtonForeground" />
+    <SolidColorBrush x:Key="ButtonForegroundPointerOver" />
+    <SolidColorBrush x:Key="ButtonForegroundPressed" />
+    <SolidColorBrush x:Key="TextControlForeground" Opacity="0.5" />
+    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Opacity="0.5" />
+    <SolidColorBrush x:Key="TextControlForegroundFocused" Opacity="0.5" />
+    <SolidColorBrush x:Key="LeafMutedTextBrush" />
+    <SolidColorBrush x:Key="TextFillColorSecondaryBrush" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Opacity="0.42" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Opacity="0.42" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Opacity="0.42" />
+    <SolidColorBrush x:Key="LeafAccentBrush" />
+    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" />
+    <SolidColorBrush x:Key="ToolTipBorderBrush" />
+    <SolidColorBrush x:Key="LeafPrimaryBrush" />
+    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" />
+    <SolidColorBrush x:Key="SystemAccentColorBrush" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOn" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" />
+    <SolidColorBrush x:Key="LeafButtonBrush" />
+    <SolidColorBrush x:Key="LeafButtonInactiveBrush" />
+    <SolidColorBrush x:Key="LeafButtonActiveBrush" />
+    <SolidColorBrush x:Key="LeafProgressActiveBrush" />
+    <SolidColorBrush x:Key="LeafProgressInactiveBrush" />
+    <SolidColorBrush x:Key="LeafSliderInnerBrush" />
+    <SolidColorBrush x:Key="SliderTrackValueFill" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPressed" />
+    <SolidColorBrush x:Key="LeafSliderOuterBrush" />
+    <SolidColorBrush x:Key="SliderTrackFill" />
+    <SolidColorBrush x:Key="SliderTrackFillPointerOver" />
+    <SolidColorBrush x:Key="SliderTrackFillPressed" />
+    <SolidColorBrush x:Key="SliderTrackFillDisabled" />
+    <SolidColorBrush x:Key="LeafSliderHandleBrush" />
+    <SolidColorBrush x:Key="SliderThumbBackground" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" />
+    <SolidColorBrush x:Key="LeafOverlayBrush" />
+    <SolidColorBrush x:Key="ToolTipBackground" />
+    <SolidColorBrush x:Key="LeafOverlayTextBrush" />
+    <SolidColorBrush x:Key="ToolTipForeground" />
 
-    <Color x:Key="LeafThemeBlendColor">#FF717B68</Color>
-    <SolidColorBrush x:Key="LeafThemeBlendBrush" Color="{StaticResource LeafThemeBlendColor}" />
-    <SolidColorBrush x:Key="ToolTipBackground" Color="#F5121610" />
-    <SolidColorBrush x:Key="ToolTipForeground" Color="#FFF4F1E6" />
-    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#FF8AA56E" />
+    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
     <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="Transparent" />
     <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="Transparent" />
-    <SolidColorBrush x:Key="SystemAccentColorBrush" Color="#FF647A50" />
-    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF647A50" />
-    <SolidColorBrush x:Key="SliderThumbBackground" Color="#FF647A50" />
-    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FF647A50" />
-    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF647A50" />
+
     <CornerRadius x:Key="LeafVideoCornerRadius">28</CornerRadius>
+
     <Style x:Key="LeafToggleSwitchStyle" TargetType="ToggleSwitch">
         <Setter Property="Foreground" Value="{ThemeResource LeafTextBrush}" />
         <Setter Property="MinHeight" Value="32" />
@@ -215,7 +134,7 @@
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Grid Background="Transparent">
-                                                <local:LeafIcon Icon="star-bright" IconSize="16" BrushKey="LeafPrimaryBrush" />
+                                                <local:LeafIcon Icon="star-bright" IconSize="16" BrushKey="LeafSliderHandleBrush" />
                                             </Grid>
                                         </ControlTemplate>
                                     </Thumb.Template>

@@ -32,12 +32,21 @@
     "url": "https://music.youtube.com",
     "isVideosInsteadOfPicture": true,
     "isAutoplayEnabled": true,
-    "pollIntervalMs": 400,
     "volumeLevel": 0.5,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
     "queueAutoscrollResumeSeconds": 5,
-    "uiSoundVolume": 0.3,
-    "youtubePlayerUnloadMinutes": 5
+    "uiSoundVolume": 0.3
+  },
+  "playback": {
+    "positionRefreshMs": 1000,
+    "resyncSeconds": 10,
+    "songSaveIntervalSeconds": 10,
+    "previousRestartSeconds": 3
+  },
+  "animation": {
+    "frameMs": 32,
+    "waveSpeed": 3.4,
+    "settingsWaveSpeed": 1.1
   }
 }

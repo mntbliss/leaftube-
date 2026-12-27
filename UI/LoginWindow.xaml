@@ -22,7 +22,7 @@
                 Style="{StaticResource LeafIconButtonStyle}"
                 Click="OnBackClicked"
                 ToolTipService.ToolTip="back">
-                <local:LeafIcon Icon="back" IconSize="16" BrushKey="LeafTextBrush" />
+                <local:LeafIcon Icon="back" IconSize="16" />
             </Button>
             <Button
                 Grid.Column="1"
@@ -43,10 +43,10 @@
             </Button>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Style="{StaticResource LeafIconButtonStyle}" Click="OnMinimizeClicked" ToolTipService.ToolTip="minimize">
-                    <local:LeafIcon Icon="minimize" IconSize="14" BrushKey="LeafTextBrush" />
+                    <local:LeafIcon Icon="minimize" IconSize="14" />
                 </Button>
                 <Button Style="{StaticResource LeafIconButtonStyle}" Click="OnCloseClicked" ToolTipService.ToolTip="close">
-                    <local:LeafIcon Icon="close" IconSize="16" BrushKey="LeafTextBrush" />
+                    <local:LeafIcon Icon="close" IconSize="16" />
                 </Button>
             </StackPanel>
         </Grid>

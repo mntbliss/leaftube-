@@ -35,5 +35,4 @@ internal static class WebViewJson
         }
     }
 
-    public static string Encode(string? value) => JsonSerializer.Serialize(value ?? "");
 }

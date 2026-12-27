@@ -26,10 +26,10 @@
             <local:LeafIcon Icon="leaf" IconSize="20" VerticalAlignment="Center" Margin="6,0,12,0" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
                 <Button x:Name="BackButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnBackClicked">
-                    <local:LeafIcon Icon="back" IconSize="16" BrushKey="LeafTextBrush" />
+                    <local:LeafIcon Icon="back" IconSize="16" />
                 </Button>
                 <Button x:Name="ReloadButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnReloadClicked">
-                    <local:LeafIcon Icon="refresh" IconSize="16" BrushKey="LeafTextBrush" />
+                    <local:LeafIcon Icon="refresh" IconSize="16" />
                 </Button>
                 <local:LeafIcon Icon="search" IconSize="16" VerticalAlignment="Center" Margin="4,0,0,0" />
                 <Grid Width="320" Height="32">
@@ -75,7 +75,7 @@
                     x:Name="ThemeButton"
                     Style="{StaticResource LeafIconButtonStyle}"
                     Click="OnThemeClicked">
-                    <local:LeafIcon x:Name="ThemeIcon" Icon="theme" IconSize="16" BrushKey="LeafTextBrush" />
+                    <local:LeafIcon x:Name="ThemeIcon" Icon="theme" IconSize="16" />
                 </Button>
             </StackPanel>
         </Grid>
@@ -240,7 +240,7 @@
                             Style="{StaticResource LeafIconButtonStyle}"
                             Click="OnCloseLoginClicked"
                             ToolTipService.ToolTip="back">
-                            <local:LeafIcon Icon="back" IconSize="16" BrushKey="LeafTextBrush" />
+                            <local:LeafIcon Icon="back" IconSize="16" />
                         </Button>
                         <TextBlock Text="account" VerticalAlignment="Center" Margin="46,0,0,0" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
                         <Button
@@ -248,7 +248,7 @@
                             Width="72"
                             HorizontalAlignment="Right"
                             Click="OnCloseLoginClicked">
-                            <local:LeafIcon Icon="close" IconSize="16" BrushKey="LeafTextBrush" />
+                            <local:LeafIcon Icon="close" IconSize="16" />
                         </Button>
                     </Grid>
                 </Grid>
@@ -358,20 +358,12 @@
                                     <TextBlock Text="Sets playback loudness." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="UiSoundVolumeSlider" Minimum="0" Maximum="1" StepFrequency="0.01" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnUiSoundVolumeChanged" />
-                                    <TextBlock Text="Sets click and type sounds." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <Slider x:Name="SongSaveSlider" Minimum="0" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnSongSaveIntervalChanged" />
+                                    <TextBlock x:Name="SongSaveText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="48" />
-                                        </Grid.ColumnDefinitions>
-                                        <Slider x:Name="YoutubeUnloadSlider" Minimum="0" Maximum="30" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnYoutubeUnloadChanged" />
-                                        <TextBlock x:Name="YoutubeUnloadText" Grid.Column="1" Text="5m" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
-                                    </Grid>
-                                    <TextBlock Text="Unloads the stale YouTube player after this many idle minutes, and 0 unloads it right away." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
-                                    <TextBlock x:Name="YoutubeUnloadWarning" Text="unloading saves ram, but the next youtube play may take 2-3s to wake up (´･ω･`)" Foreground="{ThemeResource LeafAccentBrush}" FontSize="12" TextWrapping="Wrap" />
+                                    <Slider x:Name="UiSoundVolumeSlider" Minimum="0" Maximum="1" StepFrequency="0.01" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnUiSoundVolumeChanged" />
+                                    <TextBlock Text="Sets click and type sounds." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsPluginsPanel" Spacing="12" Visibility="Collapsed">
@@ -397,8 +389,8 @@
                                     <TextBlock Text="Turns on WebView developer tools for the next session start." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="PollIntervalSlider" Minimum="250" Maximum="2000" StepFrequency="50" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnPollIntervalChanged" />
-                                    <TextBlock x:Name="PollIntervalText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" Text="Playback poll interval." />
+                                    <Slider x:Name="ResyncSlider" Minimum="5" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnResyncChanged" />
+                                    <TextBlock x:Name="ResyncText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <Slider x:Name="CacheStaleSlider" Minimum="1" Maximum="120" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnCacheStaleChanged" />
@@ -453,16 +445,16 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
                         <Button Style="{StaticResource LeafIconButtonStyle}" Click="OnPreviousClicked">
-                            <local:LeafIcon Icon="previous" IconSize="16" BrushKey="LeafTextBrush" />
+                            <local:LeafIcon Icon="previous" IconSize="16" />
                         </Button>
                         <Button x:Name="PlayPauseButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnPlayPauseClicked">
-                            <local:LeafIcon x:Name="PlayPauseIcon" Icon="play" IconSize="16" BrushKey="LeafTextBrush" />
+                            <local:LeafIcon x:Name="PlayPauseIcon" Icon="play" IconSize="16" />
                         </Button>
                         <Button Style="{StaticResource LeafIconButtonStyle}" Click="OnNextClicked">
-                            <local:LeafIcon Icon="next" IconSize="16" BrushKey="LeafTextBrush" />
+                            <local:LeafIcon Icon="next" IconSize="16" />
                         </Button>
                         <Button x:Name="LikeButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnLikeClicked">
-                            <local:LeafIcon x:Name="LikeIcon" Icon="like" IconSize="18" BrushKey="LeafTextBrush" />
+                            <local:LeafIcon x:Name="LikeIcon" Icon="like" IconSize="18" />
                         </Button>
                         <Button x:Name="LoopButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnLoopClicked">
                             <local:LeafIcon x:Name="LoopIcon" Icon="no-repeat" IconSize="18" />
@@ -484,8 +476,8 @@
                             PointerReleased="OnProgressPointerReleased"
                             PointerCaptureLost="OnProgressPointerCaptureLost">
                             <Canvas x:Name="ProgressWaveCanvas" Height="22" HorizontalAlignment="Stretch" VerticalAlignment="Center" IsHitTestVisible="False">
-                                <Path x:Name="ProgressWaveTrack" Stroke="{ThemeResource LeafDeepBrush}" StrokeThickness="3" Opacity="0.7" />
-                                <Path x:Name="ProgressWaveFill" Stroke="{ThemeResource LeafPrimaryBrush}" StrokeThickness="3.2" />
+                                <Path x:Name="ProgressWaveTrack" Stroke="{ThemeResource LeafProgressInactiveBrush}" StrokeThickness="3" Opacity="0.7" />
+                                <Path x:Name="ProgressWaveFill" Stroke="{ThemeResource LeafProgressActiveBrush}" StrokeThickness="3.2" />
                             </Canvas>
                             <Slider
                                 x:Name="ProgressSlider"
@@ -514,8 +506,8 @@
                         PointerReleased="OnVolumePointerReleased"
                         PointerCaptureLost="OnVolumePointerReleased">
                         <Canvas x:Name="VolumeWaveCanvas" Height="22" IsHitTestVisible="False">
-                            <Path x:Name="VolumeWaveTrack" Stroke="{ThemeResource LeafDeepBrush}" StrokeThickness="3" Opacity="0.7" />
-                            <Path x:Name="VolumeWaveFill" Stroke="{ThemeResource LeafPrimaryBrush}" StrokeThickness="3.2" />
+                            <Path x:Name="VolumeWaveTrack" Stroke="{ThemeResource LeafSliderOuterBrush}" StrokeThickness="3" Opacity="0.7" />
+                            <Path x:Name="VolumeWaveFill" Stroke="{ThemeResource LeafSliderInnerBrush}" StrokeThickness="3.2" />
                         </Canvas>
                         <Slider
                             x:Name="VolumeSlider"

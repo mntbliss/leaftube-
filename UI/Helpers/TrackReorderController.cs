@@ -100,7 +100,7 @@ internal sealed class TrackReorderController
             Width = 72,
             Height = 72,
             CornerRadius = new CornerRadius(16),
-            Background = FindArtBrush(source) ?? GetBrush?.Invoke("LeafSurfaceBrush") ?? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 168, 180, 150)),
+            Background = FindArtBrush(source) ?? ThemeService.GetBrush("LeafSurfaceBrush"),
         };
         if (art.Background is not ImageBrush)
             _ = HomeShelfRenderer.LoadArtIntoBorderAsync(art, sourceTrack.ThumbnailUrl, sourceTrack.Href);
@@ -108,7 +108,7 @@ internal sealed class TrackReorderController
         {
             Text = sourceTrack.Title,
             FontSize = 12,
-            Foreground = GetBrush?.Invoke("LeafTextBrush") ?? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 42, 52, 38)),
+            Foreground = ThemeService.GetBrush("LeafTextBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             Width = 132,
         };
@@ -121,8 +121,8 @@ internal sealed class TrackReorderController
             Height = 118,
             Padding = new Thickness(8),
             CornerRadius = new CornerRadius(18),
-            Background = GetBrush?.Invoke("LeafCreamBrush") ?? new SolidColorBrush(Windows.UI.Color.FromArgb(235, 221, 216, 198)),
-            BorderBrush = GetBrush?.Invoke("LeafAccentBrush") ?? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 125, 148, 100)),
+            Background = ThemeService.GetBrush("LeafCreamBrush"),
+            BorderBrush = ThemeService.GetBrush("LeafAccentBrush"),
             BorderThickness = new Thickness(1),
             Opacity = 0.94,
             Child = body,

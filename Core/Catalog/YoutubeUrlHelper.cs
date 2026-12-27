@@ -20,44 +20,6 @@ internal static class YoutubeUrlHelper
     public static bool IsAlbumPlaylistUrl(string? url) =>
         !string.IsNullOrWhiteSpace(url) && url.Contains("list=OLAK", StringComparison.OrdinalIgnoreCase);
 
-    public static string ReadAlbumBrowseId(string? url)
-    {
-        if (!IsAlbumBrowseUrl(url)) return "";
-        try
-        {
-            var uri = url!.Contains("://", StringComparison.Ordinal) ? new Uri(url) : new Uri(new Uri("https://music.youtube.com"), url);
-            var path = uri.AbsolutePath;
-            var index = path.IndexOf("/browse/", StringComparison.OrdinalIgnoreCase);
-            if (index < 0) return "";
-            return path[(index + "/browse/".Length)..].Trim('/');
-        }
-        catch
-        {
-            return "";
-        }
-    }
-
-    public static bool UrlContainsAlbumBrowseId(string? currentUrl, string? requestedUrl)
-    {
-        var browseId = ReadAlbumBrowseId(requestedUrl);
-        return !string.IsNullOrWhiteSpace(browseId)
-            && !string.IsNullOrWhiteSpace(currentUrl)
-            && currentUrl.Contains(browseId, StringComparison.OrdinalIgnoreCase);
-    }
-
-    public static bool AlbumRedirectMatches(string? currentUrl, string? requestedUrl, string? urlBeforeNavigate, bool sawRequestedAlbumBrowse, string? previousPlaylistId)
-    {
-        if (!IsAlbumBrowseUrl(requestedUrl) || !IsAlbumPlaylistUrl(currentUrl)) return false;
-        var currentPlaylistId = ReadPlaylistId(currentUrl);
-        if (string.IsNullOrWhiteSpace(currentPlaylistId)) return false;
-        if (!string.IsNullOrWhiteSpace(previousPlaylistId)
-            && string.Equals(currentPlaylistId, previousPlaylistId, StringComparison.OrdinalIgnoreCase))
-            return false;
-        if (sawRequestedAlbumBrowse) return true;
-        if (string.IsNullOrWhiteSpace(urlBeforeNavigate)) return false;
-        return !IsSame(currentUrl, urlBeforeNavigate);
-    }
-
     public static bool IsRegularYoutubeUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) || IsYoutubeMusicUrl(url)) return false;
@@ -115,28 +77,6 @@ internal static class YoutubeUrlHelper
             || url.Contains("gstatic.com", StringComparison.OrdinalIgnoreCase)
             || url.Contains("ggpht.com", StringComparison.OrdinalIgnoreCase)
             || url.Contains("ytimg.com", StringComparison.OrdinalIgnoreCase);
-    }
-
-    public static string ReadChannelId(string? url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return "";
-        try
-        {
-            var uri = url.Contains("://", StringComparison.Ordinal) ? new Uri(url) : new Uri(new Uri("https://music.youtube.com"), url);
-            var path = uri.AbsolutePath.Trim('/');
-            while (path.StartsWith("browse/browse/", StringComparison.OrdinalIgnoreCase))
-                path = path["browse/".Length..];
-            if (path.StartsWith("browse/", StringComparison.OrdinalIgnoreCase))
-                path = path["browse/".Length..];
-            else if (path.StartsWith("channel/", StringComparison.OrdinalIgnoreCase))
-                path = path["channel/".Length..];
-            var id = path.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
-            return id.StartsWith("UC", StringComparison.OrdinalIgnoreCase) ? id : "";
-        }
-        catch
-        {
-            return "";
-        }
     }
 
     public static bool IsAllowedSessionUrl(string? url, bool allowLogin)
