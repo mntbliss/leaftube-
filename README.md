@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <sub>⋆ <a href="docs/install.md">clone & install</a> ✿ <a href="docs/plugins.md">create a plugin</a> ✿ <a href="docs/protocol.md">leaf:// links</a> ✿ <a href="docs/qna.md">troubleshooting</a> ✿ <a href="docs/credits.md">credits & deps</a> ⋆</sub>
+  <sub>⋆ <a href="docs/fork.md">fork & edit</a> ✿ <a href="docs/plugins.md">create a plugin</a> ✿ <a href="docs/protocol.md">leaf:// links</a> ✿ <a href="docs/qna.md">troubleshooting</a> ✿ <a href="docs/credits.md">credits & deps</a> ⋆</sub>
 </p>
 
 <p align="center">

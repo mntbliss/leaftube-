@@ -350,7 +350,7 @@ window.dispatchEvent(new CustomEvent('leaf-native', {
 
 These need a change in the app itself, in C#. The taskbar player is made this way and is a good example: [`Plugins/TaskbarPlayer`](../Plugins/TaskbarPlayer).
 
-1. [Get the code and run it](install.md)
+1. [Get the code and run it](fork.md#-get-it-running)
 2. Make a class that implements [`ILeafPlugin`](../Plugins/ILeafPlugin.cs). `OnNativeEventAsync` gets the same events as scripts
 3. Add it to the list in `pluginHost.LoadAsync(...)` in [`MainWindow.xaml.cs`](../MainWindow.xaml.cs)
 4. Build it, and open a pull request if others would like it too
