@@ -338,12 +338,17 @@ public sealed partial class MainWindow : Window
         AcrylicToggle.IsOn = settingsService.Settings.Window.IsAcrylicEnabled;
         HoverDurationSlider.ThumbToolTipValueConverter = SliderText.HoverTime;
         HomePictureOpacitySlider.ThumbToolTipValueConverter = ChannelPictureOpacitySlider.ThumbToolTipValueConverter = SliderText.Percent;
+        WaveSpeedSlider.ThumbToolTipValueConverter = WaveHeightSlider.ThumbToolTipValueConverter = WaveCountSlider.ThumbToolTipValueConverter = SliderText.Percent;
         SettingsVolumeSlider.ThumbToolTipValueConverter = SliderText.PercentOfOne;
         CacheStaleSlider.ThumbToolTipValueConverter = SliderText.Minutes;
         foreach (var slider in new[] { QueueAutoscrollResumeSlider, SongSaveSlider, ResyncSlider, KeepAliveSlider })
             slider.ThumbToolTipValueConverter = SliderText.Seconds;
         HoverDurationSlider.Value = settingsService.Settings.Window.HoverDurationMs / 1000.0;
         ShowHoverDuration();
+        WaveSpeedSlider.Value = settingsService.Settings.Animation.WaveSpeedPercent;
+        WaveHeightSlider.Value = settingsService.Settings.Animation.WaveHeightPercent;
+        WaveCountSlider.Value = settingsService.Settings.Animation.WaveCountPercent;
+        ApplyWaveLook();
         ShowSettingsTab("look");
         RenderLookLists();
         FontHelper.Apply(RootGrid, settingsService.Settings.Window.FontFamily);
@@ -3355,6 +3360,29 @@ public sealed partial class MainWindow : Window
         HoverDurationText.Text = SliderText.HoverTime.Describe(window.HoverDurationMs / 1000.0);
     }
 
+    private void OnWaveLookChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (!isWebViewReady) return;
+        var animation = settingsService.Settings.Animation;
+        animation.WaveSpeedPercent = (int)Math.Round(WaveSpeedSlider.Value);
+        animation.WaveHeightPercent = (int)Math.Round(WaveHeightSlider.Value);
+        animation.WaveCountPercent = (int)Math.Round(WaveCountSlider.Value);
+        ApplyWaveLook();
+        DrawWaveBars();
+        settingsService.Save();
+    }
+
+    // Reads the sliders, because they keep a value from the settings file within their limits.
+    private void ApplyWaveLook()
+    {
+        waveBarRenderer.Speed = WaveSpeedSlider.Value / 100;
+        waveBarRenderer.Height = WaveHeightSlider.Value / 100;
+        waveBarRenderer.Count = WaveCountSlider.Value / 100;
+        WaveSpeedText.Text = SliderText.Percent.Describe(WaveSpeedSlider.Value);
+        WaveHeightText.Text = SliderText.Percent.Describe(WaveHeightSlider.Value);
+        WaveCountText.Text = SliderText.Percent.Describe(WaveCountSlider.Value);
+    }
+
     private async void OnNewThemeClicked(object sender, RoutedEventArgs e)
     {
         if (isThemeRevealAnimating) return;
@@ -3853,7 +3881,8 @@ public sealed partial class MainWindow : Window
         UpdateMotion();
         var animation = settingsService.Settings.Animation;
         var elapsedSeconds = motionTimer.Interval.TotalSeconds;
-        if (playbackClock.IsRunning) waveBarRenderer.Phase += animation.WaveSpeed * elapsedSeconds;
+        // In the settings the waves always move, so a new speed can be seen without a song.
+        if (playbackClock.IsRunning || SettingsOverlay.Visibility == Visibility.Visible) waveBarRenderer.Move(elapsedSeconds);
         settingsWavePhase += animation.SettingsWaveSpeed * elapsedSeconds;
         if (!playerBarController.IsSeeking) SetSlider(ProgressSlider, playbackClock.Fraction);
         DrawWaveBars();

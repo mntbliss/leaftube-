@@ -26,8 +26,11 @@ public sealed class PlaybackSettings
 public sealed class AnimationSettings
 {
     public int FrameMs { get; set; } = 32;
-    // Wave speeds are in radians per second.
-    public double WaveSpeed { get; set; } = 3.4;
+    // How the waves of the sliders look, in percent. 100 is the calm wave they come with.
+    public int WaveSpeedPercent { get; set; } = 100;
+    public int WaveHeightPercent { get; set; } = 100;
+    public int WaveCountPercent { get; set; } = 100;
+    // In radians per second.
     public double SettingsWaveSpeed { get; set; } = 1.1;
 }
 

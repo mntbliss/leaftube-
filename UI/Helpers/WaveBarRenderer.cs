@@ -7,7 +7,12 @@ namespace leaftube.UI.Helpers;
 
 internal sealed class WaveBarRenderer
 {
-    public double Phase { get; set; }
+    public double Speed { get; set; } = 1;
+    public double Height { get; set; } = 1;
+    public double Count { get; set; } = 1;
+    private double phase;
+
+    public void Move(double seconds) => phase -= 1.6 * Speed * seconds;
 
     public void Draw(Canvas canvas, ShapePath track, ShapePath fill, LeafIcon handle, double fraction)
     {
@@ -24,13 +29,15 @@ internal sealed class WaveBarRenderer
         Canvas.SetTop(handle, WaveY(position) - handle.IconSize / 2);
     }
 
-    private double WaveY(double x) => 11
-        + Math.Sin((x / 16.0) + Phase) * 3.4
-        + Math.Sin((x / 8.0) - Phase * 0.7) * 1.3;
+    private double WaveY(double x)
+    {
+        var angle = x / 27 * Count;
+        return 11 + (Math.Sin(angle + phase) * 3.4 + Math.Sin(angle * 2 - phase * 0.7) * 1.1) * Height;
+    }
 
     private PathGeometry BuildGeometry(double width)
     {
-        var figure = new PathFigure { StartPoint = new Point(0, 11) };
+        var figure = new PathFigure { StartPoint = new Point(0, WaveY(0)) };
         var segment = new PolyLineSegment();
         for (var x = 0d; x <= width; x += 5)
         {

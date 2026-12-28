@@ -58,8 +58,8 @@
                             PointerReleased="OnVolumePointerReleased"
                             PointerCaptureLost="OnVolumePointerReleased">
                             <Canvas x:Name="WaveCanvas" Height="22" VerticalAlignment="Center" IsHitTestVisible="False" SizeChanged="OnWaveSizeChanged">
-                                <Path x:Name="WaveTrack" Stroke="{ThemeResource LeafSliderOuterBrush}" StrokeThickness="3" Opacity="0.7" />
-                                <Path x:Name="WaveFill" Stroke="{ThemeResource LeafSliderInnerBrush}" StrokeThickness="3.2" />
+                                <Path x:Name="WaveTrack" Stroke="{ThemeResource LeafSliderOuterBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.7" />
+                                <Path x:Name="WaveFill" Stroke="{ThemeResource LeafSliderInnerBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                 <local:LeafIcon x:Name="WaveHandle" Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
                             </Canvas>
                         </Grid>

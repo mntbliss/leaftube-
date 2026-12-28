@@ -356,6 +356,33 @@
                                     <VariableSizedWrapGrid x:Name="HandleListHost" Orientation="Horizontal" ItemWidth="44" ItemHeight="44" Margin="-8,4,0,4" />
                                     <TextBlock Text="chooses the handle of the song, volume and settings sliders." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="WaveSpeedSlider" Header="wave speed" Minimum="0" Maximum="200" StepFrequency="10" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnWaveLookChanged" />
+                                        <TextBlock x:Name="WaveSpeedText" Grid.Column="1" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="WaveHeightSlider" Header="wave height" Minimum="0" Maximum="200" StepFrequency="10" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnWaveLookChanged" />
+                                        <TextBlock x:Name="WaveHeightText" Grid.Column="1" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="WaveCountSlider" Header="how many waves" Minimum="50" Maximum="200" StepFrequency="10" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnWaveLookChanged" />
+                                        <TextBlock x:Name="WaveCountText" Grid.Column="1" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Text="changes the waves of the song and volume sliders, you can see them move below. 100% is how they come." TextWrapping="Wrap" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsHomePanel" Spacing="12" Visibility="Collapsed">
                                 <StackPanel Spacing="2">
@@ -596,8 +623,8 @@
                             PointerReleased="OnProgressPointerReleased"
                             PointerCaptureLost="OnProgressPointerCaptureLost">
                             <Canvas x:Name="ProgressWaveCanvas" Height="22" HorizontalAlignment="Stretch" VerticalAlignment="Center" IsHitTestVisible="False">
-                                <Path x:Name="ProgressWaveTrack" Stroke="{ThemeResource LeafProgressInactiveBrush}" StrokeThickness="3" Opacity="0.7" />
-                                <Path x:Name="ProgressWaveFill" Stroke="{ThemeResource LeafProgressActiveBrush}" StrokeThickness="3.2" />
+                                <Path x:Name="ProgressWaveTrack" Stroke="{ThemeResource LeafProgressInactiveBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.7" />
+                                <Path x:Name="ProgressWaveFill" Stroke="{ThemeResource LeafProgressActiveBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                 <local:LeafIcon x:Name="ProgressHandle" Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
                             </Canvas>
                             <Slider
@@ -627,8 +654,8 @@
                         PointerReleased="OnVolumePointerReleased"
                         PointerCaptureLost="OnVolumePointerReleased">
                         <Canvas x:Name="VolumeWaveCanvas" Height="22" IsHitTestVisible="False">
-                            <Path x:Name="VolumeWaveTrack" Stroke="{ThemeResource LeafSliderOuterBrush}" StrokeThickness="3" Opacity="0.7" />
-                            <Path x:Name="VolumeWaveFill" Stroke="{ThemeResource LeafSliderInnerBrush}" StrokeThickness="3.2" />
+                            <Path x:Name="VolumeWaveTrack" Stroke="{ThemeResource LeafSliderOuterBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.7" />
+                            <Path x:Name="VolumeWaveFill" Stroke="{ThemeResource LeafSliderInnerBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                             <local:LeafIcon x:Name="VolumeHandle" Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
                         </Canvas>
                         <Slider

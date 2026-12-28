@@ -55,7 +55,9 @@
   },
   "animation": {
     "frameMs": 32,
-    "waveSpeed": 3.4,
+    "waveSpeedPercent": 100,
+    "waveHeightPercent": 100,
+    "waveCountPercent": 100,
     "settingsWaveSpeed": 1.1
   }
 }
