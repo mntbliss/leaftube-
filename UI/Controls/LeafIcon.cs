@@ -28,11 +28,20 @@ public sealed class LeafIcon : Grid
     {
         IsHitTestVisible = false;
         Children.Add(fillPath);
-        Loaded += (_, _) => Rebuild();
-        SizeChanged += (_, _) =>
-        {
-            if (fillPath.Data is null) Rebuild();
-        };
+        Loaded += OnLoaded;
+        SizeChanged += OnSizeChanged;
+    }
+
+    // Stays for as long as the icon, because it can be taken out and put back with other colors.
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Rebuild();
+        SizeChanged -= OnSizeChanged;
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (fillPath.Data is null) Rebuild();
     }
 
     public string Icon

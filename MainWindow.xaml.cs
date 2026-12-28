@@ -147,8 +147,10 @@ public sealed partial class MainWindow : Window
         themePicker = new ThemePicker(ThemeButton, CreateThemeCircle);
         pageScroll = new SmoothScroll(NativePageScrollViewer);
         pageScroll.TakeWheel(NativePageContent);
-        new SmoothScroll(QueueScrollViewer).TakeWheel(QueueHost);
-        new SmoothScroll(SettingsScrollViewer).TakeWheel(SettingsContent);
+        queueScroll = new SmoothScroll(QueueScrollViewer);
+        queueScroll.TakeWheel(QueueHost);
+        settingsScroll = new SmoothScroll(SettingsScrollViewer);
+        settingsScroll.TakeWheel(SettingsContent);
         Title = "leaftube";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarHost);
@@ -170,30 +172,42 @@ public sealed partial class MainWindow : Window
         appWindow.Changed += OnAppWindowChanged;
         appWindow.Closing += OnAppWindowClosing;
 
-        RootGrid.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnAnythingPressed), true);
+        anythingPressedHandler = OnAnythingPressed;
+        RootGrid.AddHandler(UIElement.PointerPressedEvent, anythingPressedHandler, true);
         Activated += OnActivated;
         Closed += OnClosed;
         YoutubeWebView.Loaded += OnWebViewLoaded;
-        ContentHost.SizeChanged += (_, _) => SyncVideoSurfaceLayout();
-        VideoFrame.SizeChanged += (_, _) => SyncVideoSurfaceLayout();
-        PlayerStage.SizeChanged += (_, _) => SyncVideoSurfaceLayout();
-        PlayerPageHost.SizeChanged += (_, _) => SyncVideoSurfaceLayout();
+        ContentHost.SizeChanged += OnVideoAreaSizeChanged;
+        VideoFrame.SizeChanged += OnVideoAreaSizeChanged;
+        PlayerStage.SizeChanged += OnVideoAreaSizeChanged;
+        PlayerPageHost.SizeChanged += OnVideoAreaSizeChanged;
         QueueScrollViewer.ViewChanged += OnQueueScrollViewerViewChanged;
-        QueueScrollViewer.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnQueueScrollViewerPointerWheelChanged), true);
+        queueWheelHandler = OnQueueScrollViewerPointerWheelChanged;
+        QueueScrollViewer.AddHandler(UIElement.PointerWheelChangedEvent, queueWheelHandler, true);
         trackReorderController.Attach(NativePageScrollViewer);
-        NativePageScrollViewer.ViewChanged += (_, _) => LoadMoreNearPageEnd();
+        NativePageScrollViewer.ViewChanged += OnPageViewChanged;
         trackReorderController.Attach(QueueScrollViewer);
         trackReorderController.PreviewHost = DragPreviewLayer;
         trackReorderController.GetBrush = GetThemeBrush;
-        trackReorderController.IsPlayerPageVisible = () => isPlayerPageVisible;
-        trackReorderController.FindRoot = () => isPlayerPageVisible ? QueueHost : NativePageContent;
-        trackReorderController.SetScrollEnabled = enabled =>
-        {
-            QueueScrollViewer.VerticalScrollMode = enabled ? ScrollMode.Enabled : ScrollMode.Disabled;
-            NativePageScrollViewer.VerticalScrollMode = enabled ? ScrollMode.Enabled : ScrollMode.Disabled;
-        };
+        trackReorderController.IsPlayerPageVisible = IsPlayerPageOpen;
+        trackReorderController.FindRoot = FindReorderRoot;
+        trackReorderController.SetScrollEnabled = SetPageScrollEnabled;
         trackReorderController.ReorderRequested += OnTrackReorderRequested;
     }
+
+    private bool IsPlayerPageOpen() => isPlayerPageVisible;
+
+    private UIElement FindReorderRoot() => isPlayerPageVisible ? QueueHost : NativePageContent;
+
+    private void SetPageScrollEnabled(bool isEnabled)
+    {
+        QueueScrollViewer.VerticalScrollMode = isEnabled ? ScrollMode.Enabled : ScrollMode.Disabled;
+        NativePageScrollViewer.VerticalScrollMode = isEnabled ? ScrollMode.Enabled : ScrollMode.Disabled;
+    }
+
+    private void OnVideoAreaSizeChanged(object sender, SizeChangedEventArgs e) => SyncVideoSurfaceLayout();
+
+    private void OnPageViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) => LoadMoreNearPageEnd();
 
     public void HandleLeafUrl(string leafUrl)
     {
@@ -374,42 +388,50 @@ public sealed partial class MainWindow : Window
     private void StartTimers()
     {
         ApplyResyncInterval();
-        resyncTimer.Tick += async (_, _) =>
-        {
-            await SyncPlaybackAsync();
-            await RefreshAccountAsync();
-        };
+        resyncTimer.Tick += OnResyncTick;
         resyncTimer.Start();
 
         keepAliveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Max(MinKeepAliveSeconds, settingsService.Settings.Developer.KeepAliveIntervalSeconds)) };
-        keepAliveTimer.Tick += async (_, _) =>
-        {
-            if (playerService is not null) await playerService.KeepAliveAsync();
-        };
+        keepAliveTimer.Tick += OnKeepAliveTick;
         keepAliveTimer.Start();
 
         webViewHideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-        webViewHideTimer.Tick += (_, _) =>
-        {
-            if (!ShouldShowWebViewSurface())
-            {
-                ChildWindowHelper.SetWebViewWindowsVisible(WindowInterop.GetHwnd(this), false);
-                videoCornerOverlay.Hide();
-            }
-            else
-                ShowVideoWindows();
-        };
+        webViewHideTimer.Tick += OnWebViewHideTick;
         webViewHideTimer.Start();
 
         videoLayoutTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        videoLayoutTimer.Tick += (_, _) =>
-        {
-            if (!ShouldShowWebViewSurface()) return;
-            ShowVideoWindows();
-            if (!isPreparingPlayerSurface)
-                _ = YoutubeWebView.ExecuteScriptAsync("typeof window.__leafPinVideoSurface === 'function' && window.__leafPinVideoSurface()");
-        };
+        videoLayoutTimer.Tick += OnVideoLayoutTick;
         videoLayoutTimer.Start();
+    }
+
+    private async void OnResyncTick(object? sender, object e)
+    {
+        await SyncPlaybackAsync();
+        await RefreshAccountAsync();
+    }
+
+    private async void OnKeepAliveTick(object? sender, object e)
+    {
+        if (playerService is not null) await playerService.KeepAliveAsync();
+    }
+
+    private void OnWebViewHideTick(object? sender, object e)
+    {
+        if (!ShouldShowWebViewSurface())
+        {
+            ChildWindowHelper.SetWebViewWindowsVisible(WindowInterop.GetHwnd(this), false);
+            videoCornerOverlay.Hide();
+        }
+        else
+            ShowVideoWindows();
+    }
+
+    private void OnVideoLayoutTick(object? sender, object e)
+    {
+        if (!ShouldShowWebViewSurface()) return;
+        ShowVideoWindows();
+        if (!isPreparingPlayerSurface)
+            _ = YoutubeWebView.ExecuteScriptAsync("typeof window.__leafPinVideoSurface === 'function' && window.__leafPinVideoSurface()");
     }
 
     private void ApplyResyncInterval() =>
@@ -669,7 +691,7 @@ public sealed partial class MainWindow : Window
         PageHost.IsHitTestVisible = true;
         PlayerPageHost.Visibility = Visibility.Collapsed;
         NativePageScrollViewer.Visibility = Visibility.Visible;
-        SettingsOverlay.Visibility = Visibility.Collapsed;
+        HideSettings();
         PageHost.Visibility = Visibility.Visible;
         SetWebViewHostMode(WebViewHostMode.Hidden);
         await pluginHost.NotifyNativeEventAsync("page-open", JsonSerializer.Serialize(new { section, url }));
@@ -796,13 +818,18 @@ public sealed partial class MainWindow : Window
     private void ShowFailure(Exception? exception)
     {
         currentPage = null;
-        var message = PageMessage.CreateFailure(
+        nativePageRenderer.RenderFailure(
+            NativePageContent,
+            currentSection,
+            libraryTab,
+            searchTab,
+            GetThemeBrush,
+            OnLibraryTabClicked,
+            OnSearchTabClicked,
             settingsService.Settings.Home.ErrorText,
             CreateFailureReport(exception),
-            GetThemeBrush,
             RetryPage,
             CopyText);
-        nativePageRenderer.RenderFailure(NativePageContent, currentSection, libraryTab, searchTab, GetThemeBrush, OnLibraryTabClicked, OnSearchTabClicked, message);
         pageScroll.JumpTo(0);
         FontHelper.Apply(NativePageContent, settingsService.Settings.Window.FontFamily);
     }
@@ -921,17 +948,24 @@ public sealed partial class MainWindow : Window
     private Button CreateNativeCard(HomeCard card)
     {
         var button = nativePageRenderer.ShelfRenderer.CreateCard(card, GetThemeBrush, OnNativeCardClicked, OnCardPointerEntered, OnCardPointerExited);
-        if (button.Tag is HomeShelfRenderer.HomeCardVisual visual && visual.Author is not null)
-            visual.Author.Tapped += OnAuthorTapped;
+        if (button.Tag is not HomeShelfRenderer.HomeCardVisual { Author: { } author }) return button;
+        author.Tapped += OnAuthorTapped;
+        nativePageRenderer.ShelfRenderer.Cleanup.Add(Unsubscribe);
         return button;
+
+        void Unsubscribe() => author.Tapped -= OnAuthorTapped;
     }
 
-    // .NET does not see how much memory the covers and cards of a closed page use, so on its own it frees them much too late.
     private async Task FreeOldPagesAsync(int generation)
     {
         await Task.Delay(OldPageFreeDelayMs);
-        if (generation == pageLoadGeneration)
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false);
+        if (generation == pageLoadGeneration) await FreeUnusedAsync();
+    }
+
+    private static async Task FreeUnusedAsync()
+    {
+        ImageCache.DropUnused();
+        await MemoryHelper.FreeUnusedAsync();
     }
 
     private async Task WaitForFirstImagesAsync(CatalogPage page)
@@ -1279,10 +1313,12 @@ public sealed partial class MainWindow : Window
     private async Task ShowPlayerPageAsync(Task? playTask = null)
     {
         if (isPlayerRevealAnimating) return;
-        await RunPlayerRevealAsync("player open", () => SwitchToPlayerPageAsync(playTask));
+        await RunPlayerRevealAsync("player open", SwitchPageAsync);
         ShowPlayerVideoIfReady();
         _ = SyncVideoSurfaceLayoutSoonAsync();
         await SyncPlaybackAsync();
+
+        Task SwitchPageAsync() => SwitchToPlayerPageAsync(playTask);
     }
 
     // Closes the droplet over the untouched page, switches the page while nothing is visible, then opens on the finished page.
@@ -1328,7 +1364,7 @@ public sealed partial class MainWindow : Window
         UpdateRailIcons();
         isLoginVisible = false;
         LoginChrome.Visibility = Visibility.Collapsed;
-        SettingsOverlay.Visibility = Visibility.Collapsed;
+        HideSettings();
         NativePageScrollViewer.Visibility = Visibility.Collapsed;
         PlayerPageHost.Visibility = Visibility.Visible;
         PlayerCoverHost.Visibility = Visibility.Visible;
@@ -1513,6 +1549,7 @@ public sealed partial class MainWindow : Window
         lastQueueCount = tracks.Count;
         lastQueueTracks.Clear();
         lastQueueTracks.AddRange(tracks);
+        queueCleanup.Run();
         QueueHost.Children.Clear();
         var currentIndex = QueueIndexOf(lastNowPlaying?.VideoId);
         var grid = new StackPanel { Spacing = 8 };
@@ -1521,7 +1558,7 @@ public sealed partial class MainWindow : Window
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             foreach (var track in tracks.Skip(index).Take(2))
             {
-                var cube = nativePageRenderer.ShelfRenderer.CreateQueueCube(track, GetThemeBrush, OnNativeTrackClicked);
+                var cube = HomeShelfRenderer.CreateQueueCube(track, GetThemeBrush, OnNativeTrackClicked, queueCleanup);
                 var trackIndex = lastQueueTracks.IndexOf(track);
                 StyleQueueCube(cube, trackIndex == currentIndex, trackIndex == currentIndex + 1);
                 EnableQueueDrag(cube, track);
@@ -2063,15 +2100,18 @@ public sealed partial class MainWindow : Window
         }
 
         loginWindow = new LoginWindow(webViewEnvironment, isChangingChannel);
-        loginWindow.LoginClosed += async (_, session) =>
-        {
-            loginWindow = null;
-            Activate();
-            if (session is not null)
-                await FinishExternalLoginAsync(session);
-        };
+        loginWindow.LoginClosed += OnLoginClosed;
         loginWindow.Activate();
         await Task.CompletedTask;
+    }
+
+    private async void OnLoginClosed(object? sender, AccountSession? session)
+    {
+        if (sender is LoginWindow closed) closed.LoginClosed -= OnLoginClosed;
+        loginWindow = null;
+        Activate();
+        if (session is not null)
+            await FinishExternalLoginAsync(session);
     }
 
     private async Task ShowInlineLoginAsync()
@@ -2080,7 +2120,7 @@ public sealed partial class MainWindow : Window
         isPlayerPageVisible = false;
         PlayerPageHost.Visibility = Visibility.Collapsed;
         NativePageScrollViewer.Visibility = Visibility.Collapsed;
-        SettingsOverlay.Visibility = Visibility.Collapsed;
+        HideSettings();
         LoginChrome.Visibility = Visibility.Visible;
         PageHost.IsHitTestVisible = false;
         SetWebViewHostMode(WebViewHostMode.Login);
@@ -2326,6 +2366,7 @@ public sealed partial class MainWindow : Window
     {
         videoCornerOverlay.Hide();
         WindowInterop.ShowWindow(WindowInterop.GetHwnd(this), WindowInterop.SwHide);
+        _ = FreeUnusedAsync();
     }
 
     private void QuitApp()
@@ -2363,37 +2404,51 @@ public sealed partial class MainWindow : Window
         videoCornerOverlay.Dispose();
         themeFileWatcher.Dispose();
         taskbarPlayer.Close();
+        UnsubscribeAll();
     }
 
-    private void OnHomeClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(() => OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: true));
-    private void OnExploreClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(() => OpenNativePageAsync("explore", ExploreUrl, pushHistory: true));
-    private void OnLibraryClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(async () =>
+    private void OnHomeClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(OpenHomeAsync);
+    private void OnExploreClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(OpenExploreAsync);
+    private void OnLibraryClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(OpenLibraryAsync);
+    private void OnSettingsClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(OpenSettingsAsync);
+
+    private Task OpenHomeAsync() => OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: true);
+
+    private Task OpenExploreAsync() => OpenNativePageAsync("explore", ExploreUrl, pushHistory: true);
+
+    private async Task OpenLibraryAsync()
     {
         if (!await EnsureLoggedInAsync()) return;
         await OpenNativePageAsync("library", LibraryUrlForTab(libraryTab), pushHistory: true);
-    });
-    private void OnSettingsClicked(object sender, RoutedEventArgs e)
+    }
+
+    private Task OpenSettingsAsync()
     {
-        _ = LeaveLoginThenAsync(() =>
+        SetWebViewHostMode(WebViewHostMode.Hidden);
+        if (currentSection != "settings")
         {
-            SetWebViewHostMode(WebViewHostMode.Hidden);
-            if (currentSection != "settings")
-            {
-                settingsReturnSection = currentSection == "player" ? playerReturnSection : currentSection;
-                settingsReturnUrl = currentSection == "player" ? playerReturnUrl : currentUrl;
-                history.Push(new NativeRoute { Section = settingsReturnSection, Url = settingsReturnUrl });
-            }
-            currentSection = "settings";
-            UpdateRailIcons();
-            isPlayerPageVisible = false;
-            NativePageScrollViewer.Visibility = Visibility.Collapsed;
-            PlayerPageHost.Visibility = Visibility.Collapsed;
-            SettingsOverlay.Visibility = Visibility.Visible;
-            UpdateMotion();
-            ShowPicturePreviews();
-            MotionHelper.DropIn(SettingsOverlay, 0);
-            return Task.CompletedTask;
-        });
+            settingsReturnSection = currentSection == "player" ? playerReturnSection : currentSection;
+            settingsReturnUrl = currentSection == "player" ? playerReturnUrl : currentUrl;
+            history.Push(new NativeRoute { Section = settingsReturnSection, Url = settingsReturnUrl });
+        }
+        currentSection = "settings";
+        UpdateRailIcons();
+        isPlayerPageVisible = false;
+        NativePageScrollViewer.Visibility = Visibility.Collapsed;
+        PlayerPageHost.Visibility = Visibility.Collapsed;
+        SettingsOverlay.Visibility = Visibility.Visible;
+        UpdateMotion();
+        ShowPicturePreviews();
+        MotionHelper.DropIn(SettingsOverlay, 0);
+        return Task.CompletedTask;
+    }
+
+    private void HideSettings()
+    {
+        SettingsOverlay.Visibility = Visibility.Collapsed;
+        // They are loaded again the next time the settings are opened.
+        HomePicturePreview.Background = null;
+        ChannelPicturePreview.Background = null;
     }
 
     private async Task LeaveLoginThenAsync(Func<Task> next)
@@ -2416,8 +2471,10 @@ public sealed partial class MainWindow : Window
         }
         await LoadAccountAsync();
         profileTab = NativePageRenderer.AllTab;
-        await LeaveLoginThenAsync(() => OpenNativePageAsync("profile", account.PageUrl, pushHistory: true));
+        await LeaveLoginThenAsync(OpenOwnPageAsync);
     }
+
+    private Task OpenOwnPageAsync() => OpenNativePageAsync("profile", account.PageUrl, pushHistory: true);
 
     private async void OnChangeChannelClicked(object sender, RoutedEventArgs e) => await ShowLoginAsync(isChangingChannel: true);
 
@@ -2433,8 +2490,10 @@ public sealed partial class MainWindow : Window
         history.Clear();
         pageCacheService.InvalidateAll();
         core.Reload();
-        await LeaveLoginThenAsync(() => OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: false, forceRefresh: true));
+        await LeaveLoginThenAsync(ReloadHomeAsync);
     }
+
+    private Task ReloadHomeAsync() => OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: false, forceRefresh: true);
 
     private void RefreshMediaIdButton()
     {
@@ -2464,7 +2523,7 @@ public sealed partial class MainWindow : Window
         }
         if (SettingsOverlay.Visibility == Visibility.Visible)
         {
-            SettingsOverlay.Visibility = Visibility.Collapsed;
+            HideSettings();
             NativePageScrollViewer.Visibility = Visibility.Visible;
             await OpenNativePageAsync(settingsReturnSection, settingsReturnUrl, pushHistory: false);
             return;
@@ -2497,7 +2556,9 @@ public sealed partial class MainWindow : Window
         var query = SearchBox.Text?.Trim();
         if (string.IsNullOrWhiteSpace(query)) return;
         searchTab = "all";
-        _ = LeaveLoginThenAsync(() => OpenNativePageAsync("search", "https://music.youtube.com/search?q=" + Uri.EscapeDataString(query), pushHistory: true));
+        _ = LeaveLoginThenAsync(OpenSearchAsync);
+
+        Task OpenSearchAsync() => OpenNativePageAsync("search", "https://music.youtube.com/search?q=" + Uri.EscapeDataString(query), pushHistory: true);
     }
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
@@ -2668,24 +2729,28 @@ public sealed partial class MainWindow : Window
         if (currentPage is not { } page || !await EnsureLoggedInAsync()) return;
         var playlistId = page.PlaylistId.Length > 0 ? page.PlaylistId : YoutubeUrlHelper.ReadPlaylistId(page.Href);
         var isSaved = !page.IsSaved;
-        if (playlistId.Length == 0 || !await TryAccountActionAsync(button, () => accountActions.SetPlaylistSavedAsync(playlistId, isSaved))) return;
+        if (playlistId.Length == 0 || !await TryAccountActionAsync(button, SaveAsync)) return;
         page.IsSaved = page.IsLiked = isSaved;
         NativePageRenderer.ShowSaved(button, isSaved);
         pageCacheService.Set(CacheKeyFor(currentSection, page.RequestedHref), page);
         if (playlistId.StartsWith("OLAK5uy_", StringComparison.Ordinal)) pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("albums")));
         else if (isSaved) AddLibraryPlaylist(new HomeCard { Title = page.Title, Subtitle = page.Subtitle, ThumbnailUrl = page.ThumbnailUrl, Href = PlaylistUrl(playlistId), MediaKind = "playlist" });
         else RemoveLibraryPlaylist(playlistId);
+
+        Task SaveAsync() => accountActions.SetPlaylistSavedAsync(playlistId, isSaved);
     }
 
     private async void OnProfileSubscribeClicked(object sender, RoutedEventArgs e)
     {
         if (currentPage is not { } page || sender is not Button button || !await EnsureLoggedInAsync()) return;
         var isSubscribed = !page.IsSubscribed;
-        if (page.ChannelId.Length == 0 || !await TryAccountActionAsync(button, () => accountActions.SetSubscribedAsync(page.ChannelId, isSubscribed))) return;
+        if (page.ChannelId.Length == 0 || !await TryAccountActionAsync(button, SubscribeAsync)) return;
         page.IsSubscribed = isSubscribed;
         NativePageRenderer.ShowSubscribed(button, isSubscribed);
         pageCacheService.Set(CacheKeyFor(currentSection, page.RequestedHref), page);
         pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("artists")));
+
+        Task SubscribeAsync() => accountActions.SetSubscribedAsync(page.ChannelId, isSubscribed);
     }
 
     // Says so at the button when YouTube did not accept it. The button is off meanwhile, so a double click does not undo it.
@@ -2817,11 +2882,13 @@ public sealed partial class MainWindow : Window
         if (!await EnsureLoggedInAsync()) return;
         if (lastNowPlaying is not { VideoId.Length: > 0 } song) return;
         var isLiked = !IsSongLiked(song);
-        if (!await TryAccountActionAsync(LikeButton, () => accountActions.SetSongLikedAsync(song.VideoId, isLiked))) return;
+        if (!await TryAccountActionAsync(LikeButton, LikeAsync)) return;
         songLikes[song.VideoId] = isLiked;
         if (lastNowPlaying is { } playing) LikeIcon.BrushKey = SwitchBrushKey(IsSongLiked(playing));
         pageCacheService.InvalidatePlaylist(PlaylistService.LikedMusicId);
         pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("songs")));
+
+        Task LikeAsync() => accountActions.SetSongLikedAsync(song.VideoId, isLiked);
     }
 
     private async void OnSaveSongClicked(object sender, RoutedEventArgs e)
@@ -2830,14 +2897,7 @@ public sealed partial class MainWindow : Window
         if (lastNowPlaying is not { VideoId.Length: > 0 } song) return;
         var isSaved = !savedSongs.GetValueOrDefault(song.VideoId);
         SongSaving? saving = null;
-        var isDone = await TryAccountActionAsync(SaveSongButton, async () =>
-        {
-            // Read again for every click, because the keys do not work forever.
-            saving = await innerTubeCatalog.LoadSongSavingAsync(song.VideoId);
-            // It can be changed already, for example on a phone.
-            if (saving is not null && saving.IsSaved != isSaved) await accountActions.SendSongSavingAsync(isSaved ? saving.AddToken : saving.RemoveToken);
-        });
-        if (!isDone) return;
+        if (!await TryAccountActionAsync(SaveSongButton, SaveAsync)) return;
         if (saving is null)
         {
             ShowMenu(SaveSongButton, [MenuNote("youtube only saves songs here, not videos")]);
@@ -2846,6 +2906,14 @@ public sealed partial class MainWindow : Window
         savedSongs[song.VideoId] = isSaved;
         ShowSongSaved();
         pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("songs")));
+
+        async Task SaveAsync()
+        {
+            // Read again for every click, because the keys do not work forever.
+            saving = await innerTubeCatalog.LoadSongSavingAsync(song.VideoId);
+            // It can be changed already, for example on a phone.
+            if (saving is not null && saving.IsSaved != isSaved) await accountActions.SendSongSavingAsync(isSaved ? saving.AddToken : saving.RemoveToken);
+        }
     }
 
     private void ShowSongSaved()
@@ -3094,11 +3162,13 @@ public sealed partial class MainWindow : Window
             SettingsVolumeSlider,
             playerService,
             DrawWaveBars,
-            volumeLevel =>
-            {
-                settingsService.Settings.YoutubeMusic.VolumeLevel = volumeLevel;
-                settingsService.Save();
-            });
+            SaveVolume);
+    }
+
+    private void SaveVolume(double level)
+    {
+        settingsService.Settings.YoutubeMusic.VolumeLevel = level;
+        settingsService.Save();
     }
 
     private async void OnVolumeChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
@@ -3135,6 +3205,7 @@ public sealed partial class MainWindow : Window
 
     private void RenderPluginList()
     {
+        pluginListCleanup.Run();
         PluginListHost.Children.Clear();
         var themes = ThemeCatalog.List();
         foreach (var plugin in pluginHost.Plugins)
@@ -3147,37 +3218,45 @@ public sealed partial class MainWindow : Window
                 continue;
             var toggle = new ToggleSwitch
             {
+                Tag = plugin,
                 Header = plugin.Name,
                 IsOn = plugin.IsEnabled,
                 OnContent = "on",
                 OffContent = "off",
             };
-            toggle.Toggled += (_, _) =>
-            {
-                plugin.SetEnabled(toggle.IsOn);
-                if (plugin.Id == "discord")
-                {
-                    ShowDiscordTab(toggle.IsOn);
-                    settingsService.Settings.DiscordRichPresence.IsEnabledByDefault = toggle.IsOn;
-                    settingsService.Save();
-                    lastDiscordPresenceKey = "";
-                    _ = UpdateDiscordPresenceIfChangedAsync(lastNowPlaying);
-                }
-                else if (plugin.Id == TaskbarPlayerPlugin.PluginId)
-                {
-                    settingsService.Settings.Window.IsTaskbarPlayerEnabled = toggle.IsOn;
-                    settingsService.Save();
-                }
-            };
+            toggle.Toggled += OnPluginToggled;
+            pluginListCleanup.Add(Unsubscribe);
             PluginListHost.Children.Add(toggle);
+
+            void Unsubscribe() => toggle.Toggled -= OnPluginToggled;
+        }
+    }
+
+    private void OnPluginToggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleSwitch { Tag: ILeafPlugin plugin } toggle) return;
+        plugin.SetEnabled(toggle.IsOn);
+        if (plugin.Id == "discord")
+        {
+            ShowDiscordTab(toggle.IsOn);
+            settingsService.Settings.DiscordRichPresence.IsEnabledByDefault = toggle.IsOn;
+            settingsService.Save();
+            lastDiscordPresenceKey = "";
+            _ = UpdateDiscordPresenceIfChangedAsync(lastNowPlaying);
+        }
+        else if (plugin.Id == TaskbarPlayerPlugin.PluginId)
+        {
+            settingsService.Settings.Window.IsTaskbarPlayerEnabled = toggle.IsOn;
+            settingsService.Save();
         }
     }
 
     private void RenderLookLists()
     {
+        lookListsCleanup.Run();
         ThemeListHost.Children.Clear();
         foreach (var theme in ThemeCatalog.List())
-            ThemeListHost.Children.Add(CreateThemeCircle(theme, LookCircleSize));
+            ThemeListHost.Children.Add(CreateThemeCircle(theme, LookCircleSize, lookListsCleanup));
         ThemeListHost.Children.Add(CreateNewThemeButton());
 
         RenderAcrylicCards();
@@ -3200,6 +3279,7 @@ public sealed partial class MainWindow : Window
 
     private void RenderAcrylicCards()
     {
+        acrylicListCleanup.Run();
         AcrylicListHost.Children.Clear();
         foreach (var isAcrylic in new[] { false, true })
             AcrylicListHost.Children.Add(CreateAcrylicCard(isAcrylic));
@@ -3212,9 +3292,10 @@ public sealed partial class MainWindow : Window
             isAcrylic ? "acrylic" : "solid",
             settingsService.Settings.Window.IsAcrylicEnabled == isAcrylic,
             HoverMotionRegistry.Current,
+            acrylicListCleanup,
             hasLine: true);
         button.Tag = isAcrylic;
-        button.Click += OnAcrylicChoiceClicked;
+        acrylicListCleanup.Click(button, OnAcrylicChoiceClicked);
         return button;
     }
 
@@ -3253,12 +3334,12 @@ public sealed partial class MainWindow : Window
             BorderBrush = GetThemeBrush("LeafBorderBrush"),
             BorderThickness = new Thickness(2),
             Child = new FontIcon { Glyph = "\uE710", FontSize = 16, Foreground = GetThemeBrush("LeafTextBrush") },
-        }, "new theme", LookCircleSize);
-        button.Click += OnNewThemeClicked;
+        }, "new theme", LookCircleSize, lookListsCleanup);
+        lookListsCleanup.Click(button, OnNewThemeClicked);
         return button;
     }
 
-    private Button CreateThemeCircle(ThemeChoice theme, double size)
+    private Button CreateThemeCircle(ThemeChoice theme, double size, EventCleanup cleanup)
     {
         var isSelected = ThemeCatalog.IsSame(ThemeService.Current.Id, theme.Id);
         var (background, accent) = ThemeService.ReadPreview(theme);
@@ -3267,13 +3348,13 @@ public sealed partial class MainWindow : Window
             Background = new SolidColorBrush(background),
             BorderBrush = new SolidColorBrush(accent),
             BorderThickness = new Thickness(isSelected ? Math.Round(size / 9) : 2),
-        }, theme.Name, size);
+        }, theme.Name, size, cleanup);
         button.Tag = theme.Id;
-        button.Click += OnThemeChoiceClicked;
+        cleanup.Click(button, OnThemeChoiceClicked);
         return button;
     }
 
-    private static Button CreateLookCircle(Border circle, string name, double size)
+    private static Button CreateLookCircle(Border circle, string name, double size, EventCleanup cleanup)
     {
         circle.Width = size;
         circle.Height = size;
@@ -3284,9 +3365,7 @@ public sealed partial class MainWindow : Window
             Content = circle,
         };
         ToolTipService.SetToolTip(button, name);
-        MotionHelper.PrepareHover(button);
-        button.PointerEntered += (_, _) => MotionHelper.HoverLift(button, true);
-        button.PointerExited += (_, _) => MotionHelper.HoverLift(button, false);
+        MotionHelper.LiftOnHover(button, cleanup);
         return button;
     }
 
@@ -3309,7 +3388,7 @@ public sealed partial class MainWindow : Window
             },
         };
         ToolTipService.SetToolTip(button, fontName.ToLowerInvariant());
-        button.Click += OnFontChoiceClicked;
+        lookListsCleanup.Click(button, OnFontChoiceClicked);
         return button;
     }
 
@@ -3319,14 +3398,15 @@ public sealed partial class MainWindow : Window
             new ImageBrush { ImageSource = new BitmapImage(new Uri(DefaultCoverPath)), Stretch = Stretch.UniformToFill },
             motion.Name,
             string.Equals(HoverMotionRegistry.Current.Id, motion.Id, StringComparison.OrdinalIgnoreCase),
-            motion);
+            motion,
+            lookListsCleanup);
         button.Tag = motion.Id;
-        button.Click += OnHoverMotionChoiceClicked;
+        lookListsCleanup.Click(button, OnHoverMotionChoiceClicked);
         return button;
     }
 
     // A box with a name below. The line keeps a box visible that has the color of the page.
-    private Button CreatePreviewCard(Brush background, string name, bool isSelected, HoverMotionProfile motion, bool hasLine = false)
+    private Button CreatePreviewCard(Brush background, string name, bool isSelected, HoverMotionProfile motion, EventCleanup cleanup, bool hasLine = false)
     {
         const double size = 96;
         var card = new Border
@@ -3359,13 +3439,16 @@ public sealed partial class MainWindow : Window
             },
         };
         MotionHelper.PrepareHover(card);
-        button.PointerEntered += (_, _) => MotionHelper.HoverLift(card, true, motion);
-        button.PointerExited += (_, _) => MotionHelper.HoverLift(card, false, motion);
+        cleanup.Hover(button, OnEntered, OnExited);
         return button;
+
+        void OnEntered(object sender, PointerRoutedEventArgs e) => MotionHelper.HoverLift(card, true, motion);
+        void OnExited(object sender, PointerRoutedEventArgs e) => MotionHelper.HoverLift(card, false, motion);
     }
 
     private void RenderHandleList()
     {
+        handleListCleanup.Run();
         HandleListHost.Children.Clear();
         foreach (var handle in SliderHandles.All)
         {
@@ -3383,7 +3466,7 @@ public sealed partial class MainWindow : Window
                 },
             };
             ToolTipService.SetToolTip(button, handle.Name);
-            button.Click += OnSliderHandleClicked;
+            handleListCleanup.Click(button, OnSliderHandleClicked);
             HandleListHost.Children.Add(button);
         }
     }
@@ -3920,12 +4003,18 @@ public sealed partial class MainWindow : Window
 
     private void StartWaveMotion()
     {
-        positionTimer.Tick += async (_, _) => await TickPositionAsync();
+        positionTimer.Tick += OnPositionTick;
         motionTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, settingsService.Settings.Animation.FrameMs));
-        motionTimer.Tick += (_, _) => TickMotion();
-        ProgressWaveCanvas.SizeChanged += (_, _) => DrawWaveBars();
-        VolumeWaveCanvas.SizeChanged += (_, _) => DrawWaveBars();
+        motionTimer.Tick += OnMotionTick;
+        ProgressWaveCanvas.SizeChanged += OnWaveCanvasSizeChanged;
+        VolumeWaveCanvas.SizeChanged += OnWaveCanvasSizeChanged;
     }
+
+    private async void OnPositionTick(object? sender, object e) => await TickPositionAsync();
+
+    private void OnMotionTick(object? sender, object e) => TickMotion();
+
+    private void OnWaveCanvasSizeChanged(object sender, SizeChangedEventArgs e) => DrawWaveBars();
 
     // The waves move only while someone can see them and there is something to show.
     private bool IsMotionNeeded()
@@ -4028,21 +4117,7 @@ public sealed partial class MainWindow : Window
     private void AttachRailMotion()
     {
         foreach (var button in new[] { HomeRailButton, ExploreRailButton, LibraryRailButton, AccountRailButton, SettingsRailButton, ChangeChannelRailButton, LogOutRailButton })
-        {
-            MotionHelper.PrepareHover(button);
-            button.PointerEntered += OnRailPointerEntered;
-            button.PointerExited += OnRailPointerExited;
-        }
-    }
-
-    private void OnRailPointerEntered(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is Button button) MotionHelper.HoverLift(button, true);
-    }
-
-    private void OnRailPointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is Button button) MotionHelper.HoverLift(button, false);
+            MotionHelper.LiftOnHover(button, railCleanup);
     }
 
     private async Task OnMediaPlayPause()

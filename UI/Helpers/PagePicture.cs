@@ -7,8 +7,8 @@ namespace leaftube.UI.Helpers;
 // A faint picture behind a whole page, so the theme color still shows. It stays in place while the page scrolls.
 internal static class PagePicture
 {
-    // The picture is there as long as the owner, which is a part of the page, is on screen.
-    public static void Attach(Panel backdrop, FrameworkElement owner, ImageSource picture, double opacity)
+    // The picture is there until its page goes away.
+    public static void Attach(Panel backdrop, ImageSource picture, double opacity, EventCleanup cleanup)
     {
         var layer = new Border
         {
@@ -16,10 +16,9 @@ internal static class PagePicture
             Opacity = opacity,
             Background = new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill },
         };
-        owner.Loaded += (_, _) =>
-        {
-            if (!backdrop.Children.Contains(layer)) backdrop.Children.Add(layer);
-        };
-        owner.Unloaded += (_, _) => backdrop.Children.Remove(layer);
+        backdrop.Children.Add(layer);
+        cleanup.Add(Release);
+
+        void Release() => backdrop.Children.Remove(layer);
     }
 }

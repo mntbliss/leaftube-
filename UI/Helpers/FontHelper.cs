@@ -22,16 +22,21 @@ internal static class FontHelper
         ["Zen Antique"] = [("ZenAntique-Regular.ttf", "Zen Antique")],
     };
 
+    // Every new one loads its files again, and each page asks for one.
+    private static readonly Dictionary<string, FontFamily> loaded = new(StringComparer.OrdinalIgnoreCase);
+
     public static readonly string[] Options = [.. Fonts.Keys];
 
     public static FontFamily Resolve(string? fontName)
     {
-        if (!Fonts.TryGetValue(fontName?.Trim() ?? "", out var files)) files = Fonts[DefaultFont];
+        var name = fontName?.Trim() ?? "";
+        if (!Fonts.TryGetValue(name, out var files)) files = Fonts[name = DefaultFont];
+        if (loaded.TryGetValue(name, out var family)) return family;
         var sources = files
             .Where(font => File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "fonts", font.File)))
             .Select(font => $"ms-appx:///Assets/fonts/{font.File}#{font.Family}")
             .ToList();
-        return new FontFamily(sources.Count > 0 ? string.Join(", ", sources) : files[0].Family);
+        return loaded[name] = new FontFamily(sources.Count > 0 ? string.Join(", ", sources) : files[0].Family);
     }
 
     public static void Apply(DependencyObject root, string? fontName)

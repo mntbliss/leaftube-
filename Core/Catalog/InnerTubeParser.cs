@@ -335,8 +335,12 @@ internal static class InnerTubeParser
         var label = parts[1].ToLowerInvariant();
         if (!StatLabels.Contains(label) || page.Stats.Any(stat => stat.EndsWith(" " + label, StringComparison.Ordinal))) return;
         page.Stats.Add(ShortNumber(parts[0]) + " " + label);
-        page.Stats.Sort((first, second) => Array.IndexOf(StatLabels, first.Split(' ', 2)[1]).CompareTo(Array.IndexOf(StatLabels, second.Split(' ', 2)[1])));
+        page.Stats.Sort(CompareStats);
     }
+
+    private static int CompareStats(string first, string second) => StatOrder(first).CompareTo(StatOrder(second));
+
+    private static int StatOrder(string stat) => Array.IndexOf(StatLabels, stat.Split(' ', 2)[1]);
 
     // Views come in full, like 5,229,290,576. The other numbers are short already.
     private static string ShortNumber(string number)

@@ -45,7 +45,7 @@
     "errorText": "sowwy, we couwdnt load the pawge (\u2565\uFE4F\u2565)",
     "showHomePlaylists": true,
     "showRecommendations": true,
-    "isOwnPictureShown": true,
+    "isOwnPictureShown": false,
     "pictureOpacity": 0.3,
     "channelPictureOpacity": 0.05
   },
@@ -57,7 +57,9 @@
   },
   "animation": {
     "frameMs": 32,
-    "waveSpeed": 3.4,
+    "waveSpeedPercent": 100,
+    "waveHeightPercent": 100,
+    "waveCountPercent": 100,
     "settingsWaveSpeed": 1.1
   }
 }

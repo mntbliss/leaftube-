@@ -1,3 +1,5 @@
+using Microsoft.UI.Xaml;
+
 namespace leaftube;
 
 public sealed partial class MainWindow
@@ -10,19 +12,41 @@ public sealed partial class MainWindow
     private TaskbarPlayerWindow CreateTaskbarPlayerWindow()
     {
         var player = new TaskbarPlayerWindow(DefaultCoverPath);
-        player.ShownChanged += () =>
-        {
-            UpdateMotion();
-            DrawWaveBars();
-        };
+        player.ShownChanged += OnTaskbarPlayerShownChanged;
         player.OpenRequested += ShowFromTray;
-        player.PreviousRequested += () => _ = OnMediaPrevious();
-        player.PlayPauseRequested += () => _ = OnMediaPlayPause();
-        player.NextRequested += () => _ = OnMediaNext();
-        player.MuteRequested += () => _ = ToggleMuteAsync();
-        player.VolumeRequested += (level, isFinished) => _ = SetVolumeFromTaskbarAsync(level, isFinished);
+        player.PreviousRequested += OnTaskbarPreviousRequested;
+        player.PlayPauseRequested += OnTaskbarPlayPauseRequested;
+        player.NextRequested += OnTaskbarNextRequested;
+        player.MuteRequested += OnTaskbarMuteRequested;
+        player.VolumeRequested += OnTaskbarVolumeRequested;
+        player.Closed += OnTaskbarPlayerClosed;
         return player;
     }
+
+    private void OnTaskbarPlayerClosed(object sender, WindowEventArgs args)
+    {
+        if (sender is not TaskbarPlayerWindow player) return;
+        player.ShownChanged -= OnTaskbarPlayerShownChanged;
+        player.OpenRequested -= ShowFromTray;
+        player.PreviousRequested -= OnTaskbarPreviousRequested;
+        player.PlayPauseRequested -= OnTaskbarPlayPauseRequested;
+        player.NextRequested -= OnTaskbarNextRequested;
+        player.MuteRequested -= OnTaskbarMuteRequested;
+        player.VolumeRequested -= OnTaskbarVolumeRequested;
+        player.Closed -= OnTaskbarPlayerClosed;
+    }
+
+    private void OnTaskbarPlayerShownChanged()
+    {
+        UpdateMotion();
+        DrawWaveBars();
+    }
+
+    private void OnTaskbarPreviousRequested() => _ = OnMediaPrevious();
+    private void OnTaskbarPlayPauseRequested() => _ = OnMediaPlayPause();
+    private void OnTaskbarNextRequested() => _ = OnMediaNext();
+    private void OnTaskbarMuteRequested() => _ = ToggleMuteAsync();
+    private void OnTaskbarVolumeRequested(double level, bool isFinished) => _ = SetVolumeFromTaskbarAsync(level, isFinished);
 
     private async Task SetVolumeFromTaskbarAsync(double level, bool isFinished)
     {

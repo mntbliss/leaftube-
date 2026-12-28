@@ -22,7 +22,7 @@ internal static class PageMessage
     };
 
     // The report can be changed before it is copied.
-    public static FrameworkElement CreateFailure(string text, string report, Func<string, Brush> getBrush, Action retry, Action<string> copy)
+    public static FrameworkElement CreateFailure(string text, string report, Func<string, Brush> getBrush, Action retry, Action<string> copy, EventCleanup cleanup)
     {
         var box = new TextBox
         {
@@ -46,11 +46,7 @@ internal static class PageMessage
         };
 
         var copyButton = CreateButton("copy error", getBrush);
-        copyButton.Click += (_, _) =>
-        {
-            copy(box.Text);
-            status.Text = "copied";
-        };
+        cleanup.Click(copyButton, OnCopyClicked);
 
         var details = new StackPanel
         {
@@ -65,10 +61,9 @@ internal static class PageMessage
         };
 
         var retryButton = CreateButton("try again", getBrush);
-        retryButton.Click += (_, _) => retry();
+        cleanup.Click(retryButton, OnRetryClicked);
         var detailsButton = CreateButton("what happened?", getBrush);
-        detailsButton.Click += (_, _) =>
-            details.Visibility = details.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        cleanup.Click(detailsButton, OnDetailsClicked);
 
         var message = CreateEmpty(text, getBrush);
         message.Margin = new Thickness(0);
@@ -79,6 +74,17 @@ internal static class PageMessage
             Margin = new Thickness(12, 72, 12, 24),
             Children = { message, CreateRow(retryButton, detailsButton), details },
         };
+
+        void OnCopyClicked(object sender, RoutedEventArgs e)
+        {
+            copy(box.Text);
+            status.Text = "copied";
+        }
+
+        void OnRetryClicked(object sender, RoutedEventArgs e) => retry();
+
+        void OnDetailsClicked(object sender, RoutedEventArgs e) =>
+            details.Visibility = details.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static StackPanel CreateRow(params Button[] buttons)

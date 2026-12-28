@@ -20,6 +20,9 @@ internal sealed class HomeShelfRenderer
     // Set while a page with a picture behind it is drawn.
     public bool IsOnPicture { get; set; }
 
+    // Belongs to the page, or the part of it, that is drawn or gets more cards now.
+    public EventCleanup Cleanup { get; set; } = new();
+
     public void Render(
         StackPanel host,
         IReadOnlyList<HomeShelf> shelves,
@@ -48,15 +51,17 @@ internal sealed class HomeShelfRenderer
                 cardIndex++;
             }
 
-            section.Children.Add(CreateSidewaysScroller(row, shelfWheelHandler, () => true).Scroller);
+            section.Children.Add(CreateSidewaysScroller(row, shelfWheelHandler, AlwaysMove, Cleanup).Scroller);
             host.Children.Add(section);
             dropIn(section, shelfIndex * 50);
             shelfIndex++;
         }
     }
 
+    private static bool AlwaysMove() => true;
+
     // A row of cards that the mouse drags sideways. The wheel scrolls the page, and with shift it moves the row.
-    public static SmoothScroll CreateSidewaysScroller(StackPanel row, PointerEventHandler pageWheelHandler, Func<bool> canMove, Action? dragEnded = null)
+    public static SmoothScroll CreateSidewaysScroller(StackPanel row, PointerEventHandler pageWheelHandler, Func<bool> canMove, EventCleanup cleanup, Action? dragEnded = null)
     {
         row.Padding = new Thickness(0, HoverRoom, 8, HoverRoom);
         // Makes the gaps between the cards a part of the row for the mouse.
@@ -71,9 +76,23 @@ internal sealed class HomeShelfRenderer
             Content = row,
         };
         var scroll = new SmoothScroll(scroller, isSideways: true);
-        RowDrag.Attach(row, scroll, canMove, dragEnded);
+        var drag = new RowDrag(row, scroll, canMove, dragEnded);
         // On the row, because the scroller would move by itself before its own event.
-        row.PointerWheelChanged += (sender, args) =>
+        row.PointerWheelChanged += OnRowWheel;
+        // Beside the cards of a short row.
+        scroller.PointerWheelChanged += pageWheelHandler;
+        cleanup.Add(Release);
+        return scroll;
+
+        void Release()
+        {
+            row.PointerWheelChanged -= OnRowWheel;
+            scroller.PointerWheelChanged -= pageWheelHandler;
+            drag.Dispose();
+            scroll.Dispose();
+        }
+
+        void OnRowWheel(object sender, PointerRoutedEventArgs args)
         {
             var wheel = args.GetCurrentPoint(scroller).Properties;
             var isSideways = wheel.IsHorizontalMouseWheel || args.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Shift);
@@ -84,10 +103,7 @@ internal sealed class HomeShelfRenderer
             }
             scroll.ScrollBy(wheel.IsHorizontalMouseWheel ? wheel.MouseWheelDelta : -wheel.MouseWheelDelta);
             args.Handled = true;
-        };
-        // Beside the cards of a short row.
-        scroller.PointerWheelChanged += pageWheelHandler;
-        return scroll;
+        }
     }
 
     public Button CreateCard(
@@ -182,9 +198,8 @@ internal sealed class HomeShelfRenderer
             CornerRadius = new CornerRadius(8),
         });
         MotionHelper.PrepareHover(button);
-        button.Click += clickHandler;
-        button.PointerEntered += pointerEnteredHandler;
-        button.PointerExited += pointerExitedHandler;
+        Cleanup.Click(button, clickHandler);
+        Cleanup.Hover(button, pointerEnteredHandler, pointerExitedHandler);
         return button;
     }
 
@@ -248,18 +263,21 @@ internal sealed class HomeShelfRenderer
         };
         ToolTipService.SetToolTip(button, track.Title);
         MotionHelper.PrepareHover(button);
-        button.Click += clickHandler;
-        button.PointerEntered += (_, _) =>
+        Cleanup.Click(button, clickHandler);
+        Cleanup.Hover(button, OnEntered, OnExited);
+        return button;
+
+        void OnEntered(object sender, PointerRoutedEventArgs e)
         {
             MotionHelper.SlideHoverCaption(titleOverlay, fadeOverlay, true);
             MotionHelper.HoverLift(button, true);
-        };
-        button.PointerExited += (_, _) =>
+        }
+
+        void OnExited(object sender, PointerRoutedEventArgs e)
         {
             MotionHelper.SlideHoverCaption(titleOverlay, fadeOverlay, false);
             MotionHelper.HoverLift(button, false);
-        };
-        return button;
+        }
     }
 
     private static Grid CreateOutlinedNumber(int number)
@@ -340,10 +358,11 @@ internal sealed class HomeShelfRenderer
         return null;
     }
 
-    public Button CreateQueueCube(
+    public static Button CreateQueueCube(
         CatalogTrack track,
         Func<string, Brush> getBrush,
-        RoutedEventHandler clickHandler)
+        RoutedEventHandler clickHandler,
+        EventCleanup cleanup)
     {
         var (titleOverlay, fadeOverlay) = CreateCaption(track.Title, fontSize: 11, margin: 8, fadeHeight: 46, cornerRadius: 16);
         var cover = new Grid { Width = 108, Height = 108 };
@@ -368,10 +387,8 @@ internal sealed class HomeShelfRenderer
             Height = 108,
         };
         ToolTipService.SetToolTip(button, track.Title);
-        button.Click += clickHandler;
-        MotionHelper.PrepareHover(button);
-        button.PointerEntered += (_, _) => MotionHelper.HoverLift(button, true);
-        button.PointerExited += (_, _) => MotionHelper.HoverLift(button, false);
+        cleanup.Click(button, clickHandler);
+        MotionHelper.LiftOnHover(button, cleanup);
         return button;
     }
 

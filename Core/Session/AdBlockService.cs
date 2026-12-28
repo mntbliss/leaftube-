@@ -41,6 +41,8 @@ public sealed class AdBlockService
         coreWebView.WebResourceRequested += OnWebResourceRequested;
     }
 
+    public void Detach(CoreWebView2 coreWebView) => coreWebView.WebResourceRequested -= OnWebResourceRequested;
+
     private void OnWebResourceRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs args)
     {
         var requestUrl = args.Request.Uri ?? "";

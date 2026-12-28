@@ -54,7 +54,7 @@ internal sealed class TaskbarDock : IDisposable
         this.width = width;
         this.maxHeight = maxHeight;
         onWinEvent = OnWinEvent;
-        checkTimer.Tick += (_, _) => Update();
+        checkTimer.Tick += OnCheckTick;
         SetWindowLongPtr(hwnd, GwlStyle, unchecked((IntPtr)(WsPopup | WsClipSiblings | WsClipChildren)));
         SetWindowLongPtr(hwnd, GwlExStyle, (IntPtr)(WsExToolWindow | WsExNoActivate | WsExTopmost));
         // Windows draws a square line and a shadow around every window. This one is round.
@@ -94,7 +94,13 @@ internal sealed class TaskbarDock : IDisposable
         if (!isOn) Update();
     }
 
-    public void Dispose() => SetEnabled(false);
+    public void Dispose()
+    {
+        SetEnabled(false);
+        checkTimer.Tick -= OnCheckTick;
+    }
+
+    private void OnCheckTick(object? sender, object e) => Update();
 
     private void Update()
     {
@@ -184,16 +190,19 @@ internal sealed class TaskbarDock : IDisposable
     private bool TryGetChildRect(string childClass, out Rect rect)
     {
         var child = IntPtr.Zero;
-        EnumChildWindows(taskbar, (candidate, _) =>
+        EnumChildWindows(taskbar, IsOther, IntPtr.Zero);
+        rect = default;
+        return child != IntPtr.Zero && GetWindowRect(child, out rect) && rect.Right > rect.Left;
+
+        // The search goes on while this is true.
+        bool IsOther(IntPtr candidate, IntPtr parameter)
         {
             var name = new StringBuilder(64);
             _ = GetClassName(candidate, name, name.Capacity);
             if (name.ToString() != childClass) return true;
             child = candidate;
             return false;
-        }, IntPtr.Zero);
-        rect = default;
-        return child != IntPtr.Zero && GetWindowRect(child, out rect) && rect.Right > rect.Left;
+        }
     }
 
     // Games and full screen videos cover the taskbar and have no title bar. Maximized windows have one.

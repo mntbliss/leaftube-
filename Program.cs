@@ -26,20 +26,27 @@ internal static class Program
         }
         if (UpdateService.TryInstallDownloaded(arguments)) return;
 
-        firstInstance.Activated += (_, activation) => App.OnOpenedAgain(activation);
-        Application.Start(parameters =>
-        {
-            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-            _ = new App();
-        });
+        firstInstance.Activated += OnOpenedAgain;
+        Application.Start(StartApp);
+        firstInstance.Activated -= OnOpenedAgain;
     }
+
+    private static void StartApp(ApplicationInitializationCallbackParams parameters)
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+        _ = new App();
+    }
+
+    private static void OnOpenedAgain(object? sender, AppActivationArguments activation) => App.OnOpenedAgain(activation);
 
     private static void ShowFirstInstance(AppInstance firstInstance)
     {
         // Windows lets only the program the user just opened bring a window to the front, so pass that on.
         AllowSetForegroundWindow(firstInstance.ProcessId);
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-        Task.Run(() => firstInstance.RedirectActivationToAsync(activation).AsTask()).Wait();
+        Task.Run(RedirectAsync).Wait();
+
+        Task RedirectAsync() => firstInstance.RedirectActivationToAsync(activation).AsTask();
     }
 
     [DllImport("user32.dll")]

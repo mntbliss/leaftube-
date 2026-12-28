@@ -5,8 +5,12 @@ using Microsoft.UI.Xaml.Media;
 
 namespace leaftube.UI.Helpers;
 
-internal sealed class TrackReorderController
+internal sealed class TrackReorderController : IDisposable
 {
+    private readonly List<UIElement> hosts = [];
+    private readonly PointerEventHandler pressedHandler;
+    private readonly PointerEventHandler movedHandler;
+    private readonly PointerEventHandler releasedHandler;
     private CatalogTrack? track;
     private Button? button;
     private Windows.Foundation.Point start;
@@ -14,16 +18,36 @@ internal sealed class TrackReorderController
     private UIElement? host;
     private Border? preview;
 
+    public TrackReorderController()
+    {
+        pressedHandler = OnPressed;
+        movedHandler = OnMoved;
+        releasedHandler = OnReleased;
+    }
+
     public bool IgnoreNextClick { get; private set; }
     public Canvas? PreviewHost { get; set; }
     public Func<string, Brush>? GetBrush { get; set; }
 
     public void Attach(UIElement reorderHost)
     {
-        reorderHost.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPressed), true);
-        reorderHost.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnMoved), true);
-        reorderHost.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnReleased), true);
-        reorderHost.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(OnReleased), true);
+        hosts.Add(reorderHost);
+        reorderHost.AddHandler(UIElement.PointerPressedEvent, pressedHandler, true);
+        reorderHost.AddHandler(UIElement.PointerMovedEvent, movedHandler, true);
+        reorderHost.AddHandler(UIElement.PointerReleasedEvent, releasedHandler, true);
+        reorderHost.AddHandler(UIElement.PointerCaptureLostEvent, releasedHandler, true);
+    }
+
+    public void Dispose()
+    {
+        foreach (var reorderHost in hosts)
+        {
+            reorderHost.RemoveHandler(UIElement.PointerPressedEvent, pressedHandler);
+            reorderHost.RemoveHandler(UIElement.PointerMovedEvent, movedHandler);
+            reorderHost.RemoveHandler(UIElement.PointerReleasedEvent, releasedHandler);
+            reorderHost.RemoveHandler(UIElement.PointerCaptureLostEvent, releasedHandler);
+        }
+        hosts.Clear();
     }
 
     public bool ConsumeIgnoredClick()

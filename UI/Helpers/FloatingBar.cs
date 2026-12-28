@@ -9,8 +9,8 @@ internal static class FloatingBar
 {
     public const double TopSpace = 10;
 
-    // The copy is there as long as the bar, which is a part of the page, is on screen.
-    public static void Attach(Panel overlay, FrameworkElement bar, FrameworkElement copy)
+    // The copy is there until the page of the bar goes away.
+    public static void Attach(Panel overlay, FrameworkElement bar, FrameworkElement copy, EventCleanup cleanup)
     {
         copy.VerticalAlignment = VerticalAlignment.Top;
         copy.Margin = new Thickness(0, TopSpace, 0, 0);
@@ -26,20 +26,25 @@ internal static class FloatingBar
             bar.Opacity = isAway ? 0 : 1;
         }
 
-        bar.Loaded += (_, _) =>
+        void OnLoaded(object sender, RoutedEventArgs e)
         {
             if (scroller is not null || FindScroller(bar) is not { } found) return;
             scroller = found;
             scroller.ViewChanged += Update;
             overlay.Children.Add(copy);
             Update(null, null);
-        };
-        bar.Unloaded += (_, _) =>
+        }
+
+        void Release()
         {
+            bar.Loaded -= OnLoaded;
             if (scroller is not null) scroller.ViewChanged -= Update;
             scroller = null;
             overlay.Children.Remove(copy);
-        };
+        }
+
+        bar.Loaded += OnLoaded;
+        cleanup.Add(Release);
     }
 
     private static ScrollViewer? FindScroller(DependencyObject? node)

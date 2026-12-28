@@ -4,6 +4,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 
 namespace leaftube.UI.Helpers;
 
@@ -120,6 +121,16 @@ internal static class MotionHelper
 
     // For everything that moves when hovered, when it is made. Doing it at the first hover makes the element flash.
     public static void PrepareHover(UIElement element) => ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+
+    public static void LiftOnHover(UIElement element, EventCleanup cleanup)
+    {
+        PrepareHover(element);
+        cleanup.Hover(element, OnHoverEntered, OnHoverExited);
+    }
+
+    private static void OnHoverEntered(object sender, PointerRoutedEventArgs e) => HoverLift((UIElement)sender, true);
+
+    private static void OnHoverExited(object sender, PointerRoutedEventArgs e) => HoverLift((UIElement)sender, false);
 
     public static void HoverLift(UIElement element, bool entered) => HoverLift(element, entered, HoverMotionRegistry.Current);
 

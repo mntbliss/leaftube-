@@ -10,28 +10,31 @@ internal sealed class ThemeFileWatcher : IDisposable
 
     private readonly DispatcherQueue queue;
     private readonly DispatcherQueueTimer delay;
+    private readonly Action onSaved;
     private FileSystemWatcher? watcher;
     private string watchedPath = "";
 
     public ThemeFileWatcher(DispatcherQueue dispatcherQueue, Action onSaved)
     {
         queue = dispatcherQueue;
+        this.onSaved = onSaved;
         delay = queue.CreateTimer();
         delay.Interval = TimeSpan.FromMilliseconds(SaveDelayMs);
         delay.IsRepeating = false;
-        delay.Tick += (_, _) =>
-        {
-            if (!File.Exists(watchedPath)) return;
-            if (CanRead(watchedPath)) onSaved();
-            else delay.Start();
-        };
+        delay.Tick += OnDelayTick;
+    }
+
+    private void OnDelayTick(DispatcherQueueTimer sender, object e)
+    {
+        if (!File.Exists(watchedPath)) return;
+        if (CanRead(watchedPath)) onSaved();
+        else delay.Start();
     }
 
     public void Watch(string cssPath)
     {
         if (ThemeCatalog.IsSame(watchedPath, cssPath)) return;
-        watcher?.Dispose();
-        watcher = null;
+        StopWatching();
         watchedPath = cssPath;
         delay.Stop();
         if (!File.Exists(cssPath)) return;
@@ -46,7 +49,17 @@ internal sealed class ThemeFileWatcher : IDisposable
     public void Dispose()
     {
         delay.Stop();
-        watcher?.Dispose();
+        delay.Tick -= OnDelayTick;
+        StopWatching();
+    }
+
+    private void StopWatching()
+    {
+        if (watcher is null) return;
+        watcher.Changed -= OnFileEvent;
+        watcher.Created -= OnFileEvent;
+        watcher.Renamed -= OnFileEvent;
+        watcher.Dispose();
         watcher = null;
     }
 
@@ -63,5 +76,5 @@ internal sealed class ThemeFileWatcher : IDisposable
         }
     }
 
-    private void OnFileEvent(object sender, FileSystemEventArgs e) => queue.TryEnqueue(() => delay.Start());
+    private void OnFileEvent(object sender, FileSystemEventArgs e) => queue.TryEnqueue(delay.Start);
 }

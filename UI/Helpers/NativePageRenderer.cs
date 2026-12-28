@@ -48,9 +48,28 @@ internal sealed class NativePageRenderer
 
     public HomeShelfRenderer ShelfRenderer => shelfRenderer;
 
+    private readonly EventCleanup pageCleanup = new();
+    // The lists of a channel page change without the rest of the page.
+    private readonly EventCleanup profileBodyCleanup = new();
+
+    // Everything the old page subscribed is let go before the new one is drawn.
+    private void ClearPage(StackPanel host)
+    {
+        profileBodyCleanup.Run();
+        pageCleanup.Run();
+        shelfRenderer.Cleanup = pageCleanup;
+        host.Children.Clear();
+        // They would keep the last channel page in memory.
+        profile = null;
+        profileTabs.Clear();
+    }
+
+    // For when the window closes.
+    public void Close(StackPanel host) => ClearPage(host);
+
     public void RenderSkeleton(StackPanel host, Func<string, Brush> getBrush)
     {
-        host.Children.Clear();
+        ClearPage(host);
         for (var shelfIndex = 0; shelfIndex < 3; shelfIndex++)
         {
             var section = new StackPanel { Spacing = 20 };
@@ -87,12 +106,15 @@ internal sealed class NativePageRenderer
         Func<string, Brush> getBrush,
         RoutedEventHandler libraryTabHandler,
         RoutedEventHandler searchTabHandler,
-        FrameworkElement message)
+        string text,
+        string report,
+        Action retry,
+        Action<string> copy)
     {
-        host.Children.Clear();
+        ClearPage(host);
         if (section == "library") host.Children.Add(CreateLibraryTabs(libraryTab, getBrush, libraryTabHandler));
         if (section == "search") host.Children.Add(CreateSearchTabs(new CatalogPage(), searchTab, getBrush, searchTabHandler));
-        host.Children.Add(message);
+        host.Children.Add(PageMessage.CreateFailure(text, report, getBrush, retry, copy, pageCleanup));
     }
 
     public void RenderBrowse(
@@ -129,8 +151,7 @@ internal sealed class NativePageRenderer
         NativePageActions? actions,
         bool animate)
     {
-        host.Children.Clear();
-        ProfileBody = null;
+        ClearPage(host);
         var isProfile = page.Kind == "profile" || YoutubeUrlHelper.SectionForUrl(page.Href ?? "") == "profile";
         var bannerUrl = "";
         // Artists have no separate banner. Their picture is one.
@@ -161,23 +182,11 @@ internal sealed class NativePageRenderer
             shelfRenderer.IsOnPicture = picture is not null;
             var textBrush = picture is null ? getBrush : ForPicture(getBrush);
             var header = CreateProfileHeader(page, getBrush, actions, host.Padding, picture, animate);
-            if (picture is not null && actions?.Backdrop is { } backdrop) PagePicture.Attach(backdrop, header, picture, actions.ChannelPictureOpacity);
+            if (picture is not null && actions?.Backdrop is { } backdrop) PagePicture.Attach(backdrop, picture, actions.ChannelPictureOpacity, pageCleanup);
             host.Children.Add(header);
             var body = new StackPanel { Spacing = host.Spacing };
-            ProfileBody = body;
-            drawProfileBody = tab =>
-            {
-                body.Children.Clear();
-                shelfRenderer.IsOnPicture = picture is not null;
-                RenderProfileBody(body, page, textBrush, createCard, shelfWheelHandler, tab);
-                shelfRenderer.IsOnPicture = false;
-                if (body.Children.Count == 0) body.Children.Add(PageMessage.CreateEmpty(actions?.EmptyText ?? "", textBrush));
-            };
-            showOpenProfileTab = tab =>
-            {
-                foreach (var button in profileTabs) ShowProfileTab(button, isOpen: Equals(button.Tag, tab), getBrush);
-            };
-            drawProfileBody(actions?.ProfileTab ?? AllTab);
+            profile = new ProfileView(body, page, getBrush, textBrush, createCard, shelfWheelHandler, picture is not null, actions?.EmptyText ?? "");
+            DrawProfileBody(actions?.ProfileTab ?? AllTab);
             host.Children.Add(body);
             return;
         }
@@ -235,16 +244,40 @@ internal sealed class NativePageRenderer
         }
     }
 
-    private Action<string>? drawProfileBody;
-    private Action<string>? showOpenProfileTab;
+    // The open channel page, to draw its lists again for another tab. Null on other pages.
+    private ProfileView? profile;
     private readonly List<Border> profileTabs = [];
 
+    private sealed record ProfileView(
+        StackPanel Body,
+        CatalogPage Page,
+        Func<string, Brush> GetBrush,
+        Func<string, Brush> GetTextBrush,
+        Func<HomeCard, Button> CreateCard,
+        PointerEventHandler WheelHandler,
+        bool HasPicture,
+        string EmptyText);
+
     // The lists below the tabs of the channel page. Null on other pages.
-    public StackPanel? ProfileBody { get; private set; }
+    public StackPanel? ProfileBody => profile?.Body;
 
-    public void DrawProfileBody(string tab) => drawProfileBody?.Invoke(tab);
+    public void DrawProfileBody(string tab)
+    {
+        if (profile is not { } open) return;
+        profileBodyCleanup.Run();
+        shelfRenderer.Cleanup = profileBodyCleanup;
+        open.Body.Children.Clear();
+        shelfRenderer.IsOnPicture = open.HasPicture;
+        RenderProfileBody(open.Body, open.Page, open.GetTextBrush, open.CreateCard, open.WheelHandler, tab);
+        shelfRenderer.IsOnPicture = false;
+        if (open.Body.Children.Count == 0) open.Body.Children.Add(PageMessage.CreateEmpty(open.EmptyText, open.GetTextBrush));
+    }
 
-    public void ShowOpenProfileTab(string tab) => showOpenProfileTab?.Invoke(tab);
+    public void ShowOpenProfileTab(string tab)
+    {
+        if (profile is not { } open) return;
+        foreach (var button in profileTabs) ShowProfileTab(button, isOpen: Equals(button.Tag, tab), open.GetBrush);
+    }
 
     private void RenderProfileBody(
         StackPanel host,
@@ -491,7 +524,7 @@ internal sealed class NativePageRenderer
         }
     }
 
-    private static UIElement CreateSearchTabs(CatalogPage page, string searchTab, Func<string, Brush> getBrush, RoutedEventHandler? searchTabHandler)
+    private UIElement CreateSearchTabs(CatalogPage page, string searchTab, Func<string, Brush> getBrush, RoutedEventHandler? searchTabHandler)
     {
         var titles = new List<string> { "all" };
         foreach (var tab in page.Tabs)
@@ -523,7 +556,7 @@ internal sealed class NativePageRenderer
                 Foreground = getBrush("LeafTextBrush"),
             };
             if (searchTabHandler is not null)
-                button.Click += searchTabHandler;
+                pageCleanup.Click(button, searchTabHandler);
             tabs.Children.Add(button);
         }
         return new StackPanel
@@ -543,7 +576,7 @@ internal sealed class NativePageRenderer
         };
     }
 
-    private static StackPanel CreateLibraryTabs(string libraryTab, Func<string, Brush> getBrush, RoutedEventHandler libraryTabHandler)
+    private StackPanel CreateLibraryTabs(string libraryTab, Func<string, Brush> getBrush, RoutedEventHandler libraryTabHandler)
     {
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
         foreach (var tab in new[] { "playlists", "songs", "albums", "artists" })
@@ -557,7 +590,7 @@ internal sealed class NativePageRenderer
                 Opacity = string.Equals(libraryTab, tab, StringComparison.OrdinalIgnoreCase) ? 1 : 0.55,
                 Foreground = getBrush("LeafTextBrush"),
             };
-            button.Click += libraryTabHandler;
+            pageCleanup.Click(button, libraryTabHandler);
             tabs.Children.Add(button);
         }
         return tabs;
@@ -577,7 +610,7 @@ internal sealed class NativePageRenderer
         return tabs;
     }
 
-    private static Border CreateProfileTab(string tab, RoutedEventHandler? clickHandler)
+    private Border CreateProfileTab(string tab, RoutedEventHandler? clickHandler)
     {
         const double line = 2;
         const double radius = ProfileTabHeight / 2;
@@ -590,7 +623,7 @@ internal sealed class NativePageRenderer
             Height = ProfileTabHeight - line * 2,
             CornerRadius = new CornerRadius(radius - line),
         };
-        if (clickHandler is not null) button.Click += clickHandler;
+        if (clickHandler is not null) pageCleanup.Click(button, clickHandler);
         return new Border
         {
             Width = ProfileTabWidth,
@@ -675,7 +708,6 @@ internal sealed class NativePageRenderer
             avatarHost.Children.Add(CreateFollowBadge(page.IsSubscribed, getBrush, actions.SubscribeHandler));
         var about = CreateProfileAbout(page, avatarSize);
         var openTab = actions?.ProfileTab ?? AllTab;
-        profileTabs.Clear();
         var tabs = CreateProfileTabs(openTab, avatarSize, getBrush, actions?.ProfileTabHandler);
         tabs.VerticalAlignment = VerticalAlignment.Top;
 
@@ -691,12 +723,20 @@ internal sealed class NativePageRenderer
             foreach (var layer in bannerLayers) DrawBanner(layer, width, waveTop);
             DrawHairline(wave, width);
         }
-        Place();
-        top.Loaded += (_, _) => Place();
-        top.SizeChanged += (_, args) =>
+        void OnLoaded(object sender, RoutedEventArgs e) => Place();
+        void OnSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (args.NewSize.Width != args.PreviousSize.Width) Place();
-        };
+            if (e.NewSize.Width != e.PreviousSize.Width) Place();
+        }
+        Place();
+        top.Loaded += OnLoaded;
+        top.SizeChanged += OnSizeChanged;
+        pageCleanup.Add(Unsubscribe);
+        void Unsubscribe()
+        {
+            top.Loaded -= OnLoaded;
+            top.SizeChanged -= OnSizeChanged;
+        }
         foreach (var layer in bannerLayers) top.Children.Add(layer);
         top.Children.Add(about);
         top.Children.Add(wave);
@@ -709,7 +749,7 @@ internal sealed class NativePageRenderer
         {
             var floatingTabs = CreateProfileTabs(openTab, 0, getBrush, actions.ProfileTabHandler);
             FontHelper.Apply(floatingTabs, actions.FontFamily);
-            FloatingBar.Attach(overlay, tabs, floatingTabs);
+            FloatingBar.Attach(overlay, tabs, floatingTabs, pageCleanup);
         }
         if (animate) MotionHelper.DropIn(body, 20);
         return body;
@@ -750,7 +790,7 @@ internal sealed class NativePageRenderer
     }
 
     // A small round button on the edge of the avatar.
-    private static Border CreateFollowBadge(bool isSubscribed, Func<string, Brush> getBrush, RoutedEventHandler clickHandler)
+    private Border CreateFollowBadge(bool isSubscribed, Func<string, Brush> getBrush, RoutedEventHandler clickHandler)
     {
         const double size = 42;
         const double line = 3;
@@ -763,7 +803,7 @@ internal sealed class NativePageRenderer
             Content = new leaftube.LeafIcon { IconSize = 20, BrushKey = "LeafButtonBrush" },
         };
         ShowSubscribed(button, isSubscribed);
-        button.Click += clickHandler;
+        pageCleanup.Click(button, clickHandler);
         return new Border
         {
             Width = size,
@@ -850,11 +890,16 @@ internal sealed class NativePageRenderer
     private static double WaveY(int index) => 9 + Math.Sin(index * 0.42) * 3.4;
 
     // Muted text is too weak on a picture.
-    private static Func<string, Brush> ForPicture(Func<string, Brush> getBrush) => key => getBrush(key == "LeafMutedTextBrush" ? "LeafTextBrush" : key);
+    private static Func<string, Brush> ForPicture(Func<string, Brush> getBrush)
+    {
+        return GetReadable;
 
-    private static UIElement WithBanner(StackPanel page, string bannerUrl, double opacity, UIElement header) => bannerUrl.Length == 0
+        Brush GetReadable(string key) => getBrush(key == "LeafMutedTextBrush" ? "LeafTextBrush" : key);
+    }
+
+    private UIElement WithBanner(StackPanel page, string bannerUrl, double opacity, UIElement header) => bannerUrl.Length == 0
         ? header
-        : new Grid { Children = { BannerBackdrop.Create(page, bannerUrl, opacity), header } };
+        : new Grid { Children = { BannerBackdrop.Create(page, bannerUrl, opacity, pageCleanup), header } };
 
     private UIElement CreateHomeHeader(CatalogPage page, NativePageActions actions, Func<string, Brush> getBrush, Func<HomeCard, Button> createCard, PointerEventHandler pageWheelHandler)
     {
@@ -886,7 +931,7 @@ internal sealed class NativePageRenderer
         host.Children.Add(row);
         if (actions.ShowHomePlaylists && page.HomePlaylists.Count > 0)
         {
-            host.Children.Add(new PlaylistFan(page.HomePlaylists.Select(createCard), pageWheelHandler).Element);
+            host.Children.Add(new PlaylistFan(page.HomePlaylists.Select(createCard), pageWheelHandler, pageCleanup).Element);
         }
         return host;
     }
@@ -924,8 +969,7 @@ internal sealed class NativePageRenderer
                 _ = HomeShelfRenderer.LoadArtIntoBorderAsync(midLayer, headerArt);
             }
             HomeShelfRenderer.AttachStackFront(stack, art);
-            stack.PointerEntered += (_, _) => MotionHelper.OpenPlaylistStack(stack, true);
-            stack.PointerExited += (_, _) => MotionHelper.OpenPlaylistStack(stack, false);
+            pageCleanup.Hover(stack, OnStackEntered, OnStackExited);
             artVisual = stack;
         }
 
@@ -962,7 +1006,7 @@ internal sealed class NativePageRenderer
             };
             ToolTipService.SetToolTip(save, page.IsSaved ? "saved" : "save");
             if (actions?.PlaylistSaveHandler is not null)
-                save.Click += actions.PlaylistSaveHandler;
+                pageCleanup.Click(save, actions.PlaylistSaveHandler);
             actionsRow.Children.Add(save);
             text.Children.Add(actionsRow);
         }
@@ -976,4 +1020,8 @@ internal sealed class NativePageRenderer
         MotionHelper.DropIn(header, 20);
         return header;
     }
+
+    private static void OnStackEntered(object sender, PointerRoutedEventArgs e) => MotionHelper.OpenPlaylistStack((Grid)sender, true);
+
+    private static void OnStackExited(object sender, PointerRoutedEventArgs e) => MotionHelper.OpenPlaylistStack((Grid)sender, false);
 }

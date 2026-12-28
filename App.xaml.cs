@@ -14,12 +14,14 @@ public partial class App : Application
     public App()
     {
         // Before InitializeComponent, because its own handler stops the debugger before the error is written.
-        UnhandledException += (_, args) =>
-        {
-            ErrorLog.Write($"unhandled {args.Message}", args.Exception);
-            args.Handled = true;
-        };
+        UnhandledException += OnUnhandledException;
         InitializeComponent();
+    }
+
+    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs args)
+    {
+        ErrorLog.Write($"unhandled {args.Message}", args.Exception);
+        args.Handled = true;
     }
 
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
@@ -43,11 +45,14 @@ public partial class App : Application
     {
         // Read here, because the other leaftube closes right after this returns.
         var leafUrl = ProtocolRegistration.ExtractLeafUrl(activation, []);
-        MainWindowInstance?.DispatcherQueue.TryEnqueue(() =>
+        if (MainWindowInstance is not { } window) return;
+        window.DispatcherQueue.TryEnqueue(Show);
+
+        void Show()
         {
-            MainWindowInstance.ShowFromTray();
-            if (leafUrl is not null) MainWindowInstance.HandleLeafUrl(leafUrl);
-        });
+            window.ShowFromTray();
+            if (leafUrl is not null) window.HandleLeafUrl(leafUrl);
+        }
     }
 }
 

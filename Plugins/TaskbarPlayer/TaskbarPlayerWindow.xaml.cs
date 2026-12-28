@@ -31,23 +31,35 @@ public sealed partial class TaskbarPlayerWindow : Window
         backdrop.Attach(hwnd);
         SystemBackdrop = backdrop;
         dock = new TaskbarDock(hwnd, PlayerWidth, PlayerHeight);
-        dock.ShownChanged += () =>
-        {
-            if (!dock.IsShown) CloseVolume();
-            ShownChanged?.Invoke();
-        };
-        closeVolumeTimer.Tick += (_, _) =>
-        {
-            if (!isOverVolume && !IsVolumeDragging) CloseVolume();
-        };
+        dock.ShownChanged += OnDockShownChanged;
+        closeVolumeTimer.Tick += OnCloseVolumeTick;
         coverController.ApplyDefault(CoverFront, CoverBack, defaultCoverPath);
-        Pill.SizeChanged += (_, args) => Pill.CornerRadius = new CornerRadius(args.NewSize.Height / 2);
-        Closed += (_, _) =>
-        {
-            CloseVolume();
-            dock.Dispose();
-        };
+        Pill.SizeChanged += OnPillSizeChanged;
+        Closed += OnClosed;
         ApplyTheme();
+    }
+
+    private void OnDockShownChanged()
+    {
+        if (!dock.IsShown) CloseVolume();
+        ShownChanged?.Invoke();
+    }
+
+    private void OnCloseVolumeTick(object? sender, object e)
+    {
+        if (!isOverVolume && !IsVolumeDragging) CloseVolume();
+    }
+
+    private void OnPillSizeChanged(object sender, SizeChangedEventArgs e) => Pill.CornerRadius = new CornerRadius(e.NewSize.Height / 2);
+
+    private void OnClosed(object sender, WindowEventArgs args)
+    {
+        CloseVolume();
+        dock.Dispose();
+        dock.ShownChanged -= OnDockShownChanged;
+        closeVolumeTimer.Tick -= OnCloseVolumeTick;
+        Pill.SizeChanged -= OnPillSizeChanged;
+        Closed -= OnClosed;
     }
 
     public bool IsShown => dock.IsShown;

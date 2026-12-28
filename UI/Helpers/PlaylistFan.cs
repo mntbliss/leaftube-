@@ -1,5 +1,6 @@
 using System.Numerics;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
@@ -22,8 +23,9 @@ internal sealed class PlaylistFan
     private bool isOpen;
     private bool isMouseOutside;
 
-    public PlaylistFan(IEnumerable<Button> cards, PointerEventHandler pageWheelHandler)
+    public PlaylistFan(IEnumerable<Button> cards, PointerEventHandler pageWheelHandler, EventCleanup cleanup)
     {
+        Grid? firstCard = null;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = HomeShelfRenderer.CardSpacing };
         foreach (var card in cards)
         {
@@ -34,7 +36,8 @@ internal sealed class PlaylistFan
             row.Children.Add(box);
             if (row.Children.Count == 1)
             {
-                box.PointerEntered += (_, _) => SetOpen(true);
+                firstCard = box;
+                box.PointerEntered += OnFirstCardEntered;
                 continue;
             }
             box.IsHitTestVisible = false;
@@ -42,31 +45,47 @@ internal sealed class PlaylistFan
             ElementCompositionPreview.GetElementVisual(box).Opacity = 0;
             hiddenCards.Add(box);
         }
-        scroll = HomeShelfRenderer.CreateSidewaysScroller(row, pageWheelHandler, () => isOpen, CloseIfOutside);
+        scroll = HomeShelfRenderer.CreateSidewaysScroller(row, pageWheelHandler, CanMove, cleanup, CloseIfOutside);
         easing = ElementCompositionPreview.GetElementVisual(row).Compositor.CreateCubicBezierEasingFunction(new Vector2(0.2f, 0.8f), new Vector2(0.2f, 1));
         // The background makes the gaps between the cards a part of the row for the mouse.
         Element = new Grid { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { scroll.Scroller } };
-        Element.PointerEntered += (_, _) =>
+        cleanup.Hover(Element, OnEntered, OnExited);
+        row.Loaded += OnRowLoaded;
+        cleanup.Add(Unsubscribe);
+
+        void Unsubscribe()
         {
-            isMouseOutside = false;
-            // A click while the row was closing stops it halfway, with the first card out of sight.
-            if (!isOpen) scroll.GlideTo(0);
-        };
-        Element.PointerExited += (_, _) =>
-        {
-            isMouseOutside = true;
-            // A drag can go outside of the row. It stays open until the mouse lets go.
-            if (!RowDrag.IsDragging) CloseIfOutside();
-        };
-        row.Loaded += (_, _) =>
-        {
-            if (isOpen) return;
-            foreach (var box in hiddenCards)
-                ElementCompositionPreview.GetElementVisual(box).Properties.InsertVector3("Translation", BehindFirst(box));
-        };
+            row.Loaded -= OnRowLoaded;
+            if (firstCard is not null) firstCard.PointerEntered -= OnFirstCardEntered;
+        }
     }
 
     public Grid Element { get; }
+
+    private bool CanMove() => isOpen;
+
+    private void OnFirstCardEntered(object sender, PointerRoutedEventArgs e) => SetOpen(true);
+
+    private void OnEntered(object sender, PointerRoutedEventArgs e)
+    {
+        isMouseOutside = false;
+        // A click while the row was closing stops it halfway, with the first card out of sight.
+        if (!isOpen) scroll.GlideTo(0);
+    }
+
+    private void OnExited(object sender, PointerRoutedEventArgs e)
+    {
+        isMouseOutside = true;
+        // A drag can go outside of the row. It stays open until the mouse lets go.
+        if (!RowDrag.IsDragging) CloseIfOutside();
+    }
+
+    private void OnRowLoaded(object sender, RoutedEventArgs e)
+    {
+        if (isOpen) return;
+        foreach (var box in hiddenCards)
+            ElementCompositionPreview.GetElementVisual(box).Properties.InsertVector3("Translation", BehindFirst(box));
+    }
 
     private void CloseIfOutside()
     {

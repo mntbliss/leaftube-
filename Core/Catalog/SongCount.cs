@@ -8,11 +8,16 @@ internal static partial class SongCount
 {
     public static bool IsIn(string text) => Pattern().IsMatch(text);
 
-    public static string Add(string text, int change) => Pattern().Replace(text, match =>
+    public static string Add(string text, int change)
     {
-        var count = Math.Max(0, int.Parse(match.Groups["count"].Value, NumberStyles.AllowThousands, CultureInfo.InvariantCulture) + change);
-        return count.ToString("N0", CultureInfo.InvariantCulture) + " " + match.Groups["word"].Value + (count == 1 ? "" : "s");
-    }, 1);
+        return Pattern().Replace(text, ChangeCount, 1);
+
+        string ChangeCount(Match match)
+        {
+            var count = Math.Max(0, int.Parse(match.Groups["count"].Value, NumberStyles.AllowThousands, CultureInfo.InvariantCulture) + change);
+            return count.ToString("N0", CultureInfo.InvariantCulture) + " " + match.Groups["word"].Value + (count == 1 ? "" : "s");
+        }
+    }
 
     [GeneratedRegex(@"\b(?<count>\d{1,3}(,\d{3})+|\d{1,7}) (?<word>song|track)s?\b")]
     private static partial Regex Pattern();

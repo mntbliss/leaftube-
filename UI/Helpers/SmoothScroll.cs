@@ -8,7 +8,7 @@ using Microsoft.UI.Xaml.Media;
 namespace leaftube.UI.Helpers;
 
 // Lets a page or a row of cards glide instead of jumping. At its ends it gives way a little and comes back.
-internal sealed class SmoothScroll
+internal sealed class SmoothScroll : IDisposable
 {
     // Higher is softer and slower. After three times this long the page is almost there.
     private const double GlideMs = 90;
@@ -27,6 +27,9 @@ internal sealed class SmoothScroll
     private readonly ScrollViewer scroller;
     private readonly UIElement content;
     private readonly bool isSideways;
+    private readonly PointerEventHandler pressedHandler;
+    private Panel? wheelPanel;
+    private bool isDisposed;
     private bool isMoving;
     private bool isHeld;
     private TimeSpan? lastFrame;
@@ -41,8 +44,21 @@ internal sealed class SmoothScroll
         content = (UIElement)scroller.Content;
         ElementCompositionPreview.SetIsTranslationEnabled(content, true);
         // The scroll bar or a click takes over.
-        scroller.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => Stop()), true);
+        pressedHandler = OnPressed;
+        scroller.AddHandler(UIElement.PointerPressedEvent, pressedHandler, true);
     }
+
+    // A page can be closed during a drag. Without this the row would move forever and stay in memory.
+    public void Dispose()
+    {
+        isDisposed = true;
+        Stop();
+        scroller.RemoveHandler(UIElement.PointerPressedEvent, pressedHandler);
+        if (wheelPanel is not null) wheelPanel.PointerWheelChanged -= OnWheel;
+        wheelPanel = null;
+    }
+
+    private void OnPressed(object sender, PointerRoutedEventArgs e) => Stop();
 
     public ScrollViewer Scroller => scroller;
 
@@ -51,8 +67,11 @@ internal sealed class SmoothScroll
     {
         // Makes the gaps a part of the content for the mouse.
         content.Background ??= new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        content.PointerWheelChanged += (_, args) => ScrollByWheel(args);
+        content.PointerWheelChanged += OnWheel;
+        wheelPanel = content;
     }
+
+    private void OnWheel(object sender, PointerRoutedEventArgs e) => ScrollByWheel(e);
 
     public void ScrollByWheel(PointerRoutedEventArgs args)
     {
@@ -110,7 +129,7 @@ internal sealed class SmoothScroll
 
     private void Start()
     {
-        if (isMoving) return;
+        if (isMoving || isDisposed) return;
         position = target = Offset;
         lastFrame = null;
         isMoving = true;

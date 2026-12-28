@@ -37,44 +37,56 @@ public sealed partial class LoginWindow : Window
         appWindow.Resize(new Windows.Graphics.SizeInt32(980, 740));
         AddressText.Text = startUrl;
         Closed += OnClosed;
-        pollTimer.Tick += async (_, _) => await TryFinishAsync();
+        pollTimer.Tick += OnPollTick;
         _ = InitializeAsync();
     }
 
     private async Task InitializeAsync()
     {
         var core = await App.WebViewSession.PrepareAsync(LoginWebView, environment, enableContextMenus: true);
+        // The window was closed while its browser was starting.
+        if (finished) return;
         LoginWebView.DefaultBackgroundColor = ThemeService.GetColor("LeafBackgroundBrush");
-        core.NavigationStarting += (_, args) =>
-        {
-            if (!YoutubeUrlHelper.IsAllowedSessionUrl(args.Uri, true))
-            {
-                args.Cancel = true;
-                // YouTube is done but went to its own home page.
-                if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri) && uri.Host == "www.youtube.com" && uri.AbsolutePath == "/")
-                    core.Navigate("https://music.youtube.com/");
-            }
-            else
-                AddressText.Text = args.Uri;
-        };
-        core.SourceChanged += (_, _) =>
-        {
-            if (!string.IsNullOrWhiteSpace(core.Source))
-                AddressText.Text = core.Source;
-        };
-        core.NewWindowRequested += (_, args) =>
-        {
-            args.Handled = true;
-            if (!string.IsNullOrWhiteSpace(args.Uri) && YoutubeUrlHelper.IsAllowedSessionUrl(args.Uri, true))
-                core.Navigate(args.Uri);
-        };
-        core.NavigationCompleted += async (_, _) =>
-        {
-            await ApplyLoginBackgroundAsync();
-            await TryFinishAsync();
-        };
+        core.NavigationStarting += OnNavigationStarting;
+        core.SourceChanged += OnSourceChanged;
+        core.NewWindowRequested += OnNewWindowRequested;
+        core.NavigationCompleted += OnNavigationCompleted;
         core.Navigate(startUrl);
         pollTimer.Start();
+    }
+
+    private async void OnPollTick(object? sender, object e) => await TryFinishAsync();
+
+    private void OnNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
+    {
+        if (YoutubeUrlHelper.IsAllowedSessionUrl(args.Uri, true))
+        {
+            AddressText.Text = args.Uri;
+            return;
+        }
+        args.Cancel = true;
+        // YouTube is done but went to its own home page.
+        if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri) && uri.Host == "www.youtube.com" && uri.AbsolutePath == "/")
+            sender.Navigate("https://music.youtube.com/");
+    }
+
+    private void OnSourceChanged(CoreWebView2 sender, CoreWebView2SourceChangedEventArgs args)
+    {
+        if (!string.IsNullOrWhiteSpace(sender.Source))
+            AddressText.Text = sender.Source;
+    }
+
+    private void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)
+    {
+        args.Handled = true;
+        if (!string.IsNullOrWhiteSpace(args.Uri) && YoutubeUrlHelper.IsAllowedSessionUrl(args.Uri, true))
+            sender.Navigate(args.Uri);
+    }
+
+    private async void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+    {
+        await ApplyLoginBackgroundAsync();
+        await TryFinishAsync();
     }
 
     private async Task ApplyLoginBackgroundAsync()
@@ -97,7 +109,16 @@ public sealed partial class LoginWindow : Window
     private async Task TryFinishAsync()
     {
         if (finished || LoginWebView.CoreWebView2 is null) return;
-        var session = await AccountSession.ReadAsync(LoginWebView);
+        AccountSession? session;
+        try
+        {
+            session = await AccountSession.ReadAsync(LoginWebView);
+        }
+        catch (Exception) when (finished)
+        {
+            // The window was closed while its page was asked.
+            return;
+        }
         if (session is { IsLoggedIn: true }) Finish(session);
     }
 
@@ -127,6 +148,29 @@ public sealed partial class LoginWindow : Window
         {
             finished = true;
             LoginClosed?.Invoke(this, null);
+        }
+        Closed -= OnClosed;
+        pollTimer.Tick -= OnPollTick;
+        UnsubscribeWebView();
+        // Its browser would keep running without this.
+        LoginWebView.Close();
+    }
+
+    private void UnsubscribeWebView()
+    {
+        try
+        {
+            if (LoginWebView.CoreWebView2 is not { } core) return;
+            core.NavigationStarting -= OnNavigationStarting;
+            core.SourceChanged -= OnSourceChanged;
+            core.NewWindowRequested -= OnNewWindowRequested;
+            core.NavigationCompleted -= OnNavigationCompleted;
+            App.WebViewSession.Release(core);
+        }
+        catch (Exception exception)
+        {
+            // Its browser can be gone already.
+            ErrorLog.Write("close login", exception);
         }
     }
 

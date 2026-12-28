@@ -13,6 +13,7 @@ internal static class ImageCache
     private const int CardSize = 180;
     private const long MaxBytes = 96L * 1024 * 1024;
     private const int BytesPerPixel = 4;
+    private const int UnusedMinutes = 10;
 
     private static readonly Dictionary<string, LinkedListNode<Entry>> memory = new(StringComparer.OrdinalIgnoreCase);
     private static readonly LinkedList<Entry> newestFirst = [];
@@ -41,6 +42,7 @@ internal static class ImageCache
         {
             newestFirst.Remove(cached);
             newestFirst.AddFirst(cached);
+            cached.Value.LastUsed = DateTime.UtcNow;
             return cached.Value.Bitmap;
         }
         if (inflight.TryGetValue(key, out var pending)) return await pending;
@@ -65,12 +67,21 @@ internal static class ImageCache
         var entry = new Entry(key, bitmap, (long)bitmap.PixelWidth * bitmap.PixelHeight * BytesPerPixel);
         memory[key] = newestFirst.AddFirst(entry);
         usedBytes += entry.Bytes;
-        while (usedBytes > MaxBytes && newestFirst.Last is { } oldest && oldest.Value != entry)
-        {
-            newestFirst.RemoveLast();
-            memory.Remove(oldest.Value.Key);
-            usedBytes -= oldest.Value.Bytes;
-        }
+        while (usedBytes > MaxBytes && newestFirst.Last is { } oldest && oldest.Value != entry) Drop(oldest);
+    }
+
+    // Covers that are still on screen stay there. They are only loaded again the next time.
+    public static void DropUnused()
+    {
+        var oldestToKeep = DateTime.UtcNow.AddMinutes(-UnusedMinutes);
+        while (newestFirst.Last is { } oldest && oldest.Value.LastUsed < oldestToKeep) Drop(oldest);
+    }
+
+    private static void Drop(LinkedListNode<Entry> node)
+    {
+        newestFirst.Remove(node);
+        memory.Remove(node.Value.Key);
+        usedBytes -= node.Value.Bytes;
     }
 
     private static async Task<BitmapImage?> LoadCoreAsync(string imageUrl, DispatcherQueue dispatcherQueue, int size, bool allowFallbacks)
@@ -85,7 +96,10 @@ internal static class ImageCache
         if (bytes is null) return null;
 
         var completion = new TaskCompletionSource<BitmapImage?>();
-        if (!dispatcherQueue.TryEnqueue(async () =>
+        if (!dispatcherQueue.TryEnqueue(Decode)) completion.TrySetResult(null);
+        return await completion.Task;
+
+        async void Decode()
         {
             try
             {
@@ -95,12 +109,14 @@ internal static class ImageCache
             {
                 completion.TrySetResult(null);
             }
-        }))
-        {
-            completion.TrySetResult(null);
         }
-        return await completion.Task;
     }
 
-    private sealed record Entry(string Key, BitmapImage Bitmap, long Bytes);
+    private sealed class Entry(string key, BitmapImage bitmap, long bytes)
+    {
+        public string Key { get; } = key;
+        public BitmapImage Bitmap { get; } = bitmap;
+        public long Bytes { get; } = bytes;
+        public DateTime LastUsed { get; set; } = DateTime.UtcNow;
+    }
 }

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 
 namespace leaftube;
 
@@ -31,18 +32,28 @@ public sealed partial class MainWindow
             ShowMenu(PlaylistButton, [MenuNote("could not load your playlists")]);
             return;
         }
+        var cleanup = new EventCleanup();
         ShowMenu(PlaylistButton, playlistOptions.Count == 0
             ? [MenuNote("you have no playlists yet")]
-            : playlistOptions.Select(option => CreatePlaylistItem(option, videoId)));
+            : playlistOptions.Select(option => CreatePlaylistItem(option, videoId, cleanup)), cleanup);
     }
 
-    private MenuFlyoutItemBase CreatePlaylistItem(PlaylistOption option, string videoId)
+    private MenuFlyoutItemBase CreatePlaylistItem(PlaylistOption option, string videoId, EventCleanup cleanup)
     {
         var item = new ToggleMenuFlyoutItem { Text = option.Title, IsChecked = option.HasSong };
-        item.Click += async (_, _) => await SetInPlaylistAsync(option, videoId, item.IsChecked);
+        item.Click += OnClicked;
         // The songs of the playlist can arrive while the menu is open.
-        option.HasSongChanged += () => item.IsChecked = option.HasSong;
+        option.HasSongChanged += OnHasSongChanged;
+        cleanup.Add(Unsubscribe);
         return item;
+
+        async void OnClicked(object sender, RoutedEventArgs e) => await SetInPlaylistAsync(option, videoId, item.IsChecked);
+        void OnHasSongChanged() => item.IsChecked = option.HasSong;
+        void Unsubscribe()
+        {
+            item.Click -= OnClicked;
+            option.HasSongChanged -= OnHasSongChanged;
+        }
     }
 
     // Asks for a name next to the "New playlist" card.
@@ -107,15 +118,30 @@ public sealed partial class MainWindow
             if (currentSection == "library" && libraryTab == "playlists") await RedrawPageAsync();
         }
 
-        create.Click += async (_, _) => await CreateAsync();
-        name.KeyDown += async (_, args) =>
+        async void OnCreateClicked(object sender, RoutedEventArgs e) => await CreateAsync();
+
+        async void OnNameKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (args.Key != Windows.System.VirtualKey.Enter) return;
-            args.Handled = true;
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
             await CreateAsync();
-        };
+        }
+
+        void OnOpened(object? sender, object e) => name.Focus(FocusState.Programmatic);
+
+        void OnClosed(object? sender, object e)
+        {
+            create.Click -= OnCreateClicked;
+            name.KeyDown -= OnNameKeyDown;
+            flyout.Opened -= OnOpened;
+            flyout.Closed -= OnClosed;
+        }
+
+        create.Click += OnCreateClicked;
+        name.KeyDown += OnNameKeyDown;
         FontHelper.Apply(flyout.Content, settingsService.Settings.Window.FontFamily);
-        flyout.Opened += (_, _) => name.Focus(FocusState.Programmatic);
+        flyout.Opened += OnOpened;
+        flyout.Closed += OnClosed;
         flyout.ShowAt(card);
     }
 
@@ -129,37 +155,46 @@ public sealed partial class MainWindow
         RemoveLibraryPlaylist(YoutubeUrlHelper.ReadPlaylistId(card.Href));
         savedLibrary.AddPlaylist(card);
         savedLibrary.Save();
-        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), page =>
+        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), Insert);
+
+        void Insert(CatalogPage page)
         {
             if (page.Shelves.Count > 0) SavedLibrary.InsertCard(page.Shelves[0].Cards, card);
-        });
+        }
     }
 
     private void RemoveLibraryPlaylist(string playlistId)
     {
         savedLibrary.RemovePlaylist(playlistId);
         savedLibrary.Save();
-        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), page =>
+        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), Remove);
+
+        void Remove(CatalogPage page)
         {
             foreach (var shelf in page.Shelves) shelf.Cards.RemoveAll(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == playlistId);
-        });
+        }
     }
 
     // Changes the saved pages the same way as YouTube changed the playlist. Song is null when only its id is known.
     private async Task ChangeSavedPlaylistAsync(string playlistId, string videoId, bool include, string setVideoId, NowPlaying? song)
     {
         var cardText = savedLibrary.CardTextOf(playlistId);
-        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), page =>
-        {
-            foreach (var card in page.Shelves.SelectMany(shelf => shelf.Cards).Where(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == playlistId))
-                card.Subtitle = cardText;
-        });
+        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), ChangeCard);
         if (include && (song is null || setVideoId.Length == 0))
         {
             pageCacheService.InvalidatePlaylist(playlistId);
             return;
         }
-        pageCacheService.ChangePlaylist(playlistId, page =>
+        pageCacheService.ChangePlaylist(playlistId, ChangeSongs);
+        if (YoutubeUrlHelper.ReadPlaylistId(currentUrl) == playlistId) await RedrawPageAsync();
+
+        void ChangeCard(CatalogPage page)
+        {
+            foreach (var card in page.Shelves.SelectMany(shelf => shelf.Cards).Where(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == playlistId))
+                card.Subtitle = cardText;
+        }
+
+        void ChangeSongs(CatalogPage page)
         {
             page.Subtitle = SongCount.Add(page.Subtitle, include ? 1 : -1);
             if (!include) page.Tracks.RemoveAll(track => YoutubeUrlHelper.ReadVideoId(track.Href) == videoId);
@@ -174,8 +209,7 @@ public sealed partial class MainWindow
                     Duration = FormatTime(song.DurationSeconds),
                     SetVideoId = setVideoId,
                 });
-        });
-        if (YoutubeUrlHelper.ReadPlaylistId(currentUrl) == playlistId) await RedrawPageAsync();
+        }
     }
 
     private async Task SetInPlaylistAsync(PlaylistOption option, string videoId, bool include)
@@ -271,18 +305,23 @@ public sealed partial class MainWindow
             ShowMenu(QualityButton, [MenuNote("play something first")]);
             return;
         }
-        ShowMenu(QualityButton, state.Levels.Append(VideoQuality.Auto).Select(level => CreateQualityItem(level, state)));
+        var cleanup = new EventCleanup();
+        ShowMenu(QualityButton, state.Levels.Append(VideoQuality.Auto).Select(level => CreateQualityItem(level, state, cleanup)), cleanup);
     }
 
-    private MenuFlyoutItemBase CreateQualityItem(string level, VideoQualityState state)
+    private MenuFlyoutItemBase CreateQualityItem(string level, VideoQualityState state, EventCleanup cleanup)
     {
         var isChosen = level == state.Chosen;
         var name = VideoQuality.NameOf(level);
         if (level == VideoQuality.Auto && isChosen && state.Playing.Length > 0)
             name += " (" + VideoQuality.NameOf(state.Playing) + ")";
         var item = new RadioMenuFlyoutItem { Text = name, IsChecked = isChosen, GroupName = "quality" };
-        item.Click += async (_, _) => await SetPreferredQualityAsync(level);
+        item.Click += OnClicked;
+        cleanup.Add(Unsubscribe);
         return item;
+
+        async void OnClicked(object sender, RoutedEventArgs e) => await SetPreferredQualityAsync(level);
+        void Unsubscribe() => item.Click -= OnClicked;
     }
 
     private async Task SetPreferredQualityAsync(string level)
@@ -313,7 +352,7 @@ public sealed partial class MainWindow
 
     private static MenuFlyoutItem MenuNote(string text) => new() { Text = text, IsEnabled = false };
 
-    private static void ShowMenu(FrameworkElement target, IEnumerable<MenuFlyoutItemBase> items)
+    private static void ShowMenu(FrameworkElement target, IEnumerable<MenuFlyoutItemBase> items, EventCleanup? cleanup = null)
     {
         var menu = new MenuFlyout
         {
@@ -321,6 +360,14 @@ public sealed partial class MainWindow
             MenuFlyoutPresenterStyle = (Style)Application.Current.Resources["LeafMenuPresenterStyle"],
         };
         foreach (var item in items) menu.Items.Add(item);
+        if (cleanup is not null) menu.Closed += OnClosed;
         menu.ShowAt(target);
+
+        void OnClosed(object? sender, object e)
+        {
+            menu.Closed -= OnClosed;
+            // Later, because the click that closed the menu can come after this.
+            target.DispatcherQueue.TryEnqueue(cleanup.Run);
+        }
     }
 }

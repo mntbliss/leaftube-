@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Input;
 namespace leaftube.UI.Helpers;
 
 // Moves a row of cards sideways while the mouse drags it. The row glides on a little after a quick drag.
-internal sealed class RowDrag
+internal sealed class RowDrag : IDisposable
 {
     // Less than this is a click with a shaky hand.
     private const double StartDistance = 8;
@@ -19,6 +19,9 @@ internal sealed class RowDrag
     private readonly SmoothScroll scroll;
     private readonly Func<bool> canMove;
     private readonly Action? dragEnded;
+    private readonly PointerEventHandler pressedHandler;
+    private readonly PointerEventHandler movedHandler;
+    private readonly PointerEventHandler releasedHandler;
     private bool isPressed;
     private bool isMoving;
     private double startX;
@@ -29,24 +32,35 @@ internal sealed class RowDrag
     // In pixels per millisecond.
     private double speed;
 
-    private RowDrag(StackPanel row, SmoothScroll scroll, Func<bool> canMove, Action? dragEnded)
+    public RowDrag(StackPanel row, SmoothScroll scroll, Func<bool> canMove, Action? dragEnded)
     {
         this.row = row;
         this.scroll = scroll;
         this.canMove = canMove;
         this.dragEnded = dragEnded;
         // The cards are buttons, which keep these events for themselves otherwise.
-        row.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPressed), true);
-        row.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnMoved), true);
-        row.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnReleased), true);
+        pressedHandler = OnPressed;
+        movedHandler = OnMoved;
+        releasedHandler = OnReleased;
+        row.AddHandler(UIElement.PointerPressedEvent, pressedHandler, true);
+        row.AddHandler(UIElement.PointerMovedEvent, movedHandler, true);
+        row.AddHandler(UIElement.PointerReleasedEvent, releasedHandler, true);
         row.PointerCaptureLost += OnCaptureLost;
+    }
+
+    public void Dispose()
+    {
+        row.RemoveHandler(UIElement.PointerPressedEvent, pressedHandler);
+        row.RemoveHandler(UIElement.PointerMovedEvent, movedHandler);
+        row.RemoveHandler(UIElement.PointerReleasedEvent, releasedHandler);
+        row.PointerCaptureLost -= OnCaptureLost;
+        // The end of a drag is not heard anymore, and cards would ignore clicks without this.
+        if (isMoving) IsDragging = false;
+        isPressed = isMoving = false;
     }
 
     // True until the mouse button is up and the card under it had its chance to click.
     public static bool IsDragging { get; private set; }
-
-    public static void Attach(StackPanel row, SmoothScroll scroll, Func<bool> canMove, Action? dragEnded) =>
-        _ = new RowDrag(row, scroll, canMove, dragEnded);
 
     private void OnPressed(object sender, PointerRoutedEventArgs args)
     {
