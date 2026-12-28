@@ -22,11 +22,19 @@
 </p>
 
 <p align="center">
-  <img src="Assets/readme/wave.svg" alt="" width="720" />
+  <img src="Assets/readme/rhombus.svg" alt="" width="720" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/winui-shell.png" alt="leaftube home" width="720" />
+  <img src="docs/screenshots/light.webp" alt="light theme" width="32%" />
+  <img src="docs/screenshots/strawberry.webp" alt="strawberry theme" width="32%" />
+  <img src="docs/screenshots/coffee.webp" alt="coffee theme" width="32%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/dark.webp" alt="dark theme" width="32%" />
+  <img src="docs/screenshots/ocean.webp" alt="ocean theme" width="32%" />
+  <img src="docs/screenshots/black-shores.webp" alt="black shores theme" width="32%" />
 </p>
 
 <p align="center">
@@ -41,95 +49,70 @@
 
 <div align="left">
 
-- native WinUI 3 window: title bar, left rail, custom home, bottom player
-- YouTube Music still plays inside WebView2
-- no ads / tracking on the YouTube profile
-- de-bloated YouTube Music page
-- unfocused playback without the 30 minute “still listening?” stop
-- discord RPC, friends can join your song with one button
-- [`leaf://` links](docs/protocol.md) that open songs, playlists and albums
-- [your own themes, hovers and sounds](docs/plugins.md)
-- windows SMTC and taskbar thumbnail play / pause / next / previous
-- tray: close hides the window, exit from the tray menu
-- settings stay JSON in `configs/settings.json`
+- native windows app that plays YouTube Music without ads
+- never stops to ask "still listening?"
+- discord status, friends can join your song with one button
+- media keys, taskbar buttons and a small taskbar player
+- [your own themes, hovers and sounds](docs/plugins.md) ✿ [`leaf://` links](docs/protocol.md)
 
 </div>
 
 <p align="center">
-  <img src="Assets/readme/wave.svg" alt="" width="720" />
+  <img src="Assets/readme/rhombus.svg" alt="" width="720" />
 </p>
 
 <p align="center">
   <img src="Assets/readme/faq.svg" alt="frequently asked questions" width="560" />
 </p>
 
-<h3 align="center"><img src="Assets/readme/petal.svg" alt="" width="20" /> is it spammy? (・_・;) <img src="Assets/readme/petal.svg" alt="" width="20" /></h3>
+<div align="center">
+
+<details>
+<summary><b>is it spammy? (・_・;)</b></summary>
+<br />
+nope! pages are remembered, and your playlists load at most <b>once per start</b> (￣▽￣)ノ
+<br /><br />
+</details>
+
+<details>
+<summary><b>is it optimised? ᕙ(•̀ᗜ•́)ᕗ</b></summary>
+<br />
+native windows app, not electron. the hidden youtube page that plays the music is the heaviest part.
+<br /><br />
+</details>
+
+<details>
+<summary><b>is it safe to login with my account? (｡•́︿•̀｡)</b></summary>
+<br />
+you type your password on google's own page, leaftube never saves it.<br />it is unofficial though, so nobody can promise what youtube thinks. login is optional!
+<br /><br />
+</details>
+
+<details>
+<summary><b>how does login work? (・・ )?</b></summary>
+<br />
+<b>account</b> button → sign in on google's page → it closes by itself ✧<br /><b>log out</b> removes the login from this computer.
+<br /><br />
+</details>
+
+<details>
+<summary><b>what can i customize? (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧</b></summary>
+<br />
+themes ✿ fonts ✿ see-through window ✿ hovers ✿ slider handles<br />home picture ✿ texts ✿ discord buttons ✿ taskbar player
+<br /><br />
+</details>
+
+<details>
+<summary><b>can i add or change anything? ⸜(｡˃ ᵕ ˂)⸝</b></summary>
+<br />
+yes yes! press <b>+</b> next to the themes to make your own, or <a href="docs/plugins.md">create a plugin</a>.<br />only add scripts you trust.
+<br /><br />
+</details>
+
+</div>
 
 <p align="center">
-  nope! youtube is asked when you open something new, then leaftube remembers it.<br />
-  your playlists load <b>once per start</b>, and only if the saved copy is older than 10 minutes.<br />
-  add a song here? the app updates its own copy, no reloading (￣▽￣)ノ
-</p>
-
-<p align="center">
-  <img src="Assets/readme/rhombus.svg" alt="" width="520" />
-</p>
-
-<h3 align="center"><img src="Assets/readme/leaf.svg" alt="" width="20" /> is it optimised? ᕙ(•̀ᗜ•́)ᕗ <img src="Assets/readme/leaf.svg" alt="" width="20" /></h3>
-
-<p align="center">
-  native windows app, not electron. pages and covers are saved, so they open again fast.<br />
-  one hidden youtube page plays the music, and that one is the heaviest part.
-</p>
-
-<p align="center">
-  <img src="Assets/readme/rhombus.svg" alt="" width="520" />
-</p>
-
-<h3 align="center"><img src="Assets/readme/star.svg" alt="" width="20" /> is it safe to login with my account? (｡•́︿•̀｡) <img src="Assets/readme/star.svg" alt="" width="20" /></h3>
-
-<p align="center">
-  leaftube never saves or sends your password, you type it on google's own page.<br />
-  your login stays on your computer and is only sent to google and youtube.<br />
-  leaftube is unofficial though, so nobody can promise what youtube thinks of it. login is optional!
-</p>
-
-<p align="center">
-  <img src="Assets/readme/rhombus.svg" alt="" width="520" />
-</p>
-
-<h3 align="center"><img src="Assets/readme/petal.svg" alt="" width="20" /> how does login work? (・・ )? <img src="Assets/readme/petal.svg" alt="" width="20" /></h3>
-
-<p align="center">
-  press the <b>account</b> button → google's page opens in a small window → sign in → it closes by itself ✧<br />
-  the login is kept like in a normal browser. <b>log out</b> removes it from this computer.
-</p>
-
-<p align="center">
-  <img src="Assets/readme/rhombus.svg" alt="" width="520" />
-</p>
-
-<h3 align="center"><img src="Assets/readme/leaf.svg" alt="" width="20" /> what can i customize? (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧ <img src="Assets/readme/leaf.svg" alt="" width="20" /></h3>
-
-<p align="center">
-  themes ✿ fonts ✿ see-through window ✿ card hovers ✿ slider handles ✿ home picture<br />
-  greeting ✿ empty and error texts ✿ discord buttons ✿ taskbar player ✿ what home shows
-</p>
-
-<p align="center">
-  <img src="Assets/readme/rhombus.svg" alt="" width="520" />
-</p>
-
-<h3 align="center"><img src="Assets/readme/star.svg" alt="" width="20" /> can i add or change anything? (plugins) ⸜(｡˃ ᵕ ˂)⸝ <img src="Assets/readme/star.svg" alt="" width="20" /></h3>
-
-<p align="center">
-  yes yes! press <b>+</b> next to the themes to make your own, it changes live while you edit.<br />
-  sounds on click, hover motions and an almost see-through window work too: <a href="docs/plugins.md">how to create a plugin</a><br />
-  <sub>scripts run inside the youtube page, so only add plugins you trust</sub>
-</p>
-
-<p align="center">
-  <img src="Assets/readme/wave.svg" alt="" width="720" />
+  <img src="Assets/readme/rhombus.svg" alt="" width="720" />
 </p>
 
 <p align="center">
