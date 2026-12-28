@@ -23,7 +23,7 @@ internal static class BannerBackdrop
     private const byte FadeMiddleAlpha = 130;
 
     // Goes behind the page's first child. The banner is as wide as the page and does not take any space.
-    public static UIElement Create(StackPanel page, string bannerUrl, double opacity, IReadOnlyList<BannerLabel> labels)
+    public static UIElement Create(StackPanel page, string bannerUrl, double opacity)
     {
         var pagePadding = page.Padding;
         var layer = new Canvas { IsHitTestVisible = false, Margin = new Thickness(-pagePadding.Left, -pagePadding.Top, -pagePadding.Right, 0) };
@@ -49,44 +49,25 @@ internal static class BannerBackdrop
         ElementCompositionPreview.SetElementChildVisual(layer, visual);
 
         var aspect = DefaultAspect;
-        var isShown = false;
         void Place()
         {
             var width = layer.ActualWidth;
             if (width <= 0) return;
             visual.Size = new Vector2((float)width, (float)(width / aspect));
-            // After the layout is done, because the labels below move too.
-            layer.DispatcherQueue.TryEnqueue(UpdateLabels);
         }
-
-        void UpdateLabels()
-        {
-            if (!layer.IsLoaded) return;
-            foreach (var label in labels)
-                if (label.Element.IsLoaded)
-                    label.SetOnBanner(isShown && label.Element.TransformToVisual(layer).TransformPoint(default).Y < visual.Size.Y * FadeMiddle);
-        }
-
-        void OnPageSizeChanged(object sender, SizeChangedEventArgs args) => Place();
 
         layer.SizeChanged += (_, _) => Place();
-        page.SizeChanged += OnPageSizeChanged;
         image.LoadCompleted += (_, result) =>
         {
             if (result.Status != LoadedImageSourceLoadStatus.Success) return;
             if (image.DecodedSize is { Width: > 0, Height: > 0 } size) aspect = Math.Max(MinAspect, size.Width / size.Height);
-            isShown = true;
             Place();
             var appear = compositor.CreateScalarKeyFrameAnimation();
             appear.InsertKeyFrame(1, (float)opacity);
             appear.Duration = TimeSpan.FromMilliseconds(AppearMs);
             visual.StartAnimation("Opacity", appear);
         };
-        layer.Unloaded += (_, _) =>
-        {
-            page.SizeChanged -= OnPageSizeChanged;
-            image.Dispose();
-        };
+        layer.Unloaded += (_, _) => image.Dispose();
         return layer;
     }
 

@@ -110,7 +110,6 @@ internal sealed class NativePageRenderer
         bool animate = true)
     {
         RenderPage(host, page, libraryTab, getBrush, createCard, trackClickHandler, shelfWheelHandler, libraryTabHandler, searchTab, searchTabHandler, actions, animate);
-        shelfRenderer.BannerLabels = null;
         shelfRenderer.IsOnPicture = false;
         if (page.Kind is "library" or "search" or "detail" && page.Tracks.Count == 0 && page.Shelves.All(shelf => shelf.Cards.Count == 0))
             host.Children.Add(PageMessage.CreateEmpty(actions?.EmptyText ?? "", getBrush));
@@ -138,11 +137,15 @@ internal sealed class NativePageRenderer
         if (isProfile) bannerUrl = page.BannerUrl.Length > 0 ? page.BannerUrl : page.ThumbnailUrl;
         else if (page.Kind == "home" && actions is { HomePictureOpacity: > 0 })
             bannerUrl = actions.OwnHomePicture.Length > 0 ? actions.OwnHomePicture : actions.HomeGreeting is not null ? page.BannerUrl : "";
-        shelfRenderer.BannerLabels = bannerUrl.Length > 0 && !isProfile ? [] : null;
+        if (bannerUrl.Length > 0 && !isProfile)
+        {
+            shelfRenderer.IsOnPicture = true;
+            getBrush = ForPicture(getBrush);
+        }
         if (page.Kind == "home" && actions is not null && (actions.HomeGreeting is not null || bannerUrl.Length > 0))
         {
             // Without an account there is no greeting, but the user's own picture still shows.
-            var header = actions.HomeGreeting is null ? new Grid() : CreateHomeHeader(page, actions, bannerUrl.Length > 0, getBrush, createCard, shelfWheelHandler);
+            var header = actions.HomeGreeting is null ? new Grid() : CreateHomeHeader(page, actions, getBrush, createCard, shelfWheelHandler);
             host.Children.Add(WithBanner(host, bannerUrl, actions.HomePictureOpacity, header));
         }
         if (page.Kind == "library")
@@ -156,8 +159,7 @@ internal sealed class NativePageRenderer
                 ? new Microsoft.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = ChannelPictureWidth, UriSource = pictureUri }
                 : null;
             shelfRenderer.IsOnPicture = picture is not null;
-            // Muted text is too weak on a picture.
-            var textBrush = picture is null ? getBrush : key => getBrush(key == "LeafMutedTextBrush" ? "LeafTextBrush" : key);
+            var textBrush = picture is null ? getBrush : ForPicture(getBrush);
             var header = CreateProfileHeader(page, getBrush, actions, host.Padding, picture, animate);
             if (picture is not null && actions?.Backdrop is { } backdrop) PagePicture.Attach(backdrop, header, picture, actions.ChannelPictureOpacity);
             host.Children.Add(header);
@@ -472,7 +474,7 @@ internal sealed class NativePageRenderer
             yield return page.BannerUrl;
         if (!string.IsNullOrWhiteSpace(page.AvatarUrl))
             yield return page.AvatarUrl;
-        if (!string.IsNullOrWhiteSpace(page.ThumbnailUrl))
+        if (!string.IsNullOrWhiteSpace(page.ThumbnailUrl) && !HomeShelfRenderer.IsLikedMusic(page.Href))
             yield return page.ThumbnailUrl;
         foreach (var shelf in page.Shelves.Take(1))
         {
@@ -844,11 +846,14 @@ internal sealed class NativePageRenderer
 
     private static double WaveY(int index) => 9 + Math.Sin(index * 0.42) * 3.4;
 
-    private UIElement WithBanner(StackPanel page, string bannerUrl, double opacity, UIElement header) => bannerUrl.Length == 0
-        ? header
-        : new Grid { Children = { BannerBackdrop.Create(page, bannerUrl, opacity, shelfRenderer.BannerLabels ?? []), header } };
+    // Muted text is too weak on a picture.
+    private static Func<string, Brush> ForPicture(Func<string, Brush> getBrush) => key => getBrush(key == "LeafMutedTextBrush" ? "LeafTextBrush" : key);
 
-    private UIElement CreateHomeHeader(CatalogPage page, NativePageActions actions, bool hasBanner, Func<string, Brush> getBrush, Func<HomeCard, Button> createCard, PointerEventHandler pageWheelHandler)
+    private static UIElement WithBanner(StackPanel page, string bannerUrl, double opacity, UIElement header) => bannerUrl.Length == 0
+        ? header
+        : new Grid { Children = { BannerBackdrop.Create(page, bannerUrl, opacity), header } };
+
+    private UIElement CreateHomeHeader(CatalogPage page, NativePageActions actions, Func<string, Brush> getBrush, Func<HomeCard, Button> createCard, PointerEventHandler pageWheelHandler)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(4, 8, 8, 8) };
         var avatar = new Border
@@ -868,13 +873,10 @@ internal sealed class NativePageRenderer
             Text = actions.HomeGreeting,
             FontSize = 24,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = getBrush(hasBanner ? "LeafOverlayTextBrush" : "LeafTextBrush"),
+            Foreground = getBrush("LeafTextBrush"),
         });
-        greetingRow.Children.Add(new leaftube.LeafIcon { Icon = "star-twinkle", IconSize = 16, BrushKey = hasBanner ? "LeafOverlayTextBrush" : "LeafButtonBrush", VerticalAlignment = VerticalAlignment.Center });
-        // On a picture the text needs its own background, like the labels on covers.
-        text.Children.Add(hasBanner
-            ? new Border { Child = greetingRow, Background = ThemeService.OverlayBadge, CornerRadius = new CornerRadius(20), Padding = new Thickness(16, 4, 16, 6) }
-            : greetingRow);
+        greetingRow.Children.Add(new leaftube.LeafIcon { Icon = "star-twinkle", IconSize = 16, BrushKey = "LeafButtonBrush", VerticalAlignment = VerticalAlignment.Center });
+        text.Children.Add(greetingRow);
         row.Children.Add(avatar);
         row.Children.Add(text);
         var host = new StackPanel { Spacing = 8 };
@@ -895,18 +897,29 @@ internal sealed class NativePageRenderer
             CornerRadius = new CornerRadius(24),
             Background = getBrush("LeafDeepBrush"),
         };
+        var isLikedMusic = HomeShelfRenderer.IsLikedMusic(page.Href);
+        if (isLikedMusic)
+        {
+            art.Background = getBrush("LeafSurfaceBrush");
+            art.BorderBrush = getBrush("LeafBorderBrush");
+            art.BorderThickness = new Thickness(1);
+            art.Child = HomeShelfRenderer.CreateCoverIcon("like");
+        }
         var headerArt = !string.IsNullOrWhiteSpace(page.ThumbnailUrl)
             ? page.ThumbnailUrl
             : !string.IsNullOrWhiteSpace(page.BannerUrl)
                 ? page.BannerUrl
                 : page.Tracks.FirstOrDefault()?.ThumbnailUrl;
-        _ = HomeShelfRenderer.LoadArtIntoBorderAsync(art, headerArt);
+        if (!isLikedMusic) _ = HomeShelfRenderer.LoadArtIntoBorderAsync(art, headerArt);
         UIElement artVisual = art;
         if (HomeShelfRenderer.IsStackedPage(page))
         {
             var stack = HomeShelfRenderer.CreatePlaylistStack(168, 24, getBrush, out var backLayer, out var midLayer);
-            _ = HomeShelfRenderer.LoadArtIntoBorderAsync(backLayer, headerArt);
-            _ = HomeShelfRenderer.LoadArtIntoBorderAsync(midLayer, headerArt);
+            if (!isLikedMusic)
+            {
+                _ = HomeShelfRenderer.LoadArtIntoBorderAsync(backLayer, headerArt);
+                _ = HomeShelfRenderer.LoadArtIntoBorderAsync(midLayer, headerArt);
+            }
             HomeShelfRenderer.AttachStackFront(stack, art);
             stack.PointerEntered += (_, _) => MotionHelper.OpenPlaylistStack(stack, true);
             stack.PointerExited += (_, _) => MotionHelper.OpenPlaylistStack(stack, false);

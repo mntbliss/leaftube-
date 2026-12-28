@@ -20,17 +20,6 @@ internal sealed class HomeShelfRenderer
     // Set while a page with a picture behind it is drawn.
     public bool IsOnPicture { get; set; }
 
-    // Set while a page with a banner is drawn: its titles and captions can be on top of the picture.
-    public List<BannerLabel>? BannerLabels { get; set; }
-
-    public FrameworkElement CreateLabel(TextBlock text)
-    {
-        if (BannerLabels is null) return text;
-        var label = new BannerLabel(text);
-        BannerLabels.Add(label);
-        return label.Element;
-    }
-
     public void Render(
         StackPanel host,
         IReadOnlyList<HomeShelf> shelves,
@@ -44,7 +33,9 @@ internal sealed class HomeShelfRenderer
         foreach (var shelf in shelves)
         {
             var section = new StackPanel { Spacing = TitleSpacing, Opacity = 1 };
-            section.Children.Add(CreateLabel(NativePageRenderer.CreateShelfTitle(shelf.Title, getBrush)));
+            var title = NativePageRenderer.CreateShelfTitle(shelf.Title, getBrush);
+            title.Margin = new Thickness(CardMargin, 0, 0, 0);
+            section.Children.Add(title);
 
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CardSpacing };
             var cardIndex = 0;
@@ -119,7 +110,9 @@ internal sealed class HomeShelfRenderer
             cover.Children.Add(CreateMediaBadge(mediaKind));
         }
         if (mediaKind == HomeCard.ShuffleKind)
-            cover.Children.Add(new leaftube.LeafIcon { Icon = "shuffle", IconSize = 60, BrushKey = "LeafButtonBrush", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            cover.Children.Add(CreateCoverIcon("shuffle"));
+        var isLikedMusic = IsLikedMusic(card.Href);
+        if (isLikedMusic) cover.Children.Add(CreateCoverIcon("like"));
         var frame = new Border
         {
             Width = 156,
@@ -143,7 +136,7 @@ internal sealed class HomeShelfRenderer
             cardWidth = 162;
             cardHeight = 162;
         }
-        _ = LoadCardArtAsync(artFrames, card);
+        if (!isLikedMusic) _ = LoadCardArtAsync(artFrames, card);
         if (isStacked)
         {
             frame.BorderBrush = getBrush("LeafBorderBrush");
@@ -156,9 +149,7 @@ internal sealed class HomeShelfRenderer
             FontSize = 11,
             Foreground = getBrush(IsOnPicture ? "LeafTextBrush" : "LeafMutedTextBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
-            // On a banner the caption is a label that is only as wide as its text.
-            Width = BannerLabels is null ? cardWidth - 8 : double.NaN,
-            MaxWidth = cardWidth - 16,
+            Width = cardWidth - 8,
             Tag = card.ChannelHref,
         };
 
@@ -167,7 +158,7 @@ internal sealed class HomeShelfRenderer
         {
             var labeled = new StackPanel { Width = cardWidth, Spacing = 4 };
             labeled.Children.Add(cardVisual);
-            labeled.Children.Add(CreateLabel(author));
+            labeled.Children.Add(author);
             content = labeled;
             cardHeight += 22;
         }
@@ -397,6 +388,18 @@ internal sealed class HomeShelfRenderer
             return "song";
         return "";
     }
+
+    // YouTube's own cover of the liked music is purple in every theme, so it is drawn in the theme's colors instead.
+    public static bool IsLikedMusic(string? href) => YoutubeUrlHelper.ReadPlaylistId(href) == PlaylistService.LikedMusicId;
+
+    public static leaftube.LeafIcon CreateCoverIcon(string icon) => new()
+    {
+        Icon = icon,
+        IconSize = 60,
+        BrushKey = "LeafButtonBrush",
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     public static bool IsPlaylistPage(CatalogPage page) => IsStackedPage(page) && !IsAlbumPage(page);
 

@@ -17,6 +17,8 @@ internal static class FontHelper
         [DefaultFont] = [("Outfit-Regular.ttf", "Outfit")],
         ["Manrope"] = [("Manrope-Regular.ttf", "Manrope")],
         ["Hachi Maru Pop"] = [("HachiMaruPop-Regular.ttf", "Hachi Maru Pop"), ("ZCOOLKuaiLe-Regular.ttf", "ZCOOL KuaiLe")],
+        ["Itim"] = [("Itim-Regular.ttf", "Itim"), ("HachiMaruPop-Regular.ttf", "Hachi Maru Pop"), ("ZCOOLKuaiLe-Regular.ttf", "ZCOOL KuaiLe")],
+        ["Darumadrop One"] = [("DarumadropOne-Regular.ttf", "Darumadrop One"), ("HachiMaruPop-Regular.ttf", "Hachi Maru Pop"), ("ZCOOLKuaiLe-Regular.ttf", "ZCOOL KuaiLe")],
         ["Zen Antique"] = [("ZenAntique-Regular.ttf", "Zen Antique")],
     };
 
@@ -48,6 +50,9 @@ internal static class FontHelper
         if (node is Control control)
             control.FontFamily = family;
         var childCount = VisualTreeHelper.GetChildrenCount(node);
+        // A new button or scrolling row has no parts until it is drawn for the first time, so what is inside is found through its content.
+        if (childCount == 0 && node is ContentControl { Content: DependencyObject content })
+            ApplyCore(content, family);
         for (var index = 0; index < childCount; index++)
             ApplyCore(VisualTreeHelper.GetChild(node, index), family);
     }
