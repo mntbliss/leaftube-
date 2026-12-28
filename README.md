@@ -15,10 +15,11 @@
 </p>
 
 <p align="center">
-  <img src="Assets/readme/button-leaf.svg" alt="leaftube now" width="88" />
-  <img src="Assets/readme/button-noads.svg" alt="no ads" width="88" />
-  <img src="Assets/readme/button-winui.svg" alt="native winui 3" width="88" />
-  <img src="Assets/readme/button-tea.svg" alt="tea and sugar" width="88" />
+  <img src="Assets/readme/button-noads.svg" alt="no ads yay!" width="88" />
+  <img src="Assets/readme/button-taskbar.svg" alt="taskbar player" width="88" />
+  <img src="Assets/readme/button-customize.svg" alt="easy to customize! (themes too!)" width="134" />
+  <img src="Assets/readme/button-discord.svg" alt="discord status!" width="88" />
+  <img src="Assets/readme/button-winui.svg" alt="native win ui" width="88" />
 </p>
 
 <p align="center">
@@ -27,14 +28,14 @@
 
 <p align="center">
   <img src="docs/screenshots/light.webp" alt="light theme" width="32%" />
-  <img src="docs/screenshots/strawberry.webp" alt="strawberry theme" width="32%" />
   <img src="docs/screenshots/coffee.webp" alt="coffee theme" width="32%" />
+  <img src="docs/screenshots/strawberry.webp" alt="strawberry theme" width="32%" />
 </p>
 
 <p align="center">
   <img src="docs/screenshots/dark.webp" alt="dark theme" width="32%" />
-  <img src="docs/screenshots/ocean.webp" alt="ocean theme" width="32%" />
   <img src="docs/screenshots/black-shores.webp" alt="black shores theme" width="32%" />
+  <img src="docs/screenshots/ocean.webp" alt="ocean theme" width="32%" />
 </p>
 
 <p align="center">
@@ -45,7 +46,9 @@
   <img src="docs/images/banner_low.png" alt="" width="440" />
 </p>
 
-<h2 align="center">✧˚ ༘ ⋆｡♡˚ Some features ˚♡｡⋆ ༘˚✧</h2>
+<p align="center">
+  <img src="Assets/readme/features.svg" alt="some features" width="560" />
+</p>
 
 <div align="left">
 
