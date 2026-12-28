@@ -38,8 +38,6 @@
     <Content Include="Core\Playback\Injections\**\*" Link="Injections\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="plugins\**\*" Exclude="plugins\**\*.cs;plugins\**\*.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="configs\settings-defaults.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Where error reports go. Not in git, see ReportService. -->
-    <None Include="configs\telegram.json" Condition="Exists('configs\telegram.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">

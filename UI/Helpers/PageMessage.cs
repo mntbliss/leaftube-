@@ -21,8 +21,8 @@ internal static class PageMessage
         Margin = new Thickness(0, 72, 0, 72),
     };
 
-    // The report can be changed before it is copied or sent. Without a way to send it, that button is off.
-    public static FrameworkElement CreateFailure(string text, string report, Func<string, Brush> getBrush, Action retry, Action<string> copy, Func<string, Task<bool>>? send)
+    // The report can be changed before it is copied.
+    public static FrameworkElement CreateFailure(string text, string report, Func<string, Brush> getBrush, Action retry, Action<string> copy)
     {
         var box = new TextBox
         {
@@ -38,32 +38,18 @@ internal static class PageMessage
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
         var status = new TextBlock
         {
-            Text = "this is what the developer gets. change or delete anything you want first.",
+            Text = "change or delete anything you want, then paste it into a github issue or a discord dm.",
             FontSize = 12,
             Foreground = getBrush("LeafMutedTextBrush"),
             HorizontalAlignment = HorizontalAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
         };
 
-        var copyButton = CreateButton("copy", getBrush);
+        var copyButton = CreateButton("copy error", getBrush);
         copyButton.Click += (_, _) =>
         {
             copy(box.Text);
             status.Text = "copied";
-        };
-        var sendButton = CreateButton(send is null ? "send (not set up)" : "send to developer", getBrush);
-        sendButton.IsEnabled = send is not null;
-        sendButton.Opacity = send is null ? 0.5 : 1;
-        sendButton.Click += async (_, _) =>
-        {
-            if (send is null || string.IsNullOrWhiteSpace(box.Text)) return;
-            sendButton.IsEnabled = false;
-            status.Text = "sending...";
-            var isSent = await send(box.Text);
-            status.Text = isSent ? "sent, thank uu (´｡• ᵕ •｡`)" : "it did not go through. you can copy it instead.";
-            // Off after it was sent, so the same report does not arrive twice.
-            sendButton.IsEnabled = !isSent;
-            sendButton.Opacity = isSent ? 0.5 : 1;
         };
 
         var details = new StackPanel
@@ -74,7 +60,7 @@ internal static class PageMessage
             {
                 new Border { Child = box, Background = getBrush("LeafSurfaceBrush"), CornerRadius = new CornerRadius(14), Padding = new Thickness(6) },
                 status,
-                CreateRow(copyButton, sendButton),
+                CreateRow(copyButton),
             },
         };
 

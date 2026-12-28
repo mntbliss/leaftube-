@@ -30,6 +30,8 @@ internal sealed class InnerTubeClient
     public CoreWebView2? Browser { get; set; }
     public AccountSession Session { get; set; } = AccountSession.Default;
 
+    // How often YouTube was asked since the start of the app.
+    public int RequestCount { get; private set; }
     public string LastEndpoint { get; private set; } = "";
     public string LastRequestId { get; private set; } = "";
     public int LastByteCount { get; private set; }
@@ -64,6 +66,7 @@ internal sealed class InnerTubeClient
             if (Session.PageId.Length > 0) request.Headers.TryAddWithoutValidation("X-Goog-PageId", Session.PageId);
         }
 
+        RequestCount++;
         using var response = await http.SendAsync(request);
         var json = await response.Content.ReadAsStringAsync();
         LastEndpoint = endpoint;
@@ -92,6 +95,7 @@ internal sealed class InnerTubeClient
         };
         request.Headers.TryAddWithoutValidation("Origin", "https://www.youtube.com");
         request.Headers.Referrer = new Uri("https://www.youtube.com/");
+        RequestCount++;
         using var response = await http.SendAsync(request, cancellation);
         response.EnsureSuccessStatusCode();
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));

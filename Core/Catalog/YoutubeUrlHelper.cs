@@ -116,6 +116,24 @@ internal static class YoutubeUrlHelper
         return href + (href.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "list=" + Uri.EscapeDataString(playlistId);
     }
 
+    // The playlist or album a shared song is played from. Empty when the link has only the song.
+    public static string SharedListUrl(string link)
+    {
+        var album = GetQueryValue(new Uri(link).Query, "album");
+        if (!string.IsNullOrEmpty(album)) return "https://music.youtube.com/browse/" + album;
+        var playlistId = ReadPlaylistId(link);
+        return playlistId.Length > 0 ? CanonicalizeHref("https://music.youtube.com/playlist?list=" + playlistId) : "";
+    }
+
+    // The song's address for friends, with the page it is played from.
+    public static string ShareUrl(string videoId, string listUrl)
+    {
+        if (videoId.Length == 0) return "";
+        var url = "https://music.youtube.com/watch?v=" + videoId;
+        var album = listUrl.IndexOf("/browse/MPRE", StringComparison.Ordinal);
+        return album < 0 ? WithPlaylistId(url, ReadPlaylistId(listUrl)) : url + "&album=" + listUrl[(album + "/browse/".Length)..].Split('?', '/')[0];
+    }
+
     public static string Normalize(string url)
     {
         try

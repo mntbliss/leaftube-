@@ -34,7 +34,11 @@ public sealed class AnimationSettings
 public sealed class DeveloperSettings
 {
     public bool IsDeveloperConsoleEnabled { get; set; }
-    public int PageCacheStaleMinutes { get; set; } = 20;
+    public const int MinKeepMinutes = 10;
+    public const int MaxKeepMinutes = 24 * 60;
+
+    // How old saved pages and playlists can get before YouTube is asked again.
+    public int PageCacheStaleMinutes { get; set => field = Math.Clamp(value, MinKeepMinutes, MaxKeepMinutes); } = MinKeepMinutes;
     public int KeepAliveIntervalSeconds { get; set; } = 12;
 }
 
@@ -48,6 +52,7 @@ public sealed class HomeSettings
     public string EmptyText { get; set; } = DefaultEmptyText;
     public string ErrorText { get; set; } = DefaultErrorText;
     public bool ShowHomePlaylists { get; set; } = true;
+    public bool ShowRecommendations { get; set; } = true;
     // Shows the picture from HomePicture instead of the channel banner.
     public bool IsOwnPictureShown { get; set; }
     // From 0 (invisible) to 1.
@@ -113,6 +118,7 @@ public sealed class NowPlaying
     public double? VolumeLevel { get; set; }
     public bool? IsMuted { get; set; }
     public bool IsLiked { get; set; }
+    // The address that friends open from Discord, with the playlist it is played from.
     public string WatchUrl { get; set; } = "";
 }
 
@@ -137,12 +143,19 @@ public sealed class HomeCard
     public string VideoId { get; set; } = "";
     // This place in a playlist. A song that is in it twice has two of them.
     public string SetVideoId { get; set; } = "";
+    // Whether it is in the library's songs. Null when YouTube did not say it.
+    public bool? IsSavedSong { get; set; }
 }
 
 public sealed class LeafProtocolParseResult
 {
     public string TargetUrl { get; set; } = "";
     public int Seconds { get; set; }
+    // When the song began for the person who shared it, in unix seconds. Null when the link has a fixed place.
+    public long? StartedAt { get; set; }
+
+    // Where that person is in the song now.
+    public double PositionAt(DateTimeOffset now) => StartedAt is { } start ? Math.Max(0, now.ToUnixTimeMilliseconds() / 1000.0 - start) : Seconds;
 }
 
 public sealed class DiscordActivity

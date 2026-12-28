@@ -31,10 +31,10 @@ public sealed class CatalogPage
     public List<CatalogTab> Tabs { get; set; } = [];
 }
 
-// The next part of a long playlist or library page.
 // Whether a song is in the library's songs, and the keys YouTube wants back to change that.
 public sealed record SongSaving(bool IsSaved, string AddToken, string RemoveToken);
 
+// The next part of a long playlist or library page.
 public sealed record CatalogMore(List<HomeCard> Cards, List<CatalogTrack> Tracks, string NextToken);
 
 public sealed class CatalogTab
@@ -53,6 +53,8 @@ public sealed class CatalogTrack
     public string Duration { get; set; } = "";
     // This place in a playlist. A song that is in it twice has two of them.
     public string SetVideoId { get; set; } = "";
+    // Whether it is in the library's songs. Null when YouTube did not say it.
+    public bool? IsSavedSong { get; set; }
 }
 
 public sealed class NativeRoute

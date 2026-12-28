@@ -1,33 +1,45 @@
 namespace leaftube.Core.Catalog;
 
 // Knows which songs are in the account's playlists. YouTube does not reliably say it when it lists the playlists.
-// Each playlist is read once and kept for a while, so changing songs does not load it again.
-internal sealed class PlaylistSongs(InnerTubeCatalogService catalog)
+// Each playlist is read once, and then kept in the saved library.
+internal sealed class PlaylistSongs(InnerTubeCatalogService catalog, SavedLibrary library)
 {
     private const int LoadsAtOnce = 3;
-    private static readonly TimeSpan KeepFor = TimeSpan.FromMinutes(15);
 
     private readonly SemaphoreSlim loads = new(LoadsAtOnce);
-    private readonly Dictionary<string, (Task<HashSet<string>> VideoIds, DateTime StartedUtc)> playlists = [];
+    private readonly Dictionary<string, Task<HashSet<string>>> pending = [];
 
     public async Task<bool> ContainsAsync(string playlistId, string videoId)
     {
-        if (!playlists.TryGetValue(playlistId, out var entry) || entry.VideoIds.IsFaulted || entry.VideoIds.IsCanceled || DateTime.UtcNow - entry.StartedUtc > KeepFor)
-            playlists[playlistId] = entry = (LoadAsync(playlistId), DateTime.UtcNow);
-        return (await entry.VideoIds).Contains(videoId);
+        if (library.Songs.TryGetValue(playlistId, out var songs)) return songs.VideoIds.Contains(videoId);
+        if (!pending.TryGetValue(playlistId, out var load))
+            pending[playlistId] = load = LoadAsync(playlistId);
+        try
+        {
+            var videoIds = await load;
+            // Not when it was changed or the account was closed meanwhile.
+            if (pending.GetValueOrDefault(playlistId) == load && !library.Songs.ContainsKey(playlistId))
+            {
+                library.Songs[playlistId] = new PlaylistContent(DateTime.UtcNow, library.CardTextOf(playlistId), videoIds);
+                library.Save();
+            }
+            return videoIds.Contains(videoId);
+        }
+        finally
+        {
+            if (pending.GetValueOrDefault(playlistId) == load) pending.Remove(playlistId);
+        }
     }
 
     // After a song was added or removed here.
     public void Set(string playlistId, string videoId, bool include)
     {
-        if (!playlists.TryGetValue(playlistId, out var entry)) return;
         // A list that is still loading may or may not have the change, so it is read again next time.
-        if (!entry.VideoIds.IsCompletedSuccessfully) playlists.Remove(playlistId);
-        else if (include) entry.VideoIds.Result.Add(videoId);
-        else entry.VideoIds.Result.Remove(videoId);
+        pending.Remove(playlistId);
+        library.ChangeSongs(playlistId, videoId, include);
     }
 
-    public void Clear() => playlists.Clear();
+    public void Clear() => pending.Clear();
 
     private async Task<HashSet<string>> LoadAsync(string playlistId)
     {

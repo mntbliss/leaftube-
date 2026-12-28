@@ -38,6 +38,16 @@ internal static class MotionHelper
     public static void SlidePageIn(UIElement element) =>
         SpringIn(element, new Vector3(42, 0, 0), fromScale: 0.97f, moveDamping: 0.82f, movePeriodMs: 46, scalePeriodMs: 48, fadeMs: 260);
 
+    // A list that is replaced by another one. Without scaling, because a long list would move a lot.
+    public static Task ListOutAsync(UIElement element)
+    {
+        MoveOut(element, new Vector3(-36, 0, 0));
+        return Task.Delay(LeaveMs);
+    }
+
+    public static void ListIn(UIElement element) =>
+        SpringIn(element, new Vector3(42, 0, 0), fromScale: 1, moveDamping: 0.82f, movePeriodMs: 46, scalePeriodMs: 48, fadeMs: 260);
+
     private static void MoveOut(UIElement element, Vector3 to)
     {
         Prepare(element);

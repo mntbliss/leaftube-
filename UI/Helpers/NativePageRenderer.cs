@@ -23,6 +23,7 @@ internal sealed class NativePageActions
     // In front of the scrolling page. The tabs of a channel stay there while their own place is scrolled away.
     public Panel? Overlay { get; init; }
     public bool ShowHomePlaylists { get; init; }
+    public bool ShowRecommendations { get; init; } = true;
     public string EmptyText { get; init; } = "";
     public string? FontFamily { get; init; }
 }
@@ -130,6 +131,7 @@ internal sealed class NativePageRenderer
         bool animate)
     {
         host.Children.Clear();
+        ProfileBody = null;
         var isProfile = page.Kind == "profile" || YoutubeUrlHelper.SectionForUrl(page.Href ?? "") == "profile";
         var bannerUrl = "";
         // Artists have no separate banner. Their picture is one.
@@ -159,11 +161,26 @@ internal sealed class NativePageRenderer
             var header = CreateProfileHeader(page, getBrush, actions, host.Padding, picture, animate);
             if (picture is not null && actions?.Backdrop is { } backdrop) PagePicture.Attach(backdrop, header, picture, actions.ChannelPictureOpacity);
             host.Children.Add(header);
-            var headerParts = host.Children.Count;
-            RenderProfileBody(host, page, textBrush, createCard, shelfWheelHandler, actions?.ProfileTab ?? AllTab);
-            if (host.Children.Count == headerParts) host.Children.Add(PageMessage.CreateEmpty(actions?.EmptyText ?? "", textBrush));
+            var body = new StackPanel { Spacing = host.Spacing };
+            ProfileBody = body;
+            drawProfileBody = tab =>
+            {
+                body.Children.Clear();
+                shelfRenderer.IsOnPicture = picture is not null;
+                RenderProfileBody(body, page, textBrush, createCard, shelfWheelHandler, tab);
+                shelfRenderer.IsOnPicture = false;
+                if (body.Children.Count == 0) body.Children.Add(PageMessage.CreateEmpty(actions?.EmptyText ?? "", textBrush));
+            };
+            showOpenProfileTab = tab =>
+            {
+                foreach (var button in profileTabs) ShowProfileTab(button, isOpen: Equals(button.Tag, tab), getBrush);
+            };
+            drawProfileBody(actions?.ProfileTab ?? AllTab);
+            host.Children.Add(body);
             return;
         }
+
+        if (page.Kind == "home" && actions is { ShowRecommendations: false }) return;
 
         if (page.Kind is "detail" or "player")
             host.Children.Add(CreateDetailHeader(page, getBrush, actions));
@@ -215,6 +232,17 @@ internal sealed class NativePageRenderer
             host.Children.Add(shelvesHost);
         }
     }
+
+    private Action<string>? drawProfileBody;
+    private Action<string>? showOpenProfileTab;
+    private readonly List<Border> profileTabs = [];
+
+    // The lists below the tabs of the channel page. Null on other pages.
+    public StackPanel? ProfileBody { get; private set; }
+
+    public void DrawProfileBody(string tab) => drawProfileBody?.Invoke(tab);
+
+    public void ShowOpenProfileTab(string tab) => showOpenProfileTab?.Invoke(tab);
 
     private void RenderProfileBody(
         StackPanel host,
@@ -366,7 +394,7 @@ internal sealed class NativePageRenderer
     // The same for the library.
     public void AppendCards(StackPanel host, IReadOnlyList<HomeCard> cards, Func<HomeCard, Button> createCard)
     {
-        if (host.Children.OfType<StackPanel>().LastOrDefault(panel => Equals(panel.Tag, LibraryGridTag)) is not { } grid) return;
+        if ((ProfileBody ?? host).Children.OfType<StackPanel>().LastOrDefault(panel => Equals(panel.Tag, LibraryGridTag)) is not { } grid) return;
         foreach (var card in cards)
             AddToRows(grid, CubeColumns, HomeShelfRenderer.CardSpacing, createCard(card));
     }
@@ -533,19 +561,21 @@ internal sealed class NativePageRenderer
         return tabs;
     }
 
-    private static StackPanel CreateProfileTabs(string openTab, double middleGap, Func<string, Brush> getBrush, RoutedEventHandler? profileTabHandler)
+    private StackPanel CreateProfileTabs(string openTab, double middleGap, Func<string, Brush> getBrush, RoutedEventHandler? profileTabHandler)
     {
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = ProfileTabSpacing };
         for (var index = 0; index < ProfileTabs.Length; index++)
         {
             if (index == ProfileTabs.Length / 2 && middleGap > 0) tabs.Children.Add(new Border { Width = middleGap });
-            tabs.Children.Add(CreateProfileTab(ProfileTabs[index], ProfileTabs[index] == openTab, getBrush, profileTabHandler));
+            var tab = CreateProfileTab(ProfileTabs[index], profileTabHandler);
+            ShowProfileTab(tab, ProfileTabs[index] == openTab, getBrush);
+            profileTabs.Add(tab);
+            tabs.Children.Add(tab);
         }
         return tabs;
     }
 
-    // All of them have the color of the wave as a line. The open one is filled with it.
-    private static Border CreateProfileTab(string tab, bool isOpen, Func<string, Brush> getBrush, RoutedEventHandler? clickHandler)
+    private static Border CreateProfileTab(string tab, RoutedEventHandler? clickHandler)
     {
         const double line = 2;
         const double radius = ProfileTabHeight / 2;
@@ -557,9 +587,6 @@ internal sealed class NativePageRenderer
             Width = ProfileTabWidth - line * 2,
             Height = ProfileTabHeight - line * 2,
             CornerRadius = new CornerRadius(radius - line),
-            FontWeight = isOpen ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
-            Foreground = isOpen ? MostReadable(getBrush("LeafAccentBrush"), getBrush("LeafTextBrush"), getBrush("LeafPageBrush")) : getBrush("LeafTextBrush"),
-            IsHitTestVisible = !isOpen,
         };
         if (clickHandler is not null) button.Click += clickHandler;
         return new Border
@@ -567,11 +594,21 @@ internal sealed class NativePageRenderer
             Width = ProfileTabWidth,
             Height = ProfileTabHeight,
             CornerRadius = new CornerRadius(radius),
-            Background = getBrush(isOpen ? "LeafAccentBrush" : "LeafSurfaceBrush"),
-            BorderBrush = getBrush("LeafAccentBrush"),
             BorderThickness = new Thickness(line),
+            Tag = tab,
             Child = button,
         };
+    }
+
+    // All of them have the color of the wave as a line. The open one is filled with it.
+    private static void ShowProfileTab(Border tab, bool isOpen, Func<string, Brush> getBrush)
+    {
+        tab.BorderBrush = getBrush("LeafAccentBrush");
+        tab.Background = getBrush(isOpen ? "LeafAccentBrush" : "LeafSurfaceBrush");
+        var button = (Button)tab.Child;
+        button.FontWeight = isOpen ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        button.Foreground = isOpen ? MostReadable(getBrush("LeafAccentBrush"), getBrush("LeafTextBrush"), getBrush("LeafPageBrush")) : getBrush("LeafTextBrush");
+        button.IsHitTestVisible = !isOpen;
     }
 
     // Accent colors are dark in some themes and light in others.
@@ -633,6 +670,7 @@ internal sealed class NativePageRenderer
             avatarHost.Children.Add(CreateFollowBadge(page.IsSubscribed, getBrush, actions.SubscribeHandler));
         var about = CreateProfileAbout(page, avatarSize);
         var openTab = actions?.ProfileTab ?? AllTab;
+        profileTabs.Clear();
         var tabs = CreateProfileTabs(openTab, avatarSize, getBrush, actions?.ProfileTabHandler);
         tabs.VerticalAlignment = VerticalAlignment.Top;
 
@@ -668,13 +706,9 @@ internal sealed class NativePageRenderer
             FontHelper.Apply(floatingTabs, actions.FontFamily);
             FloatingBar.Attach(overlay, tabs, floatingTabs);
         }
-        ProfileHeader = body;
         if (animate) MotionHelper.DropIn(body, 20);
         return body;
     }
-
-    // Everything above the open tab, on the channel page that was drawn last.
-    public FrameworkElement? ProfileHeader { get; private set; }
 
     // How much room the floating tabs need at the top of the page.
     public const double FloatingTabsHeight = FloatingBar.TopSpace * 2 + ProfileTabHeight;

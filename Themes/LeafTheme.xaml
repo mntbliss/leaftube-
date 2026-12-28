@@ -73,9 +73,78 @@
     <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" />
     <SolidColorBrush x:Key="SliderThumbBackgroundPressed" />
     <SolidColorBrush x:Key="LeafOverlayBrush" />
-    <SolidColorBrush x:Key="ToolTipBackground" />
+    <SolidColorBrush x:Key="ToolTipBackgroundBrush" />
     <SolidColorBrush x:Key="LeafOverlayTextBrush" />
-    <SolidColorBrush x:Key="ToolTipForeground" />
+    <SolidColorBrush x:Key="ToolTipForegroundBrush" />
+    <!-- Buttons, dropdowns, menus and switches of WinUI, which would be plain gray or white without these. -->
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" />
+    <SolidColorBrush x:Key="ButtonBackground" />
+    <SolidColorBrush x:Key="ComboBoxBackground" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundFocused" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOff" />
+    <SolidColorBrush x:Key="TextControlButtonBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" />
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemBackgroundPressed" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOffPressed" />
+    <SolidColorBrush x:Key="TextControlButtonBackgroundPressed" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" />
+    <SolidColorBrush x:Key="ComboBoxForeground" />
+    <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxForegroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxForegroundFocused" />
+    <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" />
+    <SolidColorBrush x:Key="ComboBoxHeaderForeground" />
+    <SolidColorBrush x:Key="ComboBoxDropDownForeground" />
+    <SolidColorBrush x:Key="ComboBoxItemForeground" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForeground" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemForeground" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemForegroundPointerOver" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemForegroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" />
+    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" />
+    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOff" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOffPressed" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPressed" />
+    <SolidColorBrush x:Key="TextControlButtonForeground" />
+    <SolidColorBrush x:Key="TextControlButtonForegroundPointerOver" />
+    <SolidColorBrush x:Key="TextControlButtonForegroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" />
+    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" />
 
     <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
@@ -127,6 +196,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
+                    <!-- The DataContext of the handle is the value shown above it. -->
                     <Grid Background="Transparent">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -166,7 +236,8 @@
                                     Height="18"
                                     VerticalAlignment="Center"
                                     Background="Transparent"
-                                    BorderThickness="0">
+                                    BorderThickness="0"
+                                    DataContext="{TemplateBinding Value}">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Grid Background="Transparent">

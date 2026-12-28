@@ -4,6 +4,8 @@ namespace leaftube.Core.Links;
 
 public static class DeepLinkHelper
 {
+    private const string StartedAtName = "at";
+
     public static LeafProtocolParseResult? ParseLeafProtocolUrl(string? urlText)
     {
         var rawUrl = (urlText ?? "").Trim();
@@ -17,10 +19,12 @@ public static class DeepLinkHelper
         var targetUrl = NormalizeYoutubeTarget(targetText);
         if (targetUrl is null) return null;
 
-        return new LeafProtocolParseResult { TargetUrl = targetUrl, Seconds = seconds };
+        if (seconds == 0) seconds = ReadStartSeconds(targetText);
+        return new LeafProtocolParseResult { TargetUrl = targetUrl, Seconds = seconds, StartedAt = ReadStartedAt(targetText) };
     }
 
-    public static string BuildLeafDeepLinkFromWatchUrl(string watchUrl, double positionSeconds)
+    // StartedAt is for a song that is playing: a friend who opens the link later starts at the place where it is by then.
+    public static string BuildLeafDeepLinkFromWatchUrl(string watchUrl, double positionSeconds, long? startedAt = null)
     {
         try
         {
@@ -37,6 +41,7 @@ public static class DeepLinkHelper
             if (pathnameText == "/watch")
             {
                 if (ReadWatchParams(query) is not { } safeQueryParams) return "";
+                if (startedAt is not null) safeQueryParams.Add(StartedAtName + "=" + startedAt);
                 deepLinkTarget = "watch?" + string.Join("&", safeQueryParams);
             }
             else if (pathnameText == "/playlist")
@@ -63,6 +68,21 @@ public static class DeepLinkHelper
             return "";
         }
     }
+
+    private static long? ReadStartedAt(string targetText)
+    {
+        var text = QueryOf(targetText).GetValueOrDefault(StartedAtName, "");
+        return Regex.IsMatch(text, @"^\d{9,11}$") ? long.Parse(text) : null;
+    }
+
+    // Another way to write the seconds: watch?v=ID&t=90 or &start=90.
+    private static int ReadStartSeconds(string targetText)
+    {
+        var query = QueryOf(targetText);
+        return int.TryParse(query.GetValueOrDefault("start", query.GetValueOrDefault("t", "")), out var seconds) ? Math.Max(0, seconds) : 0;
+    }
+
+    private static Dictionary<string, string> QueryOf(string targetText) => ParseQuery(targetText.Contains('?') ? targetText.Split('?', 2)[1] : "");
 
     private static string DecodeLeafTarget(string rawValue)
     {
@@ -99,8 +119,8 @@ public static class DeepLinkHelper
         var playlistAlias = Regex.Match(rawTargetText, @"^/?playlist/([a-zA-Z0-9_-]{8,})$", RegexOptions.IgnoreCase);
         if (playlistAlias.Success) return $"https://music.youtube.com/playlist?list={playlistAlias.Groups[1].Value}";
 
-        if (Regex.IsMatch(rawTargetText, "^[a-zA-Z0-9_-]{8,}$"))
-            return $"https://music.youtube.com/watch?v={rawTargetText}";
+        var videoAlias = Regex.Match(rawTargetText, "^/?([a-zA-Z0-9_-]{8,})$");
+        if (videoAlias.Success) return $"https://music.youtube.com/watch?v={videoAlias.Groups[1].Value}";
 
         var normalizedTargetText = rawTargetText.StartsWith('/') ? rawTargetText[1..] : rawTargetText;
         var parts = normalizedTargetText.Split('?', 2);
@@ -110,9 +130,6 @@ public static class DeepLinkHelper
         if (routeName == "watch")
         {
             if (ReadWatchParams(query) is not { } safeQueryParams) return null;
-            var startSeconds = query.GetValueOrDefault("start", query.GetValueOrDefault("t", "")).Trim();
-            if (Regex.IsMatch(startSeconds, @"^\d+$"))
-                safeQueryParams.Add("start=" + startSeconds);
             return "https://music.youtube.com/watch?" + string.Join("&", safeQueryParams);
         }
 
@@ -127,7 +144,7 @@ public static class DeepLinkHelper
         {
             var browseIdentifier = query.GetValueOrDefault("browseId", "").Trim();
             if (!Regex.IsMatch(browseIdentifier, "^[a-zA-Z0-9_-]{4,}$")) return null;
-            return "https://music.youtube.com/browse?browseId=" + Uri.EscapeDataString(browseIdentifier);
+            return "https://music.youtube.com/browse/" + Uri.EscapeDataString(browseIdentifier);
         }
 
         return null;
@@ -142,6 +159,10 @@ public static class DeepLinkHelper
         var playlistIdentifier = query.GetValueOrDefault("list", "").Trim();
         if (Regex.IsMatch(playlistIdentifier, "^[a-zA-Z0-9_-]{8,}$"))
             safeQueryParams.Add("list=" + Uri.EscapeDataString(playlistIdentifier));
+        // An album is named by its page, because its playlist can have other versions of the songs.
+        var albumIdentifier = query.GetValueOrDefault("album", "").Trim();
+        if (Regex.IsMatch(albumIdentifier, "^MPRE[a-zA-Z0-9_-]{8,}$"))
+            safeQueryParams.Add("album=" + albumIdentifier);
         var playlistIndex = query.GetValueOrDefault("index", "").Trim();
         if (Regex.IsMatch(playlistIndex, @"^\d+$"))
             safeQueryParams.Add("index=" + playlistIndex);

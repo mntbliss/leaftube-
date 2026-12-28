@@ -34,37 +34,35 @@ public sealed class FolderPlugin : ILeafPlugin
     public async Task ApplyAsync()
     {
         if (webView?.CoreWebView2 is null) return;
-        var enabledLiteral = IsEnabled ? "true" : "false";
+        var id = System.Text.Json.JsonSerializer.Serialize(manifest.Id);
         await webView.ExecuteScriptAsync($$"""
+            (window.__leafPluginEnabled ??= {})[{{id}}] = {{(IsEnabled ? "true" : "false")}};
+            """);
+        if (!IsEnabled || string.IsNullOrWhiteSpace(manifest.Script)) return;
+        var scriptPath = Path.Combine(folderPath, manifest.Script);
+        if (!File.Exists(scriptPath)) return;
+        // Once per page. A second run would add the listeners of the script again.
+        var isFirstRun = await webView.ExecuteScriptAsync($$"""
             (() => {
-              if (!window.__leafPluginEnabled) window.__leafPluginEnabled = {};
-              window.__leafPluginEnabled['{{manifest.Id}}'] = {{enabledLiteral}};
+              const loaded = window.__leafPluginLoaded ??= {};
+              if (loaded[{{id}}]) return false;
+              return loaded[{{id}}] = true;
             })()
             """);
-        if (IsEnabled && !string.IsNullOrWhiteSpace(manifest.Script))
-        {
-            var scriptPath = Path.Combine(folderPath, manifest.Script);
-            if (File.Exists(scriptPath))
-                await webView.ExecuteScriptAsync(await File.ReadAllTextAsync(scriptPath));
-        }
+        // In a function of its own, so two scripts can use the same names.
+        if (isFirstRun == "true") await webView.ExecuteScriptAsync("(() => {\n" + await File.ReadAllTextAsync(scriptPath) + "\n})()");
     }
 
     public async Task OnNativeEventAsync(string eventName, string payloadJson)
     {
-        if (!IsEnabled || webView?.CoreWebView2 is null) return;
+        if (!IsEnabled || string.IsNullOrWhiteSpace(manifest.Script) || webView?.CoreWebView2 is null) return;
         var encodedEvent = System.Text.Json.JsonSerializer.Serialize(eventName);
         var encodedPayload = string.IsNullOrWhiteSpace(payloadJson) ? "null" : payloadJson;
         await webView.ExecuteScriptAsync($$"""
             (() => {
-              window.dispatchEvent(new CustomEvent('leaf-native', { detail: { event: {{encodedEvent}}, payload: {{encodedPayload}}, plugin: '{{manifest.Id}}' } }));
+              window.dispatchEvent(new CustomEvent('leaf-native', { detail: { event: {{encodedEvent}}, payload: {{encodedPayload}}, plugin: {{System.Text.Json.JsonSerializer.Serialize(manifest.Id)}} } }));
             })()
             """);
-        if (!string.IsNullOrWhiteSpace(manifest.Script))
-        {
-            var scriptPath = Path.Combine(folderPath, manifest.Script);
-            if (File.Exists(scriptPath))
-                await webView.ExecuteScriptAsync(await File.ReadAllTextAsync(scriptPath));
-        }
     }
 
     public Task StopAsync()

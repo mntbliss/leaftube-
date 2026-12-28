@@ -160,6 +160,14 @@ internal static class InnerTubeParser
         return "";
     }
 
+    // The place that a song got when it was added to a playlist.
+    public static string ParseAddedPlace(JsonDocument document)
+    {
+        foreach (var node in Walk(document.RootElement))
+            if (TryPath(node, out var added, "playlistEditVideoAddedResultData")) return ReadString(added, "setVideoId");
+        return "";
+    }
+
     public static List<CatalogTrack> ParseNext(JsonDocument document)
     {
         var tracks = new List<CatalogTrack>();
@@ -179,6 +187,7 @@ internal static class InnerTubeParser
                 ThumbnailUrl = ReadThumb(renderer),
                 Href = "https://music.youtube.com/watch?v=" + videoId,
                 Duration = ReadText(renderer, "lengthText"),
+                IsSavedSong = ReadSaving(renderer)?.IsSaved,
             });
         }
         return tracks;
@@ -189,25 +198,37 @@ internal static class InnerTubeParser
     {
         foreach (var node in Walk(document.RootElement))
         {
-            if (!TryPath(node, out var song, "playlistPanelVideoRenderer") || ReadString(song, "videoId") != videoId) continue;
-            foreach (var item in Walk(song))
-            {
-                if (!TryPath(item, out var toggle, "toggleMenuServiceItemRenderer")) continue;
-                // The menu also has a like and a pin, which look the same except for the icon.
-                bool? isSaved = ReadString(toggle, "defaultIcon", "iconType") switch
-                {
-                    "LIBRARY_ADD" or "BOOKMARK_BORDER" => false,
-                    "LIBRARY_REMOVE" or "LIBRARY_SAVED" or "BOOKMARK" => true,
-                    _ => null,
-                };
-                var token = ReadString(toggle, "defaultServiceEndpoint", "feedbackEndpoint", "feedbackToken");
-                var otherToken = ReadString(toggle, "toggledServiceEndpoint", "feedbackEndpoint", "feedbackToken");
-                if (isSaved is null || token.Length == 0 || otherToken.Length == 0) continue;
-                return isSaved.Value ? new SongSaving(true, otherToken, token) : new SongSaving(false, token, otherToken);
-            }
+            if (TryPath(node, out var song, "playlistPanelVideoRenderer") && ReadString(song, "videoId") == videoId && ReadSaving(song) is { } saving)
+                return saving;
         }
         return null;
     }
+
+    // From the menu of a song in a list.
+    private static SongSaving? ReadSaving(JsonElement song)
+    {
+        if (!TryPath(song, out var menu, "menu")) return null;
+        foreach (var item in Walk(menu))
+        {
+            if (!TryPath(item, out var toggle, "toggleMenuServiceItemRenderer")) continue;
+            // The menu also has a like and a pin, which look the same except for the icon.
+            bool? isSaved = ReadString(toggle, "defaultIcon", "iconType") switch
+            {
+                "LIBRARY_ADD" or "BOOKMARK_BORDER" => false,
+                "LIBRARY_REMOVE" or "LIBRARY_SAVED" or "BOOKMARK" => true,
+                _ => null,
+            };
+            var token = ReadString(toggle, "defaultServiceEndpoint", "feedbackEndpoint", "feedbackToken");
+            var otherToken = ReadString(toggle, "toggledServiceEndpoint", "feedbackEndpoint", "feedbackToken");
+            if (isSaved is null || token.Length == 0 || otherToken.Length == 0) continue;
+            return isSaved.Value ? new SongSaving(true, otherToken, token) : new SongSaving(false, token, otherToken);
+        }
+        return null;
+    }
+
+    // Leads to the second part of the home page.
+    public static string ParseHomeToken(JsonDocument document) =>
+        Walk(document.RootElement).Select(node => TryPath(node, out var list, "sectionListRenderer") ? ReadNextToken(list) : "").FirstOrDefault(token => token.Length > 0) ?? "";
 
     public static List<PlaylistOption> ParsePlaylistOptions(JsonDocument document)
     {
@@ -449,6 +470,7 @@ internal static class InnerTubeParser
             MediaKind = MediaKindFor(videoId, browseId, subtitle),
             ChannelHref = ChannelHref(item),
             SetVideoId = ReadString(item, "playlistItemData", "playlistSetVideoId"),
+            IsSavedSong = ReadSaving(item)?.IsSaved,
         };
     }
 
@@ -500,6 +522,7 @@ internal static class InnerTubeParser
         Href = card.Href,
         ChannelHref = card.ChannelHref,
         SetVideoId = card.SetVideoId,
+        IsSavedSong = card.IsSavedSong,
     };
 
     private static string ShelfTitleFor(HomeCard card) => card.MediaKind switch

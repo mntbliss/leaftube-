@@ -156,8 +156,7 @@
                         Padding="0,0,0,0"
                         VerticalScrollBarVisibility="Auto"
                         VerticalScrollMode="Enabled"
-                        IsVerticalRailEnabled="True"
-                        PointerWheelChanged="OnNativePageScrollWheel">
+                        IsVerticalRailEnabled="True">
                         <StackPanel x:Name="NativePageContent" Spacing="14" Padding="5,8,5,16" />
                     </ScrollViewer>
                     <Grid x:Name="NativePageOverlay" Visibility="{x:Bind NativePageScrollViewer.Visibility, Mode=OneWay}" />
@@ -276,7 +275,8 @@
                 </Grid>
 
                 <Grid x:Name="SettingsOverlay" Visibility="Collapsed" Background="{ThemeResource LeafPageBrush}" Canvas.ZIndex="30">
-                    <ScrollViewer Padding="28,18,28,24" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer x:Name="SettingsScrollViewer" VerticalScrollBarVisibility="Auto">
+                        <Grid x:Name="SettingsContent" Padding="28,18,28,24">
                         <StackPanel Spacing="14" MaxWidth="920" HorizontalAlignment="Stretch">
                             <TextBlock Text="settings" FontSize="28" Foreground="{ThemeResource LeafTextBrush}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -372,6 +372,10 @@
                                     <ToggleSwitch x:Name="ShowHomePlaylistsToggle" Header="home playlists" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnShowHomePlaylistsToggled" />
                                     <TextBlock Text="shows or hides the playlist strip beside the avatar." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <ToggleSwitch x:Name="ShowRecommendationsToggle" Header="home recommendations" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnShowRecommendationsToggled" />
+                                    <TextBlock Text="what youtube recommends you. when it is off, you still find it on explore." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
                                 <StackPanel Spacing="6">
                                     <Grid ColumnSpacing="20">
                                         <Grid.ColumnDefinitions>
@@ -465,20 +469,16 @@
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsPluginsPanel" Spacing="12" Visibility="Collapsed">
-                                <TextBlock Text="turns each installed plugin on or off." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                <TextBlock Text="turns each installed plugin on or off. discord has its own tab while it is on." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 <StackPanel x:Name="PluginListHost" Spacing="8" />
                             </StackPanel>
                             <StackPanel x:Name="SettingsDiscordPanel" Spacing="12" Visibility="Collapsed">
-                                <StackPanel Spacing="2">
-                                    <ToggleSwitch x:Name="DiscordEnabledToggle" Header="discord" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnDiscordEnabledToggled" />
-                                    <TextBlock Text="shows the current track in discord rich presence." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
-                                </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBox x:Name="DiscordWatchTextBox" Header="watch button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
                                     <TextBox x:Name="DiscordListenTextBox" Header="listen button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
                                     <TextBox x:Name="DiscordCustomTextBox" Header="custom button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
                                     <TextBox x:Name="DiscordCustomUrlBox" Header="custom url" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
-                                    <TextBlock Text="sets the presence button labels and the extra link." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="your discord profile shows the current track. these are the texts of its buttons and the extra link." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="SettingsDeveloperPanel" Spacing="12" Visibility="Collapsed">
@@ -491,8 +491,8 @@
                                     <TextBlock x:Name="ResyncText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <Slider x:Name="CacheStaleSlider" Header="page cache" Minimum="1" Maximum="120" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnCacheStaleChanged" />
-                                    <TextBlock x:Name="CacheStaleText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <Slider x:Name="CacheStaleSlider" Header="keep what youtube sent for" Minimum="10" Maximum="1440" StepFrequency="10" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnCacheStaleChanged" />
+                                    <TextBlock x:Name="CacheStaleText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <Slider x:Name="KeepAliveSlider" Header="keep-alive" Minimum="10" Maximum="60" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnKeepAliveChanged" />
@@ -511,6 +511,7 @@
                                 <Path x:Name="SettingsWaveBottomPath" Stroke="{ThemeResource LeafAccentBrush}" StrokeThickness="2" Opacity="0.8" />
                             </Canvas>
                         </StackPanel>
+                        </Grid>
                     </ScrollViewer>
                 </Grid>
             </Grid>

@@ -46,6 +46,21 @@ internal sealed class SmoothScroll
 
     public ScrollViewer Scroller => scroller;
 
+    // The wheel has to be taken from the content, because the scroller would jump by itself before its own event.
+    public void TakeWheel(Panel content)
+    {
+        // Makes the gaps a part of the content for the mouse.
+        content.Background ??= new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        content.PointerWheelChanged += (_, args) => ScrollByWheel(args);
+    }
+
+    public void ScrollByWheel(PointerRoutedEventArgs args)
+    {
+        var wheel = args.GetCurrentPoint(scroller).Properties;
+        args.Handled = true;
+        if (!wheel.IsHorizontalMouseWheel) ScrollBy(-wheel.MouseWheelDelta);
+    }
+
     public double Offset => isSideways ? scroller.HorizontalOffset : scroller.VerticalOffset;
 
     public double End => isSideways ? scroller.ScrollableWidth : scroller.ScrollableHeight;

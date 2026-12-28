@@ -46,7 +46,7 @@ public static class DiscordActivityHelper
         };
 
         var buttons = new List<DiscordActivityButton>();
-        var leafWatchUrl = DeepLinkHelper.BuildLeafDeepLinkFromWatchUrl(watchUrl, safePosition);
+        var leafWatchUrl = DeepLinkHelper.BuildLeafDeepLinkFromWatchUrl(watchUrl, safePosition, nowPlaying.IsPaused ? null : startTimestamp);
         if (!string.IsNullOrEmpty(leafWatchUrl))
         {
             AddButton(buttons, nowPlaying.IsVideo ? options.WatchButtonText : options.ListenButtonText, leafWatchUrl);

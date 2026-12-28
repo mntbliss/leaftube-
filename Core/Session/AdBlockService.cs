@@ -5,8 +5,6 @@ namespace leaftube.Core.Session;
 
 public sealed class AdBlockService
 {
-    private readonly HashSet<CoreWebView2> attachedCores = [];
-
     private static readonly string[] BlockedHostFragments =
     [
         "doubleclick.net",
@@ -39,7 +37,6 @@ public sealed class AdBlockService
 
     public void Attach(CoreWebView2 coreWebView)
     {
-        if (!attachedCores.Add(coreWebView)) return;
         coreWebView.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         coreWebView.WebResourceRequested += OnWebResourceRequested;
     }

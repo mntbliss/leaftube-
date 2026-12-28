@@ -103,8 +103,7 @@ public sealed class YoutubePlayerService
                 hasEnded,
                 volumeLevel: mediaElement && typeof mediaElement.volume === 'number' ? mediaElement.volume : 0,
                 isMuted: mediaElement ? Boolean(mediaElement.muted) : false,
-                isLiked,
-                watchUrl: location.href
+                isLiked
               };
             })()
             """;
@@ -354,12 +353,12 @@ public sealed class YoutubePlayerService
         }
     }
 
-    public async Task SeekToSecondsAsync(int seconds)
+    public async Task SeekToSecondsAsync(double seconds)
     {
         await webView.ExecuteScriptAsync($$"""
             (() => {
               const mediaElement = document.querySelector('video') || document.querySelector('audio');
-              if (mediaElement) mediaElement.currentTime = {{seconds}};
+              if (mediaElement) mediaElement.currentTime = {{seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}};
             })()
             """);
     }

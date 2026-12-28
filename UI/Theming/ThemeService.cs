@@ -29,6 +29,8 @@ internal static partial class ThemeService
         GradientStops = { new GradientStop { Offset = 0 }, new GradientStop { Offset = 1 } },
     };
     public static SolidColorBrush OverlayBadge { get; } = new();
+    // From 0 to 1. Null when the theme does not set it.
+    public static double? WindowOpacity { get; private set; }
     public static double VideoCornerRadius { get; private set; } = DefaultVideoCornerRadius;
 
     public static void Apply(string? themeId)
@@ -43,8 +45,10 @@ internal static partial class ThemeService
                 GetBrush(brushKey).Color = color;
         }
 
+        WindowOpacity = values.ContainsKey(ThemeTokens.WindowOpacity) ? ReadPercent(values, ThemeTokens.WindowOpacity, 100) / 100 : null;
+        var panelAlpha = WindowOpacity is { } opacity ? (byte)Math.Round(opacity * 255) : AcrylicPanelAlpha;
         GetBrush("LeafPageBrush").Color = IsAcrylic ? Microsoft.UI.Colors.Transparent : GetColor("LeafBackgroundBrush");
-        GetBrush("LeafPanelBrush").Color = IsAcrylic ? GetColor("LeafSurfaceBrush", AcrylicPanelAlpha) : GetColor("LeafSurfaceBrush");
+        GetBrush("LeafPanelBrush").Color = IsAcrylic ? GetColor("LeafSurfaceBrush", panelAlpha) : GetColor("LeafSurfaceBrush");
 
         OverlayFade.GradientStops[0].Color = GetColor("LeafOverlayBrush", alpha: 0);
         OverlayFade.GradientStops[1].Color = GetColor("LeafOverlayBrush", FadeEndAlpha);

@@ -6,16 +6,29 @@ internal sealed record ThemeToken(string CssName, string BrushKey, params string
 internal static class ThemeTokens
 {
     public const string InactiveGrayscale = "--buttons-inactive-grayscale";
+    // How strong the background color is over the blur. Only with acrylic.
+    public const string WindowOpacity = "--window-opacity";
     public const string VideoCornerRadius = "--video-corner-radius";
 
     public static readonly ThemeToken[] Colors =
     [
         new("--background-color", "LeafBackgroundBrush"),
-        new("--surface-color", "LeafSurfaceBrush"),
-        new("--hover-color", "LeafSurfaceHoverBrush"),
+        new("--surface-color", "LeafSurfaceBrush",
+            "ButtonBackgroundPressed", "ComboBoxBackgroundPressed", "ComboBoxDropDownBackground"),
+        new("--hover-color", "LeafSurfaceHoverBrush",
+            "ButtonBackground", "ComboBoxBackground", "ComboBoxBackgroundFocused",
+            "ComboBoxBackgroundUnfocused", "ComboBoxItemBackgroundPointerOver", "ComboBoxItemBackgroundSelected",
+            "ComboBoxItemBackgroundSelectedUnfocused", "ComboBoxItemBackgroundSelectedPointerOver", "MenuFlyoutItemBackgroundPointerOver",
+            "ToggleMenuFlyoutItemBackgroundPointerOver", "ToggleSwitchFillOff", "TextControlButtonBackgroundPointerOver"),
         new("--placeholder-color", "LeafDeepBrush",
-            "AccentFillColorTertiaryBrush", "ToggleSwitchFillOnPressed", "ToggleSwitchStrokeOnPressed"),
-        new("--borders-color", "LeafBorderBrush"),
+            "AccentFillColorTertiaryBrush", "ToggleSwitchFillOnPressed", "ToggleSwitchStrokeOnPressed",
+            "ButtonBackgroundPointerOver", "ComboBoxBackgroundPointerOver", "ComboBoxItemBackgroundPressed",
+            "ComboBoxItemBackgroundSelectedPressed", "MenuFlyoutItemBackgroundPressed", "ToggleMenuFlyoutItemBackgroundPressed",
+            "ToggleSwitchFillOffPointerOver", "ToggleSwitchFillOffPressed", "TextControlButtonBackgroundPressed"),
+        new("--borders-color", "LeafBorderBrush",
+            "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed",
+            "ComboBoxBorderBrush", "ComboBoxBorderBrushPointerOver", "ComboBoxBorderBrushPressed",
+            "ComboBoxDropDownBorderBrush"),
         new("--drag-preview-color", "LeafCreamBrush"),
         new("--theme-switch-color", "LeafThemeBlendBrush"),
 
@@ -23,17 +36,29 @@ internal static class ThemeTokens
             "TextFillColorPrimaryBrush", "TextControlHeaderForeground", "SliderHeaderForeground",
             "ToggleSwitchHeaderForeground", "ToggleSwitchContentForeground",
             "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed",
-            "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused"),
+            "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused",
+            "ComboBoxForeground", "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed",
+            "ComboBoxForegroundFocused", "ComboBoxForegroundFocusedPressed", "ComboBoxHeaderForeground",
+            "ComboBoxDropDownForeground", "ComboBoxItemForeground", "ComboBoxItemForegroundPointerOver",
+            "ComboBoxItemForegroundPressed", "ComboBoxItemForegroundSelected", "ComboBoxItemForegroundSelectedUnfocused",
+            "ComboBoxItemForegroundSelectedPointerOver", "ComboBoxItemForegroundSelectedPressed", "MenuFlyoutItemForeground",
+            "MenuFlyoutItemForegroundPointerOver", "MenuFlyoutItemForegroundPressed", "ToggleMenuFlyoutItemForeground",
+            "ToggleMenuFlyoutItemForegroundPointerOver", "ToggleMenuFlyoutItemForegroundPressed"),
         new("--muted-text-color", "LeafMutedTextBrush",
             "TextFillColorSecondaryBrush", "TextControlPlaceholderForeground",
-            "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused"),
+            "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused",
+            "ComboBoxDropDownGlyphForeground", "ComboBoxDropDownGlyphForegroundFocused", "ComboBoxDropDownGlyphForegroundFocusedPressed",
+            "ToggleSwitchStrokeOff", "ToggleSwitchStrokeOffPointerOver", "ToggleSwitchStrokeOffPressed",
+            "ToggleSwitchKnobFillOff", "ToggleSwitchKnobFillOffPointerOver", "ToggleSwitchKnobFillOffPressed",
+            "TextControlButtonForeground", "TextControlButtonForegroundPointerOver", "TextControlButtonForegroundPressed"),
         new("--accent-color", "LeafAccentBrush",
             "AccentFillColorSecondaryBrush", "ToggleSwitchFillOnPointerOver", "ToggleSwitchStrokeOnPointerOver", "ToolTipBorderBrush",
             "ScrollBarThumbFill", "ScrollBarThumbFillPointerOver", "ScrollBarThumbFillPressed",
             "ScrollBarThumbBackground", "ScrollBarPanningThumbBackground", "ScrollBarButtonArrowForeground",
             "ScrollBarButtonArrowForegroundPointerOver", "ScrollBarButtonArrowForegroundPressed"),
         new("--primary-color", "LeafPrimaryBrush",
-            "AccentFillColorDefaultBrush", "SystemAccentColorBrush", "ToggleSwitchFillOn", "ToggleSwitchStrokeOn"),
+            "AccentFillColorDefaultBrush", "SystemAccentColorBrush", "ToggleSwitchFillOn", "ToggleSwitchStrokeOn",
+            "ComboBoxItemPillFillBrush", "TextControlSelectionHighlightColor"),
 
         new("--buttons-color", "LeafButtonBrush"),
         new("--buttons-inactive-color", "LeafButtonInactiveBrush"),
@@ -48,7 +73,8 @@ internal static class ThemeTokens
         new("--slider-handle-color", "LeafSliderHandleBrush",
             "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed"),
 
-        new("--overlay-color", "LeafOverlayBrush", "ToolTipBackground"),
-        new("--overlay-text-color", "LeafOverlayTextBrush", "ToolTipForeground"),
+        new("--overlay-color", "LeafOverlayBrush", "ToolTipBackgroundBrush"),
+        new("--overlay-text-color", "LeafOverlayTextBrush",
+            "ToolTipForegroundBrush", "ToggleSwitchKnobFillOn", "ToggleSwitchKnobFillOnPointerOver", "ToggleSwitchKnobFillOnPressed"),
     ];
 }

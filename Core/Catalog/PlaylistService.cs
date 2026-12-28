@@ -20,6 +20,10 @@ internal sealed class PlaylistOption(string id, string title, bool hasSong)
     } = hasSong;
 }
 
+// What YouTube said to a change of a playlist. Refusal is null when it worked, and can be empty when YouTube gave no reason.
+// SetVideoId is the place of an added song.
+internal sealed record PlaylistEdit(string? Refusal, string SetVideoId);
+
 // The account's own playlists, and adding, removing or moving one song. Needs a signed-in account.
 internal sealed class PlaylistService(InnerTubeClient client)
 {
@@ -35,30 +39,30 @@ internal sealed class PlaylistService(InnerTubeClient client)
         return InnerTubeParser.ParsePlaylistOptions(document).Where(option => option.Id != LikedMusicId).ToList();
     }
 
-    // A new empty playlist that only this account can see.
-    public async Task CreateAsync(string title)
+    // A new empty playlist that only this account can see. Returns its id, which is empty when YouTube did not send it.
+    public async Task<string> CreateAsync(string title)
     {
         using var document = await client.PostAsync("playlist/create", new Dictionary<string, object?>
         {
             ["title"] = title,
             ["privacyStatus"] = "PRIVATE",
         });
+        return document.RootElement.TryGetProperty("playlistId", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() ?? "" : "";
     }
 
-    // Null when it worked, otherwise what YouTube says about it, which can be empty.
-    public Task<string?> SetAsync(string playlistId, string videoId, bool include) => EditAsync(playlistId, include
+    public Task<PlaylistEdit> SetAsync(string playlistId, string videoId, bool include) => EditAsync(playlistId, include
         ? new() { ["action"] = "ACTION_ADD_VIDEO", ["addedVideoId"] = videoId }
         : new() { ["action"] = "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", ["removedVideoId"] = videoId });
 
-    // Puts a song in front of another one. Without the other one it goes to the end. The answer is like the one of SetAsync.
-    public Task<string?> MoveAsync(string playlistId, string setVideoId, string beforeSetVideoId)
+    // Puts a song in front of another one. Without the other one it goes to the end. The answer is a refusal, or null.
+    public async Task<string?> MoveAsync(string playlistId, string setVideoId, string beforeSetVideoId)
     {
         var action = new Dictionary<string, string> { ["action"] = "ACTION_MOVE_VIDEO_BEFORE", ["setVideoId"] = setVideoId };
         if (beforeSetVideoId.Length > 0) action["movedSetVideoIdSuccessor"] = beforeSetVideoId;
-        return EditAsync(playlistId, action);
+        return (await EditAsync(playlistId, action)).Refusal;
     }
 
-    private async Task<string?> EditAsync(string playlistId, Dictionary<string, string> action)
+    private async Task<PlaylistEdit> EditAsync(string playlistId, Dictionary<string, string> action)
     {
         using var document = await client.PostAsync("browse/edit_playlist", new Dictionary<string, object?>
         {
@@ -68,6 +72,6 @@ internal sealed class PlaylistService(InnerTubeClient client)
         var isDone = document.RootElement.TryGetProperty("status", out var status)
             && status.ValueKind == JsonValueKind.String
             && status.GetString() == "STATUS_SUCCEEDED";
-        return isDone ? null : InnerTubeParser.ParseRefusal(document);
+        return new PlaylistEdit(isDone ? null : InnerTubeParser.ParseRefusal(document), InnerTubeParser.ParseAddedPlace(document));
     }
 }

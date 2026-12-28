@@ -79,9 +79,10 @@ public sealed partial class MainWindow
             var title = name.Text.Trim();
             if (title.Length == 0 || !create.IsEnabled) return;
             create.IsEnabled = false;
+            string id;
             try
             {
-                await playlistService.CreateAsync(title);
+                id = await playlistService.CreateAsync(title);
             }
             catch (Exception exception) when (IsLoadFailure(exception))
             {
@@ -91,10 +92,19 @@ public sealed partial class MainWindow
                 return;
             }
             flyout.Hide();
-            pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("playlists")));
-            // Shows the new playlist, unless another page was opened meanwhile.
-            if (currentSection == "library" && libraryTab == "playlists") RetryPage();
-            await LoadLibraryPlaylistsAsync();
+            if (id.Length == 0)
+            {
+                // Without its id the app cannot add it by itself.
+                savedLibrary.OwnPlaylists = null;
+                pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("playlists")));
+                if (currentSection == "library" && libraryTab == "playlists") RetryPage();
+                return;
+            }
+            savedLibrary.Songs[id] = new PlaylistContent(DateTime.UtcNow, NewPlaylistText, []);
+            savedLibrary.OwnPlaylists?.Insert(0, new OwnPlaylist(id, title));
+            playlistOptions.Insert(0, new PlaylistOption(id, title, hasSong: false));
+            AddLibraryPlaylist(new HomeCard { Title = title, Subtitle = NewPlaylistText, Href = PlaylistUrl(id), MediaKind = "playlist" });
+            if (currentSection == "library" && libraryTab == "playlists") await RedrawPageAsync();
         }
 
         create.Click += async (_, _) => await CreateAsync();
@@ -109,11 +119,73 @@ public sealed partial class MainWindow
         flyout.ShowAt(card);
     }
 
+    private const string NewPlaylistText = "0 songs";
+
+    private static string PlaylistUrl(string id) => "https://music.youtube.com/playlist?list=" + id;
+
+    // Puts a playlist that was made or saved here into what the app knows, so the library is not loaded again.
+    private void AddLibraryPlaylist(HomeCard card)
+    {
+        RemoveLibraryPlaylist(YoutubeUrlHelper.ReadPlaylistId(card.Href));
+        savedLibrary.AddPlaylist(card);
+        savedLibrary.Save();
+        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), page =>
+        {
+            if (page.Shelves.Count > 0) SavedLibrary.InsertCard(page.Shelves[0].Cards, card);
+        });
+    }
+
+    private void RemoveLibraryPlaylist(string playlistId)
+    {
+        savedLibrary.RemovePlaylist(playlistId);
+        savedLibrary.Save();
+        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), page =>
+        {
+            foreach (var shelf in page.Shelves) shelf.Cards.RemoveAll(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == playlistId);
+        });
+    }
+
+    // Changes the saved pages the same way as YouTube changed the playlist. Song is null when only its id is known.
+    private async Task ChangeSavedPlaylistAsync(string playlistId, string videoId, bool include, string setVideoId, NowPlaying? song)
+    {
+        var cardText = savedLibrary.CardTextOf(playlistId);
+        pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), page =>
+        {
+            foreach (var card in page.Shelves.SelectMany(shelf => shelf.Cards).Where(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == playlistId))
+                card.Subtitle = cardText;
+        });
+        if (include && (song is null || setVideoId.Length == 0))
+        {
+            pageCacheService.InvalidatePlaylist(playlistId);
+            return;
+        }
+        pageCacheService.ChangePlaylist(playlistId, page =>
+        {
+            page.Subtitle = SongCount.Add(page.Subtitle, include ? 1 : -1);
+            if (!include) page.Tracks.RemoveAll(track => YoutubeUrlHelper.ReadVideoId(track.Href) == videoId);
+            // Without the end of the list, the song comes with the next part.
+            else if (page.NextToken.Length == 0)
+                page.Tracks.Insert(page.Tracks.FindLastIndex(track => track.SetVideoId.Length > 0) + 1, new CatalogTrack
+                {
+                    Title = song!.Title,
+                    Subtitle = song.Channel,
+                    ThumbnailUrl = ResolveNowPlayingThumbnail(song),
+                    Href = "https://music.youtube.com/watch?v=" + videoId + "&list=" + playlistId,
+                    Duration = FormatTime(song.DurationSeconds),
+                    SetVideoId = setVideoId,
+                });
+        });
+        if (YoutubeUrlHelper.ReadPlaylistId(currentUrl) == playlistId) await RedrawPageAsync();
+    }
+
     private async Task SetInPlaylistAsync(PlaylistOption option, string videoId, bool include)
     {
+        var song = lastNowPlaying?.VideoId == videoId ? lastNowPlaying : null;
+        PlaylistEdit edit;
         try
         {
-            if (await playlistService.SetAsync(option.Id, videoId, include) is { } refusal)
+            edit = await playlistService.SetAsync(option.Id, videoId, include);
+            if (edit.Refusal is { } refusal)
             {
                 ErrorLog.Write($"playlist change refused, include: {include}, {refusal}", null);
                 if (include && refusal.Contains(AlreadyInPlaylistText, StringComparison.OrdinalIgnoreCase)) MarkInPlaylist(option, videoId, true);
@@ -128,8 +200,7 @@ public sealed partial class MainWindow
             return;
         }
         MarkInPlaylist(option, videoId, include);
-        // The saved copy of that playlist's page is out of date now.
-        pageCacheService.InvalidateAll();
+        await ChangeSavedPlaylistAsync(option.Id, videoId, include, edit.SetVideoId, song);
     }
 
     private void MarkInPlaylist(PlaylistOption option, string videoId, bool include)
@@ -157,7 +228,13 @@ public sealed partial class MainWindow
     {
         try
         {
-            var options = await playlistService.LoadAsync(videoId);
+            List<PlaylistOption> options;
+            if (savedLibrary.OwnPlaylists is not { } own)
+            {
+                options = await playlistService.LoadAsync(videoId);
+                if (savedLibrary.IsReady) savedLibrary.OwnPlaylists = options.Select(option => new OwnPlaylist(option.Id, option.Title)).ToList();
+            }
+            else options = own.Select(playlist => new PlaylistOption(playlist.Id, playlist.Title, hasSong: false)).ToList();
             if (lastNowPlaying?.VideoId != videoId) return false;
             playlistOptions = options;
             UpdatePlaylistIcon();
@@ -175,7 +252,8 @@ public sealed partial class MainWindow
     private void RefreshPlaylistIcon()
     {
         var videoId = IsLoggedIn ? lastNowPlaying?.VideoId ?? "" : "";
-        if (videoId == playlistOptionsVideoId) return;
+        // Until the library is known, it is not known either which playlists still have the same songs.
+        if (videoId.Length > 0 && !savedLibrary.IsReady || videoId == playlistOptionsVideoId) return;
         playlistOptionsVideoId = videoId;
         playlistOptions = [];
         UpdatePlaylistIcon();

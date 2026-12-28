@@ -19,13 +19,13 @@ internal sealed class AcrylicBackdrop : SystemBackdrop
 
     public static bool IsSupported => DesktopAcrylicController.IsSupported();
 
-    public void SetTheme(Windows.UI.Color background, bool isDark)
+    public void SetTheme(Windows.UI.Color background, bool isDark, double? opacity)
     {
         configuration.Theme = isDark ? SystemBackdropTheme.Dark : SystemBackdropTheme.Light;
         controller.TintColor = background;
         controller.FallbackColor = background;
-        controller.TintOpacity = TintOpacity;
-        controller.LuminosityOpacity = LuminosityOpacity;
+        controller.TintOpacity = (float?)opacity ?? TintOpacity;
+        controller.LuminosityOpacity = (float?)opacity ?? LuminosityOpacity;
     }
 
     protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)

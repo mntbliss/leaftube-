@@ -6,17 +6,36 @@ namespace leaftube.Core.Catalog;
 
 internal sealed class PageCacheService
 {
+    private const int MaxNameLength = 130;
+    private static readonly TimeSpan KeepFilesFor = TimeSpan.FromDays(30);
+
     private readonly Dictionary<string, CacheEntry> memory = new(StringComparer.OrdinalIgnoreCase);
     private readonly string cacheDirectory;
     private readonly JsonSerializerOptions jsonOptions = new() { PropertyNameCaseInsensitive = true };
-    private int staleMinutes = 20;
+    private int staleMinutes = DeveloperSettings.MinKeepMinutes;
 
-    public void SetStaleMinutes(int minutes) => staleMinutes = Math.Max(0, minutes);
+    // A saved page that is older is asked again when it is opened, but only once per start of the app.
+    public void SetStaleMinutes(int minutes) => staleMinutes = minutes;
 
     public PageCacheService()
     {
         cacheDirectory = AppFolder.PathOf("cache");
         Directory.CreateDirectory(cacheDirectory);
+        _ = Task.Run(DeleteOldFiles);
+    }
+
+    // Pages that were not loaded for a long time, and the ones of older versions of the app.
+    private void DeleteOldFiles()
+    {
+        try
+        {
+            foreach (var file in Directory.GetFiles(cacheDirectory, "*.json").Where(file => DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > KeepFilesFor))
+                File.Delete(file);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write("old saved pages", exception);
+        }
     }
 
     public bool TryGet(string key, out CatalogPage page, out bool isStale)
@@ -36,7 +55,7 @@ internal sealed class PageCacheService
         {
             var loaded = JsonSerializer.Deserialize<CatalogPage>(File.ReadAllText(path), jsonOptions);
             if (loaded is null) return false;
-            var stale = staleMinutes <= 0 || DateTime.UtcNow - File.GetLastWriteTimeUtc(path) > TimeSpan.FromMinutes(staleMinutes);
+            var stale = DateTime.UtcNow - File.GetLastWriteTimeUtc(path) > TimeSpan.FromMinutes(staleMinutes);
             memory[key] = new CacheEntry(loaded, stale);
             page = loaded;
             isStale = stale;
@@ -73,6 +92,48 @@ internal sealed class PageCacheService
         }
     }
 
+    // Changes the saved copy of a page, which stays as old as it was.
+    public void Change(string key, Action<CatalogPage> change)
+    {
+        if (TryGet(key, out var page, out _)) ChangeFile(PathFor(key), page, change);
+    }
+
+    // Changes every saved copy of a playlist's page.
+    public void ChangePlaylist(string playlistId, Action<CatalogPage> change)
+    {
+        var opened = memory.Where(entry => entry.Key.Contains("list=" + playlistId, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(entry => PathFor(entry.Key), entry => entry.Value.Page, StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, page) in opened) ChangeFile(path, page, change);
+        foreach (var path in PlaylistFiles(playlistId).Where(path => !opened.ContainsKey(path)))
+        {
+            try
+            {
+                if (JsonSerializer.Deserialize<CatalogPage>(File.ReadAllText(path), jsonOptions) is { } page) ChangeFile(path, page, change);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+            {
+                ErrorLog.Write("saved playlist page", exception);
+            }
+        }
+    }
+
+    private static void ChangeFile(string path, CatalogPage page, Action<CatalogPage> change)
+    {
+        change(page);
+        try
+        {
+            var savedUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.UtcNow;
+            File.WriteAllText(path, JsonSerializer.Serialize(page));
+            File.SetLastWriteTimeUtc(path, savedUtc);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write("saved page", exception);
+        }
+    }
+
+    private string[] PlaylistFiles(string playlistId) => Directory.GetFiles(cacheDirectory, "*list=" + playlistId + "*.json");
+
     // Every saved copy of a playlist's page, whichever way it was opened.
     public void InvalidatePlaylist(string playlistId)
     {
@@ -81,7 +142,7 @@ internal sealed class PageCacheService
             Invalidate(key);
         try
         {
-            foreach (var file in Directory.GetFiles(cacheDirectory, "*" + part + "*.json"))
+            foreach (var file in PlaylistFiles(playlistId))
                 File.Delete(file);
         }
         catch
@@ -108,10 +169,11 @@ internal sealed class PageCacheService
     private string PathFor(string key)
     {
         var safe = string.Join("_", key.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
-        if (safe.Length > 80)
+        // Long enough for the id of a playlist, which its files are found by.
+        if (safe.Length > MaxNameLength)
         {
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
-            safe = safe[..80] + "_" + hash[..16];
+            safe = safe[..MaxNameLength] + "_" + hash[..16];
         }
         return Path.Combine(cacheDirectory, safe + ".json");
     }

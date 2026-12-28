@@ -13,20 +13,46 @@ internal sealed class InnerTubeCatalogService
     // Every channel has a playlist with all its uploads. Its id is the one of the channel with another start.
     private const string UploadsPrefix = "VLUU";
 
+    private const string HomeUrl = "https://music.youtube.com/";
+    // Explore uses the home page that was loaded for home when it is not older than this.
+    private static readonly TimeSpan KeepHomeFor = TimeSpan.FromMinutes(20);
+
     private const string LibraryPlaylistsUrl = "https://music.youtube.com/library/playlists";
     private const int MaxLibraryParts = 20;
     private const int MaxPlaylistParts = 50;
 
     private readonly InnerTubeClient client;
+    private readonly Dictionary<(AccountSession, string, string), Task<CatalogPage>> pageLoads = [];
+    private (AccountSession Session, CatalogPage Page, string NextToken, DateTime LoadedUtc)? lastHome;
 
     public InnerTubeCatalogService(InnerTubeClient client)
     {
         this.client = client;
     }
 
-    public async Task<CatalogPage> LoadPageAsync(string url, string searchTab = "all")
+    // Whether the home page shows its recommendations. Explore then starts with the ones after those.
+    public bool IsHomeShown { get; set; } = true;
+
+    // A page that is already on its way is not asked for again, unless it has to be newer than that.
+    public async Task<CatalogPage> LoadPageAsync(string url, string searchTab = "all", bool isNewRequest = false)
     {
         url = YoutubeUrlHelper.CanonicalizeHref(url);
+        var key = (client.Session, url, searchTab);
+        if (!isNewRequest && pageLoads.TryGetValue(key, out var pending)) return await pending;
+        var load = RequestPageAsync(url, searchTab);
+        pageLoads[key] = load;
+        try
+        {
+            return await load;
+        }
+        finally
+        {
+            if (pageLoads.GetValueOrDefault(key) == load) pageLoads.Remove(key);
+        }
+    }
+
+    private async Task<CatalogPage> RequestPageAsync(string url, string searchTab)
+    {
         if (url == AccountInfo.PageWithoutChannel) return new CatalogPage { Kind = "profile", Href = url, RequestedHref = url };
         var section = YoutubeUrlHelper.SectionForUrl(url);
         if (section == "search")
@@ -43,11 +69,16 @@ internal sealed class InnerTubeCatalogService
 
         var browseId = BrowseIdFor(url);
         var isChannel = section == "profile" && browseId.StartsWith("UC", StringComparison.Ordinal);
+        var session = client.Session;
+        var recommendations = section == "explore" && session.IsLoggedIn ? LoadRecommendationsAsync() : null;
         var publicChannel = isChannel ? LoadPublicAsync(browseId) : Task.FromResult<JsonDocument?>(null);
         var publicUploads = isChannel ? LoadPublicAsync(UploadsPrefix + browseId["UC".Length..]) : Task.FromResult<JsonDocument?>(null);
         using var browse = await client.PostAsync("browse", new Dictionary<string, object?> { ["browseId"] = browseId });
         var browsePage = InnerTubeParser.ParseBrowse(browse, url);
         browsePage.RequestedHref = url;
+        if (section == "home") lastHome = (session, browsePage, InnerTubeParser.ParseHomeToken(browse), DateTime.UtcNow);
+        // YouTube makes its explore page for a country, not for an account. What it recommends to the account goes first.
+        if (recommendations is not null) browsePage.Shelves = [.. await recommendations, .. browsePage.Shelves];
         using var channel = await publicChannel;
         if (channel is not null) InnerTubeParser.AddPublicChannelStats(channel, browsePage);
         using var uploads = await publicUploads;
@@ -58,6 +89,32 @@ internal sealed class InnerTubeCatalogService
             browsePage.NextToken = first.NextToken;
         }
         return browsePage;
+    }
+
+    // Only adds to the page, so the page opens without it when this fails.
+    private async Task<List<HomeShelf>> LoadRecommendationsAsync()
+    {
+        try
+        {
+            if (lastHome is not { } home || home.Session != client.Session || DateTime.UtcNow - home.LoadedUtc > KeepHomeFor)
+            {
+                await LoadPageAsync(HomeUrl);
+                if (lastHome is not { } loaded) return [];
+                home = loaded;
+            }
+            List<HomeShelf> more = [];
+            if (home.NextToken.Length > 0)
+            {
+                using var document = await client.PostAsync("browse", new Dictionary<string, object?> { ["continuation"] = home.NextToken });
+                more = InnerTubeParser.ParseBrowse(document, HomeUrl).Shelves;
+            }
+            return IsHomeShown && more.Count > 0 ? more : [.. home.Page.Shelves, .. more];
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            ErrorLog.Write("recommendations for explore", exception);
+            return [];
+        }
     }
 
     // Only adds to the page, so the page opens without it when this fails.
@@ -106,7 +163,8 @@ internal sealed class InnerTubeCatalogService
     }
 
     // All playlists in the library of the signed-in account, not only the latest ones. Liked music is the first.
-    public async Task<List<HomeCard>> LoadLibraryPlaylistsAsync()
+    // Also the page they come from, so it does not have to be loaded again when it is opened.
+    public async Task<(CatalogPage Page, List<HomeCard> Playlists)> LoadLibraryPlaylistsAsync()
     {
         var page = await LoadPageAsync(LibraryPlaylistsUrl);
         var cards = page.Shelves.SelectMany(shelf => shelf.Cards).ToList();
@@ -117,8 +175,8 @@ internal sealed class InnerTubeCatalogService
             cards.AddRange(more.Cards);
             token = more.NextToken;
         }
-        return cards.Where(card => card.MediaKind == "playlist").DistinctBy(card => card.Href)
-            .OrderByDescending(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == PlaylistService.LikedMusicId).ToList();
+        return (page, cards.Where(card => card.MediaKind == "playlist").DistinctBy(card => card.Href)
+            .OrderByDescending(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == PlaylistService.LikedMusicId).ToList());
     }
 
     // The songs of a whole playlist. Songs that YouTube only suggests for it have no place in it, so they are left out.

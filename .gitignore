@@ -37,6 +37,3 @@ PublishScripts/
 # IDE
 .idea/
 *.DotSettings.user
-
-# Secrets
-configs/telegram.json
