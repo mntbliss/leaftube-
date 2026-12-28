@@ -1,5 +1,7 @@
+
+
 <p align="center">
-  <img src="docs/images/banner_high.png" alt="" width="440" />
+  <sub><em>～✦ youtube music desktop player with a native windows shell (´ ꒳ ` ) ✦～</em></sub>
 </p>
 
 <p align="center">
@@ -8,10 +10,6 @@
 
 <p align="center">
   <a href="https://github.com/mntbliss/leaftube-/releases/latest"><img src="docs/images/download.png" alt="Download" width="200" /></a>
-</p>
-
-<p align="center">
-  <sub><em>～✦ youtube music desktop player with a native windows shell (´ ꒳ ` ) ✦～</em></sub>
 </p>
 
 <p align="center">
@@ -43,19 +41,18 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/banner_low.png" alt="" width="440" />
-</p>
-
-<p align="center">
   <img src="Assets/readme/features.svg" alt="some features" width="560" />
 </p>
 
 <div align="left">
 
-- native windows app that plays YouTube Music without ads
-- never stops to ask "still listening?"
-- discord status, friends can join your song with one button
-- media keys, taskbar buttons and a small taskbar player
+- native windows app (less RAM usage and faster overall)
+- no ads and tracking, just u and music
+- taskbar buttons and a small taskbar mini-player (optional)
+- discord status, friends can listen your song with one button
+- multi channel support
+- set your quality (no more AUTO quality!)
+- video/audio/album/playlists support with switch between audio/video
 - [your own themes, hovers and sounds](docs/plugins.md) ✿ [`leaf://` links](docs/protocol.md)
 
 </div>
@@ -68,48 +65,46 @@
   <img src="Assets/readme/faq.svg" alt="frequently asked questions" width="560" />
 </p>
 
-<div align="center">
+<div align="left">
 
 <details>
 <summary><b>is it spammy? (・_・;)</b></summary>
-<br />
-nope! pages are remembered, and your playlists load at most <b>once per start</b> (￣▽￣)ノ
-<br /><br />
+  
+> nope! pages are remembered, and your playlists load at most <b>once per start</b> (￣▽￣)ノ
+> 
+> We also use underlying webview for utube playback so no innertube blocking from google
 </details>
 
 <details>
 <summary><b>is it optimised? ᕙ(•̀ᗜ•́)ᕗ</b></summary>
-<br />
-native windows app, not electron. the hidden youtube page that plays the music is the heaviest part.
-<br /><br />
+  
+> yesss, 300% less RAM usage than chrome
+> 
+> native windows app UI
 </details>
 
 <details>
 <summary><b>is it safe to login with my account? (｡•́︿•̀｡)</b></summary>
-<br />
-you type your password on google's own page, leaftube never saves it.<br />it is unofficial though, so nobody can promise what youtube thinks. login is optional!
-<br /><br />
+
+> u login on the google itself (we even added login URL u can copy it if not sure) and we just use it as a provider from **account** button → sign in on google own page
+> 
+> but dont worry login is optional!
 </details>
 
 <details>
-<summary><b>how does login work? (・・ )?</b></summary>
-<br />
-<b>account</b> button → sign in on google's page → it closes by itself ✧<br /><b>log out</b> removes the login from this computer.
-<br /><br />
+<summary><b>i found a bug/having trouble? (・・ )?</b></summary>
+
+> open github issue with screenshots (optional but will help much more) and steps to reproduce this
 </details>
 
 <details>
-<summary><b>what can i customize? (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧</b></summary>
-<br />
-themes ✿ fonts ✿ see-through window ✿ hovers ✿ slider handles<br />home picture ✿ texts ✿ discord buttons ✿ taskbar player
-<br /><br />
-</details>
+<summary><b>what and can i customize? ⸜(｡˃ ᵕ ˂)⸝✧</b></summary>
 
-<details>
-<summary><b>can i add or change anything? ⸜(｡˃ ᵕ ˂)⸝</b></summary>
-<br />
-yes yes! press <b>+</b> next to the themes to make your own, or <a href="docs/plugins.md">create a plugin</a>.<br />only add scripts you trust.
-<br /><br />
+> yes yes! press <b>+</b> next to the themes to make your own, or <a href="docs/plugins.md">create a plugin</a>
+>
+> You can modify anything!: themes ✿ fonts ✿ see-through window ✿ hovers ✿ slider handles<br />home picture ✿ texts ✿ discord buttons ✿ taskbar player
+>
+> **NOTE: only add pluhgins you trust since they can try to execute code on your computer**
 </details>
 
 </div>
@@ -119,8 +114,9 @@ yes yes! press <b>+</b> next to the themes to make your own, or <a href="docs/pl
 </p>
 
 <p align="center">
-  <img src="docs/images/3.gif" alt="" width="440" />
+  <img src="docs/images/banner_low.png" alt="" width="440" />
 </p>
+
 
 <p align="center">
   <sub>♡ made with tea and sugarcubes ♡</sub>
