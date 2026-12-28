@@ -17,7 +17,7 @@
             <RowDefinition Height="88" />
         </Grid.RowDefinitions>
 
-        <Grid x:Name="TitleBarHost" Background="{ThemeResource LeafPageBrush}" Padding="10,0,140,0">
+        <Grid x:Name="TitleBarHost" Background="{ThemeResource LeafPanelBrush}" Padding="10,0,140,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />

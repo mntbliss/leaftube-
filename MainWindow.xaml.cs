@@ -2191,7 +2191,7 @@ public sealed partial class MainWindow : Window
         titleBar.ButtonHoverBackgroundColor = hover;
         titleBar.ButtonPressedBackgroundColor = hover;
         titleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
-        WindowChromeHelper.SetFrameColor(this, ThemeService.GetColor("LeafBackgroundBrush"), ThemeService.IsDark);
+        WindowChromeHelper.SetFrameColor(this, ThemeService.GetColor("LeafSurfaceBrush"), ThemeService.IsDark);
     }
 
     private void ApplyWebViewBackground()
