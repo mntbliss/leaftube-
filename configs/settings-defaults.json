@@ -1,12 +1,18 @@
 {
   "developer": {
     "isDeveloperConsoleEnabled": false,
-    "pageCacheStaleMinutes": 20,
+    "pageCacheStaleMinutes": 10,
     "keepAliveIntervalSeconds": 12
   },
   "home": {
     "greetingTemplate": "haii {user} (´꒳`)",
-    "showHomePlaylists": true
+    "emptyText": "nothing there yet (´｡• ᵕ •｡`)",
+    "errorText": "sowwy, we couwdnt load the pawge (╥﹏╥)",
+    "showHomePlaylists": true,
+    "showRecommendations": true,
+    "isOwnPictureShown": false,
+    "pictureOpacity": 0.3,
+    "channelPictureOpacity": 0.05
   },
   "window": {
     "width": 1280,
@@ -16,6 +22,7 @@
     "theme": "light",
     "isAcrylicEnabled": false,
     "hoverMotion": "scale",
+    "hoverDurationMs": 0,
     "sliderHandle": "petal-4",
     "isTaskbarPlayerEnabled": true
   },
@@ -35,7 +42,7 @@
     "isVideosInsteadOfPicture": true,
     "isAutoplayEnabled": true,
     "preferredQuality": "hd1080",
-    "volumeLevel": 0.5,
+    "volumeLevel": 0.4,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
     "queueAutoscrollResumeSeconds": 5

@@ -9,10 +9,11 @@
     "height": 800,
     "minWidth": 960,
     "minHeight": 640,
-    "theme": "my-theme",
+    "theme": "light",
     "isAcrylicEnabled": false,
     "fontFamily": "Outfit",
     "hoverMotion": "scale",
+    "hoverDurationMs": 0,
     "sliderHandle": "petal-4",
     "isTaskbarPlayerEnabled": false
   },
@@ -30,17 +31,23 @@
   "youtubeMusic": {
     "url": "https://music.youtube.com",
     "isVideosInsteadOfPicture": true,
-    "isAutoplayEnabled": true,
+    "isAutoplayEnabled": false,
     "repeatMode": "All",
     "preferredQuality": "hd720",
-    "volumeLevel": 0.16363636363636364,
+    "volumeLevel": 0.08181818181818182,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
     "queueAutoscrollResumeSeconds": 5
   },
   "home": {
     "greetingTemplate": "haii {user} (\u00B4\uA4B3\u0060)",
-    "showHomePlaylists": true
+    "emptyText": "nothing there yet (\u00B4\uFF61\u2022 \u1D55 \u2022\uFF61\u0060)",
+    "errorText": "sowwy, we couwdnt load the pawge (\u2565\uFE4F\u2565)",
+    "showHomePlaylists": true,
+    "showRecommendations": true,
+    "isOwnPictureShown": true,
+    "pictureOpacity": 0.3,
+    "channelPictureOpacity": 0.05
   },
   "playback": {
     "positionRefreshMs": 1000,
