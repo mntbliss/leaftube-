@@ -1,0 +1,27 @@
+/* Your own theme.
+   1. Copy this folder to %LOCALAPPDATA%\leaftube\plugins and rename it.
+   2. In plugin.json set your own "id" and "name", and "base" to "light" or "dark".
+   3. Change the colors below. Every line is optional: a missing one comes from the base theme.
+   All names are in plugins\light\theme.css. Colors are #RRGGBB, or #RRGGBBAA to make them see-through. */
+
+:root {
+  --background-color: #1F2430;
+  --surface-color: #282E3C;
+  --text-color: #DDE3F0;
+  --muted-text-color: #97A3BC;
+  --accent-color: #7FA8E0;
+  --primary-color: #7FA8E0;
+
+  --buttons-color: #707B93;
+  --buttons-inactive-color: #636E85;
+  --buttons-inactive-grayscale: 50%;
+
+  --progress-bar-active-color: #7FA8E0;
+  --progress-bar-inactive-color: #3A4356;
+
+  --slider-inner-color: #7FA8E0;
+  --slider-outer-color: #3A4356;
+  --slider-handle-color: #9CC4FF;
+
+  --borders-color: #7FA8E066;
+}

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="leaftube.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:leaftube"
+    RequestedTheme="Light">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <ResourceDictionary Source="Themes/LeafTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <Color x:Key="SystemAccentColor">#FF6F8A58</Color>
+                    <Color x:Key="SystemAccentColorLight1">#FF8AA56E</Color>
+                    <Color x:Key="SystemAccentColorLight2">#FF7D9464</Color>
+                    <Color x:Key="SystemAccentColorLight3">#FF97A586</Color>
+                    <Color x:Key="SystemAccentColorDark1">#FF5C7348</Color>
+                    <Color x:Key="SystemAccentColorDark2">#FF4E633C</Color>
+                    <Color x:Key="SystemAccentColorDark3">#FF3F5230</Color>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <Color x:Key="SystemAccentColor">#FF8AA56E</Color>
+                    <Color x:Key="SystemAccentColorLight1">#FF9BB57E</Color>
+                    <Color x:Key="SystemAccentColorLight2">#FF9BB57E</Color>
+                    <Color x:Key="SystemAccentColorLight3">#FFB7C2A8</Color>
+                    <Color x:Key="SystemAccentColorDark1">#FF6F8A58</Color>
+                    <Color x:Key="SystemAccentColorDark2">#FF5C7348</Color>
+                    <Color x:Key="SystemAccentColorDark3">#FF4E633C</Color>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

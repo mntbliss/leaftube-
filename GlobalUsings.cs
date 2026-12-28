@@ -1,0 +1,14 @@
+﻿global using leaftube.UI.Helpers;
+global using leaftube.Core.Catalog;
+global using leaftube.Core.Playback;
+global using leaftube.Core.Session;
+global using leaftube.Core.Settings;
+global using leaftube.Core.Diagnostics;
+global using leaftube.Core.Discord;
+global using leaftube.Core.Tray;
+global using leaftube.Core.MediaControls;
+global using leaftube.Core.Links;
+global using leaftube.Core.Updates;
+global using leaftube.Models;
+global using leaftube.Plugins;
+global using leaftube.UI.Theming;

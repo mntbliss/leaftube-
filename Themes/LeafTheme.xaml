@@ -1,0 +1,450 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:leaftube">
+
+    <!-- Colors come from the theme.css of the chosen theme. See UI/Theming/ThemeTokens.cs. -->
+    <!-- The same in every theme: log out. -->
+    <SolidColorBrush x:Key="LeafDangerBrush" Color="#CF4B55" />
+    <SolidColorBrush x:Key="LeafBackgroundBrush" />
+    <!-- The window background and its side and player bars. With acrylic they let the blur through. -->
+    <SolidColorBrush x:Key="LeafPageBrush" />
+    <SolidColorBrush x:Key="LeafPanelBrush" />
+    <SolidColorBrush x:Key="LeafSurfaceBrush" />
+    <SolidColorBrush x:Key="LeafSurfaceHoverBrush" />
+    <SolidColorBrush x:Key="LeafDeepBrush" />
+    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" />
+    <SolidColorBrush x:Key="LeafBorderBrush" />
+    <SolidColorBrush x:Key="LeafCreamBrush" />
+    <SolidColorBrush x:Key="LeafThemeBlendBrush" />
+    <SolidColorBrush x:Key="LeafTextBrush" />
+    <SolidColorBrush x:Key="TextFillColorPrimaryBrush" />
+    <SolidColorBrush x:Key="TextControlHeaderForeground" />
+    <SolidColorBrush x:Key="SliderHeaderForeground" />
+    <SolidColorBrush x:Key="ToggleSwitchHeaderForeground" />
+    <SolidColorBrush x:Key="ToggleSwitchContentForeground" />
+    <SolidColorBrush x:Key="ButtonForeground" />
+    <SolidColorBrush x:Key="ButtonForegroundPointerOver" />
+    <SolidColorBrush x:Key="ButtonForegroundPressed" />
+    <SolidColorBrush x:Key="TextControlForeground" Opacity="0.5" />
+    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Opacity="0.5" />
+    <SolidColorBrush x:Key="TextControlForegroundFocused" Opacity="0.5" />
+    <SolidColorBrush x:Key="LeafMutedTextBrush" />
+    <SolidColorBrush x:Key="TextFillColorSecondaryBrush" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Opacity="0.42" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Opacity="0.42" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Opacity="0.42" />
+    <SolidColorBrush x:Key="LeafAccentBrush" />
+    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" />
+    <SolidColorBrush x:Key="ToolTipBorderBrush" />
+    <SolidColorBrush x:Key="ScrollBarThumbFill" />
+    <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" />
+    <SolidColorBrush x:Key="ScrollBarThumbFillPressed" />
+    <SolidColorBrush x:Key="ScrollBarThumbBackground" />
+    <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForeground" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForegroundPointerOver" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForegroundPressed" />
+    <SolidColorBrush x:Key="LeafPrimaryBrush" />
+    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" />
+    <SolidColorBrush x:Key="SystemAccentColorBrush" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOn" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" />
+    <SolidColorBrush x:Key="LeafButtonBrush" />
+    <SolidColorBrush x:Key="LeafButtonInactiveBrush" />
+    <SolidColorBrush x:Key="LeafProgressActiveBrush" />
+    <SolidColorBrush x:Key="LeafProgressInactiveBrush" />
+    <SolidColorBrush x:Key="LeafSliderInnerBrush" />
+    <SolidColorBrush x:Key="SliderTrackValueFill" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPressed" />
+    <SolidColorBrush x:Key="LeafSliderOuterBrush" />
+    <SolidColorBrush x:Key="SliderTrackFill" />
+    <SolidColorBrush x:Key="SliderTrackFillPointerOver" />
+    <SolidColorBrush x:Key="SliderTrackFillPressed" />
+    <SolidColorBrush x:Key="SliderTrackFillDisabled" />
+    <SolidColorBrush x:Key="LeafSliderHandleBrush" />
+    <SolidColorBrush x:Key="SliderThumbBackground" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" />
+    <SolidColorBrush x:Key="LeafOverlayBrush" />
+    <SolidColorBrush x:Key="ToolTipBackgroundBrush" />
+    <SolidColorBrush x:Key="LeafOverlayTextBrush" />
+    <SolidColorBrush x:Key="ToolTipForegroundBrush" />
+    <!-- Buttons, dropdowns, menus and switches of WinUI, which would be plain gray or white without these. -->
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" />
+    <SolidColorBrush x:Key="ButtonBackground" />
+    <SolidColorBrush x:Key="ComboBoxBackground" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundFocused" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOff" />
+    <SolidColorBrush x:Key="TextControlButtonBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" />
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemBackgroundPressed" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOffPressed" />
+    <SolidColorBrush x:Key="TextControlButtonBackgroundPressed" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" />
+    <SolidColorBrush x:Key="ComboBoxForeground" />
+    <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxForegroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxForegroundFocused" />
+    <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" />
+    <SolidColorBrush x:Key="ComboBoxHeaderForeground" />
+    <SolidColorBrush x:Key="ComboBoxDropDownForeground" />
+    <SolidColorBrush x:Key="ComboBoxItemForeground" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForeground" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemForeground" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemForegroundPointerOver" />
+    <SolidColorBrush x:Key="ToggleMenuFlyoutItemForegroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" />
+    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" />
+    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOff" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOffPressed" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPressed" />
+    <SolidColorBrush x:Key="TextControlButtonForeground" />
+    <SolidColorBrush x:Key="TextControlButtonForegroundPointerOver" />
+    <SolidColorBrush x:Key="TextControlButtonForegroundPressed" />
+    <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" />
+    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" />
+
+    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+    <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="Transparent" />
+
+    <!-- Behind the scroll handle: black at 40%. -->
+    <SolidColorBrush x:Key="ScrollBarTrackFill" Color="#66000000" />
+    <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="#66000000" />
+    <SolidColorBrush x:Key="ScrollBarTrackFillDisabled" Color="#66000000" />
+    <SolidColorBrush x:Key="ScrollBarTrackStroke" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackStrokeDisabled" Color="Transparent" />
+
+    <CornerRadius x:Key="LeafVideoCornerRadius">28</CornerRadius>
+
+    <Style x:Key="LeafMenuPresenterStyle" TargetType="MenuFlyoutPresenter">
+        <Setter Property="Background" Value="{ThemeResource LeafSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource LeafBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="MaxHeight" Value="380" />
+    </Style>
+
+    <Style x:Key="LeafFlyoutPresenterStyle" TargetType="FlyoutPresenter">
+        <Setter Property="Background" Value="{ThemeResource LeafSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource LeafBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="14" />
+    </Style>
+
+    <Style x:Key="LeafToggleSwitchStyle" TargetType="ToggleSwitch">
+        <Setter Property="Foreground" Value="{ThemeResource LeafTextBrush}" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style x:Key="LeafSettingsSliderStyle" TargetType="Slider">
+        <Setter Property="Foreground" Value="{ThemeResource LeafTextBrush}" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <!-- The DataContext of the handle is the value shown above it. -->
+                    <Grid Background="Transparent">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <ContentPresenter
+                            x:Name="HeaderContentPresenter"
+                            Content="{TemplateBinding Header}"
+                            Foreground="{ThemeResource LeafTextBrush}"
+                            Margin="0,0,0,4" />
+                        <Grid x:Name="SliderContainer" Grid.Row="1" Background="Transparent">
+                            <Grid x:Name="HorizontalTemplate" Height="28">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Rectangle
+                                    x:Name="HorizontalTrackRect"
+                                    Grid.ColumnSpan="3"
+                                    Height="4"
+                                    VerticalAlignment="Center"
+                                    Fill="{ThemeResource SliderTrackFill}"
+                                    RadiusX="2"
+                                    RadiusY="2" />
+                                <Rectangle
+                                    x:Name="HorizontalDecreaseRect"
+                                    Height="4"
+                                    VerticalAlignment="Center"
+                                    Fill="{ThemeResource SliderTrackValueFill}"
+                                    RadiusX="2"
+                                    RadiusY="2" />
+                                <Thumb
+                                    x:Name="HorizontalThumb"
+                                    Grid.Column="1"
+                                    Width="18"
+                                    Height="18"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    DataContext="{TemplateBinding Value}">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Grid Background="Transparent">
+                                                <local:LeafIcon Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Grid>
+                            <Grid x:Name="VerticalTemplate" Visibility="Collapsed" />
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LeafIconButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource LeafTextBrush}" />
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverFill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverFill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverFill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.08" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border
+                            x:Name="HoverFill"
+                            Background="{ThemeResource LeafSurfaceHoverBrush}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Opacity="0" />
+                        <ContentPresenter
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LeafGhostButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource LeafTextBrush}" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <ContentPresenter
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="Center"
+                            Padding="{TemplateBinding Padding}"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LeafRailButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource LeafTextBrush}" />
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,4" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverFill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverFill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverFill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.08" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border
+                            x:Name="HoverFill"
+                            Background="{ThemeResource LeafSurfaceHoverBrush}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Opacity="0" />
+                        <ContentPresenter
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LeafCardButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <ContentPresenter />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LeafSearchBoxStyle" TargetType="TextBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource TextControlForeground}" />
+        <Setter Property="PlaceholderForeground" Value="{ThemeResource TextControlPlaceholderForeground}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="PlaceholderStates">
+                                <VisualState x:Name="PlaceholderTextVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="PlaceholderTextContentPresenter.Visibility" Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PlaceholderTextCollapsed">
+                                    <VisualState.Setters>
+                                        <Setter Target="PlaceholderTextContentPresenter.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ScrollViewer
+                            x:Name="ContentElement"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalScrollMode="Enabled"
+                            VerticalScrollMode="Disabled"
+                            HorizontalScrollBarVisibility="Hidden"
+                            VerticalScrollBarVisibility="Hidden"
+                            IsTabStop="False"
+                            ZoomMode="Disabled"
+                            AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock
+                            x:Name="PlaceholderTextContentPresenter"
+                            Margin="{TemplateBinding Padding}"
+                            Foreground="{TemplateBinding PlaceholderForeground}"
+                            Text="{TemplateBinding PlaceholderText}"
+                            IsHitTestVisible="False"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

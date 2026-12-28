@@ -1,13 +1,11 @@
 
-<p align="center">
-  <img src="docs/images/banner_high.png" alt="" width="440" />
-</p>
-<!-- <p align="center">
-  <sub>⁕～ ✧ ～⁕</sub>
-</p> -->
 
 <p align="center">
-  <sub>⋆ <a href="docs/install.md">clone & install</a> ✿ <a href="docs/qna.md">troubleshooting</a> ✿ <a href="docs/credits.md">credits & deps</a> ⋆</sub>
+  <sub><em>～✦ youtube music desktop player with a native windows shell (´ ꒳ ` ) ✦～</em></sub>
+</p>
+
+<p align="center">
+  <sub>⋆ <a href="docs/fork.md">fork & edit</a> ✿ <a href="docs/plugins.md">create a plugin</a> ✿ <a href="docs/protocol.md">leaf:// links</a> ✿ <a href="docs/qna.md">troubleshooting</a> ✿ <a href="docs/credits.md">credits & deps</a> ⋆</sub>
 </p>
 
 <p align="center">
@@ -15,57 +13,110 @@
 </p>
 
 <p align="center">
-  <sub><em>～✦ small youtube music desktop wrapper without distractions and ads (´ ꒳ \` ) ✦～</em></sub>
+  <img src="Assets/readme/button-noads.svg" alt="no ads yay!" width="88" />
+  <img src="Assets/readme/button-taskbar.svg" alt="taskbar player" width="88" />
+  <img src="Assets/readme/button-customize.svg" alt="easy to customize! (themes too!)" width="134" />
+  <img src="Assets/readme/button-discord.svg" alt="discord status!" width="88" />
+  <img src="Assets/readme/button-winui.svg" alt="native win ui" width="88" />
 </p>
-
-<br /><br />
 
 <p align="center">
-  <img src="docs/screenshots/leaftube4.png" alt="" width="340" />
-  <img src="docs/screenshots/leaftube3.png" alt="" width="340" />
-  
-  <img src="docs/screenshots/leaftube6.png" alt="" width="340" />
-  <img src="docs/screenshots/leaftube7.png" alt="" width="340" />
-  
-  <img src="docs/screenshots/leaftube8.png" alt="" width="340" />
-  <img src="docs/screenshots/leaftube11.png" alt="" width="200" />
+  <img src="Assets/readme/rhombus.svg" alt="" width="720" />
 </p>
 
-<br /><br />
+<p align="center">
+  <img src="docs/screenshots/light.webp" alt="light theme" width="32%" />
+  <img src="docs/screenshots/coffee.webp" alt="coffee theme" width="32%" />
+  <img src="docs/screenshots/strawberry.webp" alt="strawberry theme" width="32%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/dark.webp" alt="dark theme" width="32%" />
+  <img src="docs/screenshots/black-shores.webp" alt="black shores theme" width="32%" />
+  <img src="docs/screenshots/ocean.webp" alt="ocean theme" width="32%" />
+</p>
+
+<p align="center">
+  <img src="Assets/readme/rhombus.svg" alt="" width="720" />
+</p>
+
+<p align="center">
+  <img src="Assets/readme/features.svg" alt="some features" width="560" />
+</p>
+
+<div align="left">
+
+- native windows app (less RAM usage and faster overall)
+- no ads and tracking, just u and music
+- taskbar buttons and a small taskbar mini-player (optional)
+- discord status, friends can listen your song with one button
+- multi channel support
+- set your quality (no more AUTO quality!)
+- video/audio/album/playlists support with switch between audio/video
+- [your own themes, hovers and sounds](docs/plugins.md) ✿ [`leaf://` links](docs/protocol.md)
+
+</div>
+
+<p align="center">
+  <img src="Assets/readme/rhombus.svg" alt="" width="720" />
+</p>
+
+<p align="center">
+  <img src="Assets/readme/faq.svg" alt="frequently asked questions" width="560" />
+</p>
+
+<div align="left">
+
+<details>
+<summary><b>is it spammy? (・_・;)</b></summary>
+  
+> nope! pages are remembered, and your playlists load at most <b>once per start</b> (￣▽￣)ノ
+> 
+> We also use underlying webview for utube playback so no innertube blocking from google
+</details>
+
+<details>
+<summary><b>is it optimised? ᕙ(•̀ᗜ•́)ᕗ</b></summary>
+  
+> yesss, 300% less RAM usage than chrome
+> 
+> native windows app UI
+</details>
+
+<details>
+<summary><b>is it safe to login with my account? (｡•́︿•̀｡)</b></summary>
+
+> u login on the google itself (we even added login URL u can copy it if not sure) and we just use it as a provider from **account** button → sign in on google own page
+> 
+> but dont worry login is optional!
+</details>
+
+<details>
+<summary><b>i found a bug/having trouble? (・・ )?</b></summary>
+
+> open github issue with screenshots (optional but will help much more) and steps to reproduce this
+</details>
+
+<details>
+<summary><b>what and can i customize? ⸜(｡˃ ᵕ ˂)⸝✧</b></summary>
+
+> yes yes! press <b>+</b> next to the themes to make your own, or <a href="docs/plugins.md">create a plugin</a>
+>
+> You can modify anything!: themes ✿ fonts ✿ see-through window ✿ hovers ✿ slider handles<br />home picture ✿ texts ✿ discord buttons ✿ taskbar player
+>
+> **NOTE: only add pluhgins you trust since they can try to execute code on your computer**
+</details>
+
+</div>
+
+<p align="center">
+  <img src="Assets/readme/rhombus.svg" alt="" width="720" />
+</p>
 
 <p align="center">
   <img src="docs/images/banner_low.png" alt="" width="440" />
 </p>
 
-<h2 align="center">✧˚ ༘ ⋆｡♡˚ Some features ˚♡｡⋆ ༘˚✧</h2>
-
-<div align="left">
-
-- no ads
-- de-bloated UI / play / other lists
-- ~~no pause (idk about that never got it)~~ there is a freaking pause i lied, ill fix it soon
-- discord RPC + listen together
-- customisation (custom buttons / custom app setup / acrylic theme / etc.)
-- pin (lock) on top of all windows
-- mini player (with like/dislike and loop cycles on tap/doubletap poster)
-- custom protocol `leaf://` deeplinking, so users can link track/playlist directly
-- poster player (OBS type thing) for streamers
-
-
-✧ Supported deeplink formats
-direct video id: `leaf:///dQw4w9WgXcQ[:seconds]`, `leaf:///watch?v=your_video_id:at_seconds`
-track alias: `leaf:///track/dQw4w9WgXcQ[:seconds]`
-playlist alias: `leaf:///playlist/PL...[:seconds]`
-
-> safe routes with sanitized params only: `watch?v=...` (+ optional safe list, index, start|t) `playlist?list=...`, `browse?browseId=...`
-
-</div>
-
-<br/><br/>
-
-<p align="center">
-  <img src="docs/images/3.gif" alt="" width="440" />
-</p>
 
 <p align="center">
   <sub>♡ made with tea and sugarcubes ♡</sub>

@@ -1,0 +1,9 @@
+{
+  "id": "black-shores",
+  "name": "black shores",
+  "version": "1.0.0",
+  "enabledByDefault": false,
+  "kind": "theme",
+  "base": "dark",
+  "theme": "theme.css"
+}

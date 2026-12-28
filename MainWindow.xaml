@@ -1,0 +1,674 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="leaftube.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:leaftube"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="leaftube"
+    mc:Ignorable="d">
+
+    <Grid x:Name="ThemeRevealHost" Background="{StaticResource LeafThemeBlendBrush}">
+    <Grid x:Name="RootGrid" Background="{ThemeResource LeafPageBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="46" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="88" />
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="TitleBarHost" Background="{ThemeResource LeafPanelBrush}" Padding="10,0,140,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <local:LeafIcon Icon="leaf" IconSize="20" VerticalAlignment="Center" Margin="6,0,12,0" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                <Button x:Name="BackButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnBackClicked">
+                    <local:LeafIcon Icon="back" IconSize="16" />
+                </Button>
+                <Button x:Name="ReloadButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnReloadClicked">
+                    <local:LeafIcon Icon="refresh" IconSize="16" />
+                </Button>
+                <Grid Width="320" Height="32">
+                    <Border
+                        x:Name="SearchBorderHost"
+                        BorderThickness="1"
+                        BorderBrush="{ThemeResource LeafBorderBrush}"
+                        CornerRadius="16"
+                        Background="Transparent"
+                        IsHitTestVisible="False" />
+                    <TextBox
+                        x:Name="SearchBox"
+                        Width="320"
+                        Height="32"
+                        Padding="36,6,12,6"
+                        AutomationProperties.Name="search"
+                        Style="{StaticResource LeafSearchBoxStyle}"
+                        KeyDown="OnSearchKeyDown"
+                        TextChanged="OnSearchTextChanged" />
+                    <local:LeafIcon Icon="search" IconSize="15" BrushKey="LeafButtonInactiveBrush" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" />
+                </Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" Margin="0,0,8,0">
+                <Button
+                    x:Name="MediaIdButton"
+                    Style="{StaticResource LeafGhostButtonStyle}"
+                    Height="28"
+                    Opacity="0.38"
+                    Visibility="Collapsed"
+                    VerticalAlignment="Center"
+                    ToolTipService.ToolTip="copy">
+                    <TextBlock
+                        x:Name="MediaIdText"
+                        FontSize="12"
+                        Foreground="{ThemeResource LeafTextBrush}"
+                        VerticalAlignment="Center" />
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="raw url" Click="OnCopyRawUrlClicked" />
+                            <MenuFlyoutItem Text="leaf url" Click="OnCopyLeafUrlClicked" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button
+                    x:Name="UpdateButton"
+                    Style="{StaticResource LeafGhostButtonStyle}"
+                    Height="28"
+                    Visibility="Collapsed"
+                    VerticalAlignment="Center"
+                    Click="OnUpdateClicked">
+                    <TextBlock Text="update" FontSize="12" Foreground="{ThemeResource LeafAccentBrush}" VerticalAlignment="Center" />
+                </Button>
+                <Button
+                    x:Name="ThemeButton"
+                    Style="{StaticResource LeafIconButtonStyle}"
+                    AutomationProperties.Name="theme">
+                    <Ellipse Width="16" Height="16" Fill="{ThemeResource LeafAccentBrush}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="68" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                x:Name="RailBorder"
+                Background="{ThemeResource LeafPanelBrush}"
+                BorderBrush="{ThemeResource LeafBorderBrush}"
+                BorderThickness="0,0,1,0">
+                <Grid>
+                <StackPanel Padding="0,10" HorizontalAlignment="Center">
+                    <Button x:Name="HomeRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnHomeClicked" ToolTipService.ToolTip="home">
+                        <local:LeafIcon x:Name="HomeRailIcon" Icon="home" IconSize="22" />
+                    </Button>
+                    <Button x:Name="ExploreRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnExploreClicked" ToolTipService.ToolTip="explore">
+                        <local:LeafIcon x:Name="ExploreRailIcon" Icon="recommendations" IconSize="22" />
+                    </Button>
+                    <Button x:Name="LibraryRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnLibraryClicked" ToolTipService.ToolTip="library" Visibility="Collapsed">
+                        <local:LeafIcon x:Name="LibraryRailIcon" Icon="saved" IconSize="22" />
+                    </Button>
+                    <Button
+                        x:Name="AccountRailButton"
+                        Style="{StaticResource LeafRailButtonStyle}"
+                        Click="OnAccountClicked"
+                        ToolTipService.ToolTip="account">
+                        <Grid Width="28" Height="28">
+                            <Border
+                                Width="28"
+                                Height="28"
+                                CornerRadius="14"
+                                Background="{ThemeResource LeafSurfaceBrush}"
+                                BorderBrush="{ThemeResource LeafBorderBrush}"
+                                BorderThickness="1" />
+                            <Border x:Name="AccountAvatar" Width="28" Height="28" CornerRadius="14" Visibility="Collapsed" />
+                            <local:LeafIcon x:Name="AccountFallbackIcon" Icon="signin" IconSize="16" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="SettingsRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnSettingsClicked" ToolTipService.ToolTip="settings">
+                        <local:LeafIcon x:Name="SettingsRailIcon" Icon="settings" IconSize="22" />
+                    </Button>
+                </StackPanel>
+                <StackPanel x:Name="AccountActions" Padding="0,10" HorizontalAlignment="Center" VerticalAlignment="Bottom" Visibility="Collapsed">
+                    <Button x:Name="ChangeChannelRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnChangeChannelClicked" ToolTipService.ToolTip="change channel">
+                        <local:LeafIcon Icon="channels" IconSize="22" />
+                    </Button>
+                    <Button x:Name="LogOutRailButton" Style="{StaticResource LeafRailButtonStyle}" Click="OnLogOutClicked" ToolTipService.ToolTip="log out">
+                        <local:LeafIcon Icon="logout" IconSize="20" BrushKey="LeafDangerBrush" />
+                    </Button>
+                </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1" x:Name="ContentHost">
+                <Grid x:Name="WebViewHost" Opacity="0" IsHitTestVisible="False">
+                    <WebView2 x:Name="YoutubeWebView" />
+                </Grid>
+
+                <Grid x:Name="PageHost" Background="{ThemeResource LeafPageBrush}" Canvas.ZIndex="10">
+                    <Grid x:Name="NativePageBackdrop" Visibility="{x:Bind NativePageScrollViewer.Visibility, Mode=OneWay}" />
+                    <ScrollViewer
+                        x:Name="NativePageScrollViewer"
+                        Padding="0,0,0,0"
+                        VerticalScrollBarVisibility="Auto"
+                        VerticalScrollMode="Enabled"
+                        IsVerticalRailEnabled="True">
+                        <StackPanel x:Name="NativePageContent" Spacing="14" Padding="5,8,5,16" />
+                    </ScrollViewer>
+                    <Grid x:Name="NativePageOverlay" Visibility="{x:Bind NativePageScrollViewer.Visibility, Mode=OneWay}" />
+
+                    <Grid x:Name="PlayerPageHost" Visibility="Collapsed" Padding="14,10,14,10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Margin="0,0,0,10">
+                            <Border
+                                x:Name="PlayerModeToggle"
+                                Width="196"
+                                Height="42"
+                                CornerRadius="21"
+                                Background="{ThemeResource LeafSurfaceBrush}"
+                                BorderBrush="{ThemeResource LeafBorderBrush}"
+                                BorderThickness="1"
+                                HorizontalAlignment="Center"
+                                Tapped="OnPlayerModeToggleTapped">
+                                <Grid>
+                                    <Border
+                                        x:Name="PlayerModeThumb"
+                                        Width="94"
+                                        Height="34"
+                                        CornerRadius="17"
+                                        Background="{ThemeResource LeafAccentBrush}"
+                                        HorizontalAlignment="Left"
+                                        Margin="4,0,0,0" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="PlayerModeAudioText" Text="audio" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource LeafTextBrush}" />
+                                        <TextBlock Grid.Column="1" x:Name="PlayerModeVideoText" Text="video" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource LeafTextBrush}" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="268" />
+                            </Grid.ColumnDefinitions>
+                            <Grid x:Name="PlayerStage" Margin="0,0,14,0">
+                                <Grid x:Name="PlayerCoverHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Border x:Name="PlayerPageArtBack" Width="420" Height="420" CornerRadius="{ThemeResource LeafVideoCornerRadius}" Background="{ThemeResource LeafDeepBrush}" />
+                                    <Border x:Name="PlayerPageArtFront" Width="420" Height="420" CornerRadius="{ThemeResource LeafVideoCornerRadius}" Background="{ThemeResource LeafDeepBrush}" />
+                                </Grid>
+                                <Border
+                                    x:Name="VideoFrame"
+                                    CornerRadius="{ThemeResource LeafVideoCornerRadius}"
+                                    Background="{ThemeResource LeafDeepBrush}"
+                                    BorderBrush="{ThemeResource LeafAccentBrush}"
+                                    BorderThickness="4"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed" />
+                            </Grid>
+                            <Grid Grid.Column="1">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Spacing="6" Margin="0,0,0,10">
+                                    <TextBlock x:Name="PlayerPageTitle" Text="" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource LeafTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="PlayerPageChannel" Text="" Foreground="{ThemeResource LeafMutedTextBrush}" TextWrapping="Wrap" Tapped="OnPlayerChannelTapped" />
+                                </StackPanel>
+                                <Border
+                                    Grid.Row="1"
+                                    x:Name="AutoplayToggle"
+                                    Height="38"
+                                    CornerRadius="19"
+                                    Background="{ThemeResource LeafSurfaceBrush}"
+                                    BorderBrush="{ThemeResource LeafBorderBrush}"
+                                    BorderThickness="1"
+                                    Margin="0,0,0,12"
+                                    Tapped="OnAutoplayTapped">
+                                    <TextBlock x:Name="AutoplayToggleText" Text="autoplay on" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource LeafTextBrush}" />
+                                </Border>
+                                <ScrollViewer x:Name="QueueScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="QueueHost" Spacing="0" />
+                                </ScrollViewer>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+
+                    <TextBlock
+                        x:Name="PageStatusText"
+                        Text=""
+                        Foreground="{ThemeResource LeafMutedTextBrush}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed" />
+                </Grid>
+
+                <Grid x:Name="LoginChrome" Visibility="Collapsed" Canvas.ZIndex="25" VerticalAlignment="Top" Height="48" Background="{ThemeResource LeafBackgroundBrush}">
+                    <Grid Padding="12,0">
+                        <Button
+                            Style="{StaticResource LeafIconButtonStyle}"
+                            Click="OnCloseLoginClicked"
+                            ToolTipService.ToolTip="back">
+                            <local:LeafIcon Icon="back" IconSize="16" />
+                        </Button>
+                        <TextBlock Text="account" VerticalAlignment="Center" Margin="46,0,0,0" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                        <Button
+                            Style="{StaticResource LeafIconButtonStyle}"
+                            Width="72"
+                            HorizontalAlignment="Right"
+                            Click="OnCloseLoginClicked">
+                            <local:LeafIcon Icon="close" IconSize="16" />
+                        </Button>
+                    </Grid>
+                </Grid>
+
+                <Grid x:Name="SettingsOverlay" Visibility="Collapsed" Background="{ThemeResource LeafPageBrush}" Canvas.ZIndex="30">
+                    <ScrollViewer x:Name="SettingsScrollViewer" VerticalScrollBarVisibility="Auto">
+                        <Grid x:Name="SettingsContent" Padding="28,18,28,24">
+                        <StackPanel Spacing="14" MaxWidth="920" HorizontalAlignment="Stretch">
+                            <TextBlock Text="settings" FontSize="28" Foreground="{ThemeResource LeafTextBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="SettingsLookTab" Style="{StaticResource LeafIconButtonStyle}" Width="108" MinWidth="96" Height="40" Click="OnSettingsTabClicked" Tag="look">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <local:LeafIcon Icon="moon-star" IconSize="16" />
+                                        <TextBlock Text="look" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="SettingsHomeTab" Style="{StaticResource LeafIconButtonStyle}" Width="108" MinWidth="96" Height="40" Click="OnSettingsTabClicked" Tag="home">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <local:LeafIcon Icon="star-twinkle" IconSize="16" />
+                                        <TextBlock Text="home" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="SettingsPlayerTab" Style="{StaticResource LeafIconButtonStyle}" Width="116" MinWidth="96" Height="40" Click="OnSettingsTabClicked" Tag="player">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <local:LeafIcon Icon="star-activity" IconSize="16" />
+                                        <TextBlock Text="player" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="SettingsPluginsTab" Style="{StaticResource LeafIconButtonStyle}" Width="120" MinWidth="96" Height="40" Click="OnSettingsTabClicked" Tag="plugins">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <local:LeafIcon Icon="icon" IconSize="16" />
+                                        <TextBlock Text="plugins" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="SettingsDiscordTab" Style="{StaticResource LeafIconButtonStyle}" Width="120" MinWidth="96" Height="40" Click="OnSettingsTabClicked" Tag="discord">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <local:LeafIcon Icon="discord" IconSize="16" />
+                                        <TextBlock Text="discord" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="SettingsDeveloperTab" Style="{StaticResource LeafIconButtonStyle}" Width="136" MinWidth="108" Height="40" Click="OnSettingsTabClicked" Tag="developer">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <local:LeafIcon Icon="quote" IconSize="16" />
+                                        <TextBlock Text="developer" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <Canvas x:Name="SettingsWaveTop" Height="18" HorizontalAlignment="Stretch" IsHitTestVisible="False">
+                                <Path x:Name="SettingsWaveTopPath" Stroke="{ThemeResource LeafAccentBrush}" StrokeThickness="2" Opacity="0.8" />
+                            </Canvas>
+                            <StackPanel x:Name="SettingsLookPanel" Spacing="12">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="theme" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <VariableSizedWrapGrid x:Name="ThemeListHost" Orientation="Horizontal" ItemWidth="56" ItemHeight="56" Margin="-6,2,0,2" />
+                                    <TextBlock Text="chooses the app colors. + copies the current theme and opens its folder, so you can make your own." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="window" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <VariableSizedWrapGrid x:Name="AcrylicListHost" Orientation="Horizontal" ItemWidth="120" ItemHeight="144" Margin="0,10,0,0" />
+                                    <TextBlock Text="if acrylic is not transparent check windows settings &gt; personalization &gt; colors &gt; transparency effect is on or off" TextWrapping="Wrap" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="font" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <StackPanel x:Name="FontListHost" Orientation="Horizontal" Spacing="6" Margin="-12,4,0,4" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="hover" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <VariableSizedWrapGrid x:Name="HoverMotionListHost" Orientation="Horizontal" ItemWidth="120" ItemHeight="144" Margin="0,10,0,0" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="HoverDurationSlider" Header="hover time" Minimum="0" Maximum="1.6" StepFrequency="0.05" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnHoverDurationChanged" />
+                                        <TextBlock x:Name="HoverDurationText" Grid.Column="1" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Text="how long the hover motion takes. all the way left, every motion keeps its own time." TextWrapping="Wrap" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="slider handle" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <VariableSizedWrapGrid x:Name="HandleListHost" Orientation="Horizontal" ItemWidth="44" ItemHeight="44" Margin="-8,4,0,4" />
+                                    <TextBlock Text="chooses the handle of the song, volume and settings sliders." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="WaveSpeedSlider" Header="wave speed" Minimum="0" Maximum="200" StepFrequency="10" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnWaveLookChanged" />
+                                        <TextBlock x:Name="WaveSpeedText" Grid.Column="1" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="WaveHeightSlider" Header="wave height" Minimum="0" Maximum="200" StepFrequency="10" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnWaveLookChanged" />
+                                        <TextBlock x:Name="WaveHeightText" Grid.Column="1" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="WaveCountSlider" Header="how many waves" Minimum="50" Maximum="200" StepFrequency="10" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnWaveLookChanged" />
+                                        <TextBlock x:Name="WaveCountText" Grid.Column="1" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Text="changes the waves of the song and volume sliders, you can see them move below. 100% is how they come." TextWrapping="Wrap" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="SettingsHomePanel" Spacing="12" Visibility="Collapsed">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="greeting" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <TextBox x:Name="GreetingBox" LostFocus="OnGreetingLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
+                                    <TextBlock Text="sets the logged-in home title, and {user} becomes the account name." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBox x:Name="EmptyTextBox" Header="empty page" LostFocus="OnPageTextsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
+                                    <TextBox x:Name="ErrorTextBox" Header="page that did not load" LostFocus="OnPageTextsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
+                                    <TextBlock Text="what these pages say. leave one empty to get the first text back." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <ToggleSwitch x:Name="ShowHomePlaylistsToggle" Header="home playlists" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnShowHomePlaylistsToggled" />
+                                    <TextBlock Text="shows or hides the playlist strip beside the avatar." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <ToggleSwitch x:Name="ShowRecommendationsToggle" Header="home recommendations" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnShowRecommendationsToggled" />
+                                    <TextBlock Text="what youtube recommends you. when it is off, you still find it on explore." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnSpacing="20">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="260" Height="116" VerticalAlignment="Top" CornerRadius="14" BorderThickness="1" BorderBrush="{ThemeResource LeafBorderBrush}" Background="{ThemeResource LeafBackgroundBrush}">
+                                            <Border x:Name="HomePicturePreview" CornerRadius="13" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="6">
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <ToggleSwitch x:Name="OwnPictureToggle" Header="home picture" OnContent="own picture" OffContent="channel banner" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnOwnPictureToggled" />
+                                                <Button x:Name="ChoosePictureButton" Style="{StaticResource LeafGhostButtonStyle}" Height="32" VerticalAlignment="Bottom" Click="OnChoosePictureClicked">
+                                                    <TextBlock Text="choose picture" Foreground="{ThemeResource LeafTextBrush}" />
+                                                </Button>
+                                            </StackPanel>
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="48" />
+                                                </Grid.ColumnDefinitions>
+                                                <Slider x:Name="HomePictureOpacitySlider" Header="opacity" Minimum="0" Maximum="100" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnPictureOpacityChanged" />
+                                                <TextBlock x:Name="HomePictureOpacityText" Grid.Column="1" Text="100%" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock x:Name="HomePictureText" TextWrapping="Wrap" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnSpacing="20">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="260" Height="116" VerticalAlignment="Top" CornerRadius="14" BorderThickness="1" BorderBrush="{ThemeResource LeafBorderBrush}" Background="{ThemeResource LeafBackgroundBrush}">
+                                            <Border x:Name="ChannelPicturePreview" CornerRadius="13" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="6">
+                                            <TextBlock Text="channel background" Foreground="{ThemeResource LeafTextBrush}" />
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="48" />
+                                                </Grid.ColumnDefinitions>
+                                                <Slider x:Name="ChannelPictureOpacitySlider" Header="opacity" Minimum="0" Maximum="100" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnPictureOpacityChanged" />
+                                                <TextBlock x:Name="ChannelPictureOpacityText" Grid.Column="1" Text="15%" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="how visible the picture behind channel pages is. the banner at the top stays as it is." TextWrapping="Wrap" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="SettingsPlayerPanel" Spacing="12" Visibility="Collapsed">
+                                <StackPanel Spacing="2">
+                                    <ToggleSwitch x:Name="VideoModeToggle" Header="priority" OnContent="video" OffContent="audio" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnVideoModeToggled" />
+                                    <TextBlock Text="chooses video or audio when a track has a video." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <ComboBox x:Name="QualityBox" Header="video quality" MinWidth="160" SelectionChanged="OnPreferredQualityChanged" />
+                                    <TextBlock Text="plays this quality, or the closest lower one a video has." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <ToggleSwitch x:Name="AutoplaySettingsToggle" Header="autoplay" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnAutoplaySettingsToggled" />
+                                    <TextBlock Text="continues to the next track when the current one ends." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <ToggleSwitch x:Name="QueueAutoscrollToggle" Header="autoscroll" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnQueueAutoscrollToggled" />
+                                    <TextBlock Text="follows the current track, then waits after a manual scroll." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="QueueAutoscrollResumeSlider" Header="autoscroll delay" Minimum="5" Maximum="120" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnQueueAutoscrollResumeChanged" />
+                                        <TextBlock x:Name="QueueAutoscrollResumeText" Grid.Column="1" Text="5s" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Text="sets how long queue autoscroll waits after you scroll." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <Canvas x:Name="SettingsWaveMid" Height="18" HorizontalAlignment="Stretch" IsHitTestVisible="False">
+                                    <Path x:Name="SettingsWaveMidPath" Stroke="{ThemeResource LeafAccentBrush}" StrokeThickness="2" Opacity="0.8" />
+                                </Canvas>
+                                <StackPanel Spacing="2">
+                                    <Slider x:Name="SettingsVolumeSlider" Header="volume" Minimum="0" Maximum="1" StepFrequency="0.01" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnVolumeChanged" />
+                                    <TextBlock Text="sets playback loudness." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Slider x:Name="SongSaveSlider" Header="save song time" Minimum="0" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnSongSaveIntervalChanged" />
+                                    <TextBlock x:Name="SongSaveText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="SettingsPluginsPanel" Spacing="12" Visibility="Collapsed">
+                                <TextBlock Text="turns each installed plugin on or off. discord has its own tab while it is on." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                <StackPanel x:Name="PluginListHost" Spacing="8" />
+                            </StackPanel>
+                            <StackPanel x:Name="SettingsDiscordPanel" Spacing="12" Visibility="Collapsed">
+                                <StackPanel Spacing="2">
+                                    <TextBox x:Name="DiscordWatchTextBox" Header="watch button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
+                                    <TextBox x:Name="DiscordListenTextBox" Header="listen button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
+                                    <TextBox x:Name="DiscordCustomTextBox" Header="custom button" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
+                                    <TextBox x:Name="DiscordCustomUrlBox" Header="custom url" LostFocus="OnDiscordFieldsLostFocus" Foreground="{ThemeResource LeafTextBrush}" />
+                                    <TextBlock Text="your discord profile shows the current track. these are the texts of its buttons and the extra link." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="SettingsDeveloperPanel" Spacing="12" Visibility="Collapsed">
+                                <StackPanel Spacing="2">
+                                    <ToggleSwitch x:Name="DeveloperConsoleToggle" Header="developer console" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnDeveloperConsoleToggled" />
+                                    <TextBlock Text="turns on webview developer tools for the next session start." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Slider x:Name="ResyncSlider" Header="player check" Minimum="5" Maximum="60" StepFrequency="5" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnResyncChanged" />
+                                    <TextBlock x:Name="ResyncText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Slider x:Name="CacheStaleSlider" Header="keep what youtube sent for" Minimum="10" Maximum="1440" StepFrequency="10" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnCacheStaleChanged" />
+                                    <TextBlock x:Name="CacheStaleText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Slider x:Name="KeepAliveSlider" Header="keep-alive" Minimum="10" Maximum="60" StepFrequency="1" Style="{StaticResource LeafSettingsSliderStyle}" ValueChanged="OnKeepAliveChanged" />
+                                    <TextBlock x:Name="KeepAliveText" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <Button x:Name="ClearCacheButton" Content="clear page cache" Click="OnClearCacheClicked" HorizontalAlignment="Left" Foreground="{ThemeResource LeafTextBrush}" />
+                                    <TextBlock Text="drops saved pages so the next open reads them again." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="last innertube response" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <TextBlock x:Name="InnerTubeDumpText" Text="no catalog request yet." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Canvas x:Name="SettingsWaveBottom" Height="18" HorizontalAlignment="Stretch" IsHitTestVisible="False">
+                                <Path x:Name="SettingsWaveBottomPath" Stroke="{ThemeResource LeafAccentBrush}" StrokeThickness="2" Opacity="0.8" />
+                            </Canvas>
+                        </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <Border x:Name="PlayerBarBorder" Grid.Row="2" Background="{ThemeResource LeafPanelBrush}" BorderBrush="{ThemeResource LeafBorderBrush}" BorderThickness="0,1,0,0" Padding="14,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="180" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="10"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    Tapped="OnPlayerPreviewTapped">
+                    <Grid x:Name="PlayerArtHost" Width="60" Height="60">
+                        <Border x:Name="PlayerArtBack" CornerRadius="16" Background="{ThemeResource LeafDeepBrush}" />
+                        <Border x:Name="PlayerArtFront" CornerRadius="16" Background="{ThemeResource LeafDeepBrush}" />
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center" Width="170">
+                        <TextBlock x:Name="PlayerTitle" Text="" Foreground="{ThemeResource LeafTextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="PlayerChannel" Text="" Foreground="{ThemeResource LeafMutedTextBrush}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                    <!-- The sides are equally wide, so play stays in the middle. -->
+                    <Grid ColumnSpacing="18">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+                            <Button x:Name="LikeButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnLikeClicked">
+                                <local:LeafIcon x:Name="LikeIcon" Icon="like" IconSize="18" />
+                            </Button>
+                            <Button x:Name="SaveSongButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnSaveSongClicked">
+                                <local:LeafIcon x:Name="SaveSongIcon" Icon="bookmark" IconSize="16" BrushKey="LeafButtonInactiveBrush" />
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                            <Button Style="{StaticResource LeafIconButtonStyle}" Click="OnPreviousClicked">
+                                <local:LeafIcon Icon="previous" IconSize="16" />
+                            </Button>
+                            <Button x:Name="PlayPauseButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnPlayPauseClicked">
+                                <local:LeafIcon x:Name="PlayPauseIcon" Icon="play" IconSize="16" />
+                            </Button>
+                            <Button Style="{StaticResource LeafIconButtonStyle}" Click="OnNextClicked">
+                                <local:LeafIcon Icon="next" IconSize="16" />
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                            <Button x:Name="PlaylistButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnPlaylistClicked" ToolTipService.ToolTip="add to playlist">
+                                <local:LeafIcon x:Name="PlaylistIcon" Icon="playlist" IconSize="18" BrushKey="LeafButtonInactiveBrush" />
+                            </Button>
+                            <Button x:Name="QualityButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnQualityClicked" ToolTipService.ToolTip="video quality">
+                                <local:LeafIcon Icon="quality" IconSize="16" />
+                            </Button>
+                            <Button x:Name="LoopButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnLoopClicked">
+                                <local:LeafIcon x:Name="LoopIcon" Icon="no-repeat" IconSize="18" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="42" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="42" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="PositionText" Text="0:00" Foreground="{ThemeResource LeafMutedTextBrush}" VerticalAlignment="Center" FontSize="11" />
+                        <Grid
+                            x:Name="ProgressHitHost"
+                            Grid.Column="1"
+                            Background="Transparent"
+                            PointerPressed="OnProgressPointerPressed"
+                            PointerMoved="OnProgressPointerMoved"
+                            PointerReleased="OnProgressPointerReleased"
+                            PointerCaptureLost="OnProgressPointerCaptureLost">
+                            <Canvas x:Name="ProgressWaveCanvas" Height="22" HorizontalAlignment="Stretch" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <Path x:Name="ProgressWaveTrack" Stroke="{ThemeResource LeafProgressInactiveBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.7" />
+                                <Path x:Name="ProgressWaveFill" Stroke="{ThemeResource LeafProgressActiveBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                <local:LeafIcon x:Name="ProgressHandle" Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
+                            </Canvas>
+                            <Slider
+                                x:Name="ProgressSlider"
+                                Minimum="0"
+                                Maximum="1"
+                                StepFrequency="0.001"
+                                Opacity="0"
+                                IsHitTestVisible="False" />
+                        </Grid>
+                        <TextBlock x:Name="DurationText" Grid.Column="2" Text="0:00" Foreground="{ThemeResource LeafMutedTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" />
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
+                    <Button x:Name="MuteButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnMuteClicked">
+                        <local:LeafIcon x:Name="MuteIcon" Icon="mute" IconSize="18" />
+                    </Button>
+                    <Grid
+                        x:Name="VolumeHitHost"
+                        Width="110"
+                        Height="22"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        PointerPressed="OnVolumePointerPressed"
+                        PointerMoved="OnVolumePointerMoved"
+                        PointerReleased="OnVolumePointerReleased"
+                        PointerCaptureLost="OnVolumePointerReleased">
+                        <Canvas x:Name="VolumeWaveCanvas" Height="22" IsHitTestVisible="False">
+                            <Path x:Name="VolumeWaveTrack" Stroke="{ThemeResource LeafSliderOuterBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.7" />
+                            <Path x:Name="VolumeWaveFill" Stroke="{ThemeResource LeafSliderInnerBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <local:LeafIcon x:Name="VolumeHandle" Icon="handle" IconSize="16" BrushKey="LeafSliderHandleBrush" />
+                        </Canvas>
+                        <Slider
+                            x:Name="VolumeSlider"
+                            Minimum="0"
+                            Maximum="1"
+                            StepFrequency="0.01"
+                            Opacity="0"
+                            IsHitTestVisible="False" />
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+        <Canvas x:Name="DragPreviewLayer" Grid.RowSpan="3" IsHitTestVisible="False" Canvas.ZIndex="80" />
+    </Grid>
+</Window>
