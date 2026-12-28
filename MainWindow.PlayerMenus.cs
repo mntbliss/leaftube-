@@ -67,7 +67,7 @@ public sealed partial class MainWindow
                 Spacing = 8,
                 Children =
                 {
-                    new Border { Child = name, Background = GetThemeBrush("LeafPageBrush"), CornerRadius = new CornerRadius(10) },
+                    new Border { Child = name, Background = GetThemeBrush("LeafBackgroundBrush"), CornerRadius = new CornerRadius(10) },
                     note,
                     create,
                 },

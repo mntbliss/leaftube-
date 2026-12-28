@@ -327,18 +327,17 @@
                                     <TextBlock Text="chooses the app colors. + copies the current theme and opens its folder, so you can make your own." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <ToggleSwitch x:Name="AcrylicToggle" Header="acrylic" OnContent="on" OffContent="off" Style="{StaticResource LeafToggleSwitchStyle}" Toggled="OnAcrylicToggled" />
-                                    <TextBlock Text="makes the window see-through and blurs what is behind it. works with every theme." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
+                                    <TextBlock Text="window" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
+                                    <VariableSizedWrapGrid x:Name="AcrylicListHost" Orientation="Horizontal" ItemWidth="120" ItemHeight="144" Margin="0,10,0,0" />
+                                    <TextBlock Text="if acrylic is not transparent check windows settings &gt; personalization &gt; colors &gt; transparency effect is on or off" TextWrapping="Wrap" Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="font" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
                                     <StackPanel x:Name="FontListHost" Orientation="Horizontal" Spacing="6" Margin="-12,4,0,4" />
-                                    <TextBlock Text="chooses the app font. hachi maru pop and zen antique also have russian and japanese letters." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="hover" Foreground="{ThemeResource LeafTextBrush}" FontSize="16" />
                                     <VariableSizedWrapGrid x:Name="HoverMotionListHost" Orientation="Horizontal" ItemWidth="120" ItemHeight="144" Margin="0,10,0,0" />
-                                    <TextBlock Text="chooses the card hover motion, including motion plugins. hover a preview to play it." Foreground="{ThemeResource LeafMutedTextBrush}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <Grid ColumnSpacing="12">

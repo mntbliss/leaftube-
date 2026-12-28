@@ -609,8 +609,11 @@ internal sealed class NativePageRenderer
         tab.Background = getBrush(isOpen ? "LeafAccentBrush" : "LeafSurfaceBrush");
         var button = (Button)tab.Child;
         button.FontWeight = isOpen ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-        button.Foreground = isOpen ? MostReadable(getBrush("LeafAccentBrush"), getBrush("LeafTextBrush"), getBrush("LeafPageBrush")) : getBrush("LeafTextBrush");
+        button.Foreground = isOpen ? MostReadable(getBrush("LeafAccentBrush"), getBrush("LeafTextBrush"), getBrush("LeafBackgroundBrush")) : getBrush("LeafTextBrush");
         button.IsHitTestVisible = !isOpen;
+        // The mouse is still on a tab that was just clicked, and the hover color would cover the fill.
+        if (VisualTreeHelper.GetChildrenCount(button) > 0 && VisualTreeHelper.GetChild(button, 0) is Grid { Children: [Border hoverFill, ..] })
+            hoverFill.Visibility = isOpen ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // Accent colors are dark in some themes and light in others.

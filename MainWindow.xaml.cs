@@ -335,7 +335,6 @@ public sealed partial class MainWindow : Window
         CacheStaleSlider.Value = settingsService.Settings.Developer.PageCacheStaleMinutes;
         KeepAliveSlider.Value = Math.Clamp(settingsService.Settings.Developer.KeepAliveIntervalSeconds, MinKeepAliveSeconds, 60);
         ShowDeveloperSettingTexts();
-        AcrylicToggle.IsOn = settingsService.Settings.Window.IsAcrylicEnabled;
         HoverDurationSlider.ThumbToolTipValueConverter = SliderText.HoverTime;
         HomePictureOpacitySlider.ThumbToolTipValueConverter = ChannelPictureOpacitySlider.ThumbToolTipValueConverter = SliderText.Percent;
         WaveSpeedSlider.ThumbToolTipValueConverter = WaveHeightSlider.ThumbToolTipValueConverter = WaveCountSlider.ThumbToolTipValueConverter = SliderText.Percent;
@@ -3181,6 +3180,8 @@ public sealed partial class MainWindow : Window
             ThemeListHost.Children.Add(CreateThemeCircle(theme, LookCircleSize));
         ThemeListHost.Children.Add(CreateNewThemeButton());
 
+        RenderAcrylicCards();
+
         FontListHost.Children.Clear();
         foreach (var fontName in FontHelper.Options)
         {
@@ -3195,6 +3196,51 @@ public sealed partial class MainWindow : Window
             HoverMotionListHost.Children.Add(CreateHoverPreview(motion));
 
         RenderHandleList();
+    }
+
+    private void RenderAcrylicCards()
+    {
+        AcrylicListHost.Children.Clear();
+        foreach (var isAcrylic in new[] { false, true })
+            AcrylicListHost.Children.Add(CreateAcrylicCard(isAcrylic));
+    }
+
+    private Button CreateAcrylicCard(bool isAcrylic)
+    {
+        var button = CreatePreviewCard(
+            isAcrylic ? CreateAcrylicSample() : GetThemeBrush("LeafBackgroundBrush"),
+            isAcrylic ? "acrylic" : "solid",
+            settingsService.Settings.Window.IsAcrylicEnabled == isAcrylic,
+            HoverMotionRegistry.Current,
+            hasLine: true);
+        button.Tag = isAcrylic;
+        button.Click += OnAcrylicChoiceClicked;
+        return button;
+    }
+
+    // The background color with something soft shining through.
+    private static LinearGradientBrush CreateAcrylicSample()
+    {
+        var background = ThemeService.GetColor("LeafBackgroundBrush");
+        var accent = ThemeService.GetColor("LeafAccentBrush");
+        return new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0),
+            EndPoint = new Point(1, 1),
+            GradientStops =
+            {
+                new GradientStop { Offset = 0, Color = Mix(0.6) },
+                new GradientStop { Offset = 0.55, Color = Mix(0.1) },
+                new GradientStop { Offset = 1, Color = Mix(0.4) },
+            },
+        };
+
+        Windows.UI.Color Mix(double amount)
+        {
+            return Windows.UI.Color.FromArgb(255, Blend(background.R, accent.R), Blend(background.G, accent.G), Blend(background.B, accent.B));
+
+            byte Blend(byte from, byte to) => (byte)Math.Round(from + (to - from) * amount);
+        }
     }
 
     private const double LookCircleSize = 44;
@@ -3269,32 +3315,49 @@ public sealed partial class MainWindow : Window
 
     private Button CreateHoverPreview(HoverMotionProfile motion)
     {
+        var button = CreatePreviewCard(
+            new ImageBrush { ImageSource = new BitmapImage(new Uri(DefaultCoverPath)), Stretch = Stretch.UniformToFill },
+            motion.Name,
+            string.Equals(HoverMotionRegistry.Current.Id, motion.Id, StringComparison.OrdinalIgnoreCase),
+            motion);
+        button.Tag = motion.Id;
+        button.Click += OnHoverMotionChoiceClicked;
+        return button;
+    }
+
+    // A box with a name below. The line keeps a box visible that has the color of the page.
+    private Button CreatePreviewCard(Brush background, string name, bool isSelected, HoverMotionProfile motion, bool hasLine = false)
+    {
         const double size = 96;
-        var isSelected = string.Equals(HoverMotionRegistry.Current.Id, motion.Id, StringComparison.OrdinalIgnoreCase);
         var card = new Border
         {
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(16),
-            Background = new ImageBrush { ImageSource = new BitmapImage(new Uri(DefaultCoverPath)), Stretch = Stretch.UniformToFill },
-            BorderBrush = GetThemeBrush("LeafAccentBrush"),
-            BorderThickness = new Thickness(isSelected ? 3 : 0),
-        };
-        var name = new TextBlock
-        {
-            Text = motion.Name,
-            FontSize = 12,
-            Foreground = GetThemeBrush("LeafTextBrush"),
-            Opacity = isSelected ? 1 : 0.55,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            Background = background,
+            BorderBrush = GetThemeBrush(isSelected ? "LeafAccentBrush" : "LeafBorderBrush"),
+            BorderThickness = new Thickness(isSelected ? 3 : hasLine ? 1 : 0),
         };
         var button = new Button
         {
-            Tag = motion.Id,
             Style = (Style)Application.Current.Resources["LeafCardButtonStyle"],
-            Content = new StackPanel { Spacing = 10, Children = { card, name } },
+            Content = new StackPanel
+            {
+                Spacing = 10,
+                Children =
+                {
+                    card,
+                    new TextBlock
+                    {
+                        Text = name,
+                        FontSize = 12,
+                        Foreground = GetThemeBrush("LeafTextBrush"),
+                        Opacity = isSelected ? 1 : 0.55,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                    },
+                },
+            },
         };
-        button.Click += OnHoverMotionChoiceClicked;
         MotionHelper.PrepareHover(card);
         button.PointerEntered += (_, _) => MotionHelper.HoverLift(card, true, motion);
         button.PointerExited += (_, _) => MotionHelper.HoverLift(card, false, motion);
@@ -3413,12 +3476,15 @@ public sealed partial class MainWindow : Window
         await ToggleThemeAsync(themeId);
     }
 
-    private void OnAcrylicToggled(object sender, RoutedEventArgs e)
+    private void OnAcrylicChoiceClicked(object sender, RoutedEventArgs e)
     {
-        if (!isWebViewReady) return;
-        settingsService.Settings.Window.IsAcrylicEnabled = AcrylicToggle.IsOn;
+        var window = settingsService.Settings.Window;
+        if (isThemeRevealAnimating || sender is not Button { Tag: bool isAcrylic } || isAcrylic == window.IsAcrylicEnabled) return;
+        window.IsAcrylicEnabled = isAcrylic;
         settingsService.Save();
-        ApplyTheme(settingsService.Settings.Window.Theme);
+        ApplyTheme(window.Theme);
+        RenderAcrylicCards();
+        FontHelper.Apply(AcrylicListHost, window.FontFamily);
     }
 
     private void OnFontChoiceClicked(object sender, RoutedEventArgs e)
