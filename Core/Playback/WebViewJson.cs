@@ -20,19 +20,4 @@ internal static class WebViewJson
             return default;
         }
     }
-
-    public static async Task<string> ExecuteStringAsync(WebView2 webView, string script)
-    {
-        try
-        {
-            var raw = await webView.ExecuteScriptAsync(script);
-            if (string.IsNullOrWhiteSpace(raw) || raw == "null") return "";
-            return JsonSerializer.Deserialize<string>(raw, Options) ?? raw.Trim('"');
-        }
-        catch
-        {
-            return "";
-        }
-    }
-
 }

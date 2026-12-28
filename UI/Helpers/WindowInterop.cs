@@ -20,6 +20,9 @@ internal static class WindowInterop
     [DllImport("user32.dll")]
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hWnd);
+
     public const int SwHide = 0;
     public const int SwShow = 5;
     public const int SwRestore = 9;

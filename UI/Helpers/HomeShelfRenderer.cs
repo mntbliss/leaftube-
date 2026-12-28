@@ -2,7 +2,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using leaftube.Models;
 
 namespace leaftube.UI.Helpers;
 
@@ -18,6 +17,20 @@ internal sealed class HomeShelfRenderer
     // Space inside a shelf for cards that grow when hovered. It does not move anything.
     private const double HoverRoom = 24;
 
+    // Set while a page with a picture behind it is drawn.
+    public bool IsOnPicture { get; set; }
+
+    // Set while a page with a banner is drawn: its titles and captions can be on top of the picture.
+    public List<BannerLabel>? BannerLabels { get; set; }
+
+    public FrameworkElement CreateLabel(TextBlock text)
+    {
+        if (BannerLabels is null) return text;
+        var label = new BannerLabel(text);
+        BannerLabels.Add(label);
+        return label.Element;
+    }
+
     public void Render(
         StackPanel host,
         IReadOnlyList<HomeShelf> shelves,
@@ -31,14 +44,9 @@ internal sealed class HomeShelfRenderer
         foreach (var shelf in shelves)
         {
             var section = new StackPanel { Spacing = TitleSpacing, Opacity = 1 };
-            section.Children.Add(new TextBlock
-            {
-                Text = shelf.Title,
-                FontSize = 15,
-                Foreground = getBrush("LeafMutedTextBrush"),
-            });
+            section.Children.Add(CreateLabel(NativePageRenderer.CreateShelfTitle(shelf.Title, getBrush)));
 
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CardSpacing, Margin = new Thickness(0, HoverRoom, 8, HoverRoom) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CardSpacing };
             var cardIndex = 0;
             foreach (var card in shelf.Cards.Take(14))
             {
@@ -49,21 +57,46 @@ internal sealed class HomeShelfRenderer
                 cardIndex++;
             }
 
-            var scroller = new ScrollViewer
-            {
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                HorizontalScrollMode = ScrollMode.Enabled,
-                VerticalScrollMode = ScrollMode.Disabled,
-                Margin = new Thickness(0, -HoverRoom, 0, -HoverRoom),
-                Content = row,
-            };
-            scroller.PointerWheelChanged += shelfWheelHandler;
-            section.Children.Add(scroller);
+            section.Children.Add(CreateSidewaysScroller(row, shelfWheelHandler, () => true).Scroller);
             host.Children.Add(section);
             dropIn(section, shelfIndex * 50);
             shelfIndex++;
         }
+    }
+
+    // A row of cards that the mouse drags sideways. The wheel scrolls the page, and with shift it moves the row.
+    public static SmoothScroll CreateSidewaysScroller(StackPanel row, PointerEventHandler pageWheelHandler, Func<bool> canMove, Action? dragEnded = null)
+    {
+        row.Padding = new Thickness(0, HoverRoom, 8, HoverRoom);
+        // Makes the gaps between the cards a part of the row for the mouse.
+        row.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var scroller = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollMode = ScrollMode.Enabled,
+            VerticalScrollMode = ScrollMode.Disabled,
+            Margin = new Thickness(0, -HoverRoom, 0, -HoverRoom),
+            Content = row,
+        };
+        var scroll = new SmoothScroll(scroller, isSideways: true);
+        RowDrag.Attach(row, scroll, canMove, dragEnded);
+        // On the row, because the scroller would move by itself before its own event.
+        row.PointerWheelChanged += (sender, args) =>
+        {
+            var wheel = args.GetCurrentPoint(scroller).Properties;
+            var isSideways = wheel.IsHorizontalMouseWheel || args.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Shift);
+            if (!isSideways || !canMove())
+            {
+                pageWheelHandler(sender, args);
+                return;
+            }
+            scroll.ScrollBy(wheel.IsHorizontalMouseWheel ? wheel.MouseWheelDelta : -wheel.MouseWheelDelta);
+            args.Handled = true;
+        };
+        // Beside the cards of a short row.
+        scroller.PointerWheelChanged += pageWheelHandler;
+        return scroll;
     }
 
     public Button CreateCard(
@@ -73,25 +106,7 @@ internal sealed class HomeShelfRenderer
         PointerEventHandler pointerEnteredHandler,
         PointerEventHandler pointerExitedHandler)
     {
-        var titleOverlay = new TextBlock
-        {
-            Text = card.Title,
-            Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
-            FontSize = 12,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(10, 0, 10, 10),
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Opacity = 1,
-        };
-
-        var fadeOverlay = new Border
-        {
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Height = 64,
-            CornerRadius = new CornerRadius(0, 0, 20, 20),
-            Background = ThemeService.OverlayFade,
-            Opacity = 1,
-        };
+        var (titleOverlay, fadeOverlay) = CreateCaption(card.Title);
         MotionHelper.PrepareHoverCaption(titleOverlay, fadeOverlay);
 
         var mediaKind = ResolveMediaKind(card);
@@ -103,6 +118,8 @@ internal sealed class HomeShelfRenderer
         {
             cover.Children.Add(CreateMediaBadge(mediaKind));
         }
+        if (mediaKind == HomeCard.ShuffleKind)
+            cover.Children.Add(new leaftube.LeafIcon { Icon = "shuffle", IconSize = 60, BrushKey = "LeafButtonBrush", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         var frame = new Border
         {
             Width = 156,
@@ -137,9 +154,11 @@ internal sealed class HomeShelfRenderer
         {
             Text = card.Subtitle,
             FontSize = 11,
-            Foreground = getBrush("LeafMutedTextBrush"),
+            Foreground = getBrush(IsOnPicture ? "LeafTextBrush" : "LeafMutedTextBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Width = cardWidth - 8,
+            // On a banner the caption is a label that is only as wide as its text.
+            Width = BannerLabels is null ? cardWidth - 8 : double.NaN,
+            MaxWidth = cardWidth - 16,
             Tag = card.ChannelHref,
         };
 
@@ -148,7 +167,7 @@ internal sealed class HomeShelfRenderer
         {
             var labeled = new StackPanel { Width = cardWidth, Spacing = 4 };
             labeled.Children.Add(cardVisual);
-            labeled.Children.Add(author);
+            labeled.Children.Add(CreateLabel(author));
             content = labeled;
             cardHeight += 22;
         }
@@ -171,6 +190,7 @@ internal sealed class HomeShelfRenderer
             Padding = new Thickness(10, 6, 10, 6),
             CornerRadius = new CornerRadius(8),
         });
+        MotionHelper.PrepareHover(button);
         button.Click += clickHandler;
         button.PointerEntered += pointerEnteredHandler;
         button.PointerExited += pointerExitedHandler;
@@ -184,24 +204,7 @@ internal sealed class HomeShelfRenderer
         RoutedEventHandler clickHandler)
     {
         const double artSize = 156;
-        var titleOverlay = new TextBlock
-        {
-            Text = track.Title,
-            Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
-            FontSize = 12,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(10, 0, 10, 10),
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Opacity = 1,
-        };
-        var fadeOverlay = new Border
-        {
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Height = 64,
-            CornerRadius = new CornerRadius(0, 0, 20, 20),
-            Background = ThemeService.OverlayFade,
-            Opacity = 1,
-        };
+        var (titleOverlay, fadeOverlay) = CreateCaption(track.Title);
         MotionHelper.PrepareHoverCaption(titleOverlay, fadeOverlay);
         var cover = new Grid { Width = artSize, Height = artSize };
         cover.Children.Add(fadeOverlay);
@@ -253,6 +256,7 @@ internal sealed class HomeShelfRenderer
             AllowDrop = false,
         };
         ToolTipService.SetToolTip(button, track.Title);
+        MotionHelper.PrepareHover(button);
         button.Click += clickHandler;
         button.PointerEntered += (_, _) =>
         {
@@ -269,29 +273,33 @@ internal sealed class HomeShelfRenderer
 
     private static Grid CreateOutlinedNumber(int number)
     {
-        var host = new Grid
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(8, 6, 0, 0),
-        };
-        var label = "#" + number;
+        var host = CreateOutlinedText("#" + number, 16, Microsoft.UI.Text.FontWeights.Bold);
+        host.HorizontalAlignment = HorizontalAlignment.Left;
+        host.VerticalAlignment = VerticalAlignment.Top;
+        host.Margin = new Thickness(8, 6, 0, 0);
+        return host;
+    }
+
+    // White text with a black line around it, readable on any picture.
+    public static Grid CreateOutlinedText(string text, double size, Windows.UI.Text.FontWeight weight)
+    {
+        var host = new Grid();
         foreach (var offset in new[] { (-1, -1), (-1, 1), (1, -1), (1, 1), (0, -1), (0, 1), (-1, 0), (1, 0) })
         {
             host.Children.Add(new TextBlock
             {
-                Text = label,
-                FontSize = 16,
-                FontWeight = Microsoft.UI.Text.FontWeights.Bold,
+                Text = text,
+                FontSize = size,
+                FontWeight = weight,
                 Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0)),
-                Margin = new Thickness(offset.Item1, offset.Item2, 0, 0),
+                Margin = new Thickness(offset.Item1, offset.Item2, -offset.Item1, -offset.Item2),
             });
         }
         host.Children.Add(new TextBlock
         {
-            Text = label,
-            FontSize = 16,
-            FontWeight = Microsoft.UI.Text.FontWeights.Bold,
+            Text = text,
+            FontSize = size,
+            FontWeight = weight,
             Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 255, 255)),
         });
         return host;
@@ -304,6 +312,8 @@ internal sealed class HomeShelfRenderer
         var stack = new Grid { Width = size + backOffset, Height = size + backOffset };
         backLayer = CreatePlaylistLayer(size, cornerRadius, 0.5, backOffset, getBrush);
         midLayer = CreatePlaylistLayer(size, cornerRadius, 0.76, midOffset, getBrush);
+        MotionHelper.PrepareHover(backLayer);
+        MotionHelper.PrepareHover(midLayer);
         stack.Children.Add(backLayer);
         stack.Children.Add(midLayer);
         return stack;
@@ -314,6 +324,7 @@ internal sealed class HomeShelfRenderer
         front.HorizontalAlignment = HorizontalAlignment.Left;
         front.VerticalAlignment = VerticalAlignment.Top;
         front.Margin = new Thickness(0);
+        MotionHelper.PrepareHover(front);
         stack.Children.Add(front);
     }
 
@@ -343,23 +354,9 @@ internal sealed class HomeShelfRenderer
         Func<string, Brush> getBrush,
         RoutedEventHandler clickHandler)
     {
-        var titleOverlay = new TextBlock
-        {
-            Text = track.Title,
-            Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
-            FontSize = 11,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(8, 0, 8, 8),
-            VerticalAlignment = VerticalAlignment.Bottom,
-        };
+        var (titleOverlay, fadeOverlay) = CreateCaption(track.Title, fontSize: 11, margin: 8, fadeHeight: 46, cornerRadius: 16);
         var cover = new Grid { Width = 108, Height = 108 };
-        cover.Children.Add(new Border
-        {
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Height = 46,
-            CornerRadius = new CornerRadius(0, 0, 16, 16),
-            Background = ThemeService.OverlayFade,
-        });
+        cover.Children.Add(fadeOverlay);
         cover.Children.Add(titleOverlay);
         var frame = new Border
         {
@@ -381,6 +378,7 @@ internal sealed class HomeShelfRenderer
         };
         ToolTipService.SetToolTip(button, track.Title);
         button.Click += clickHandler;
+        MotionHelper.PrepareHover(button);
         button.PointerEntered += (_, _) => MotionHelper.HoverLift(button, true);
         button.PointerExited += (_, _) => MotionHelper.HoverLift(button, false);
         return button;
@@ -404,7 +402,6 @@ internal sealed class HomeShelfRenderer
 
     public static bool IsAlbumPage(CatalogPage page)
     {
-        var href = page.Href ?? "";
         return YoutubeUrlHelper.IsAlbumUrl(page.Href)
             || string.Equals(page.Kind, "album", StringComparison.OrdinalIgnoreCase);
     }
@@ -416,6 +413,27 @@ internal sealed class HomeShelfRenderer
             || href.Contains("/browse/VL", StringComparison.OrdinalIgnoreCase)
             || IsAlbumPage(page);
     }
+
+    // The title at the bottom of a cover, and the dark fade behind it.
+    private static (TextBlock Title, Border Fade) CreateCaption(string title, double fontSize = 12, double margin = 10, double fadeHeight = 64, double cornerRadius = 20) =>
+    (
+        new TextBlock
+        {
+            Text = title,
+            Foreground = ThemeService.GetBrush("LeafOverlayTextBrush"),
+            FontSize = fontSize,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(margin, 0, margin, margin),
+            VerticalAlignment = VerticalAlignment.Bottom,
+        },
+        new Border
+        {
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Height = fadeHeight,
+            CornerRadius = new CornerRadius(0, 0, cornerRadius, cornerRadius),
+            Background = ThemeService.OverlayFade,
+        }
+    );
 
     private static Border CreateMediaBadge(string mediaKind)
     {

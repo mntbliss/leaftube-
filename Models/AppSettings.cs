@@ -40,8 +40,19 @@ public sealed class DeveloperSettings
 
 public sealed class HomeSettings
 {
+    public const string DefaultEmptyText = "nothing there yet (´｡• ᵕ •｡`)";
+    public const string DefaultErrorText = "sowwy, we couwdnt load the pawge (╥﹏╥)";
+
     public string GreetingTemplate { get; set; } = "haii {user} (´꒳`)";
+    // Shown on pages without anything in them, and on pages that did not load.
+    public string EmptyText { get; set; } = DefaultEmptyText;
+    public string ErrorText { get; set; } = DefaultErrorText;
     public bool ShowHomePlaylists { get; set; } = true;
+    // Shows the picture from HomePicture instead of the channel banner.
+    public bool IsOwnPictureShown { get; set; }
+    // From 0 (invisible) to 1.
+    public double PictureOpacity { get; set; } = 1;
+    public double ChannelPictureOpacity { get; set; } = 0.15;
 }
 
 public sealed class WindowSettings
@@ -54,6 +65,8 @@ public sealed class WindowSettings
     public bool IsAcrylicEnabled { get; set; }
     public string FontFamily { get; set; } = "Outfit";
     public string HoverMotion { get; set; } = "scale";
+    // 0 lets every hover motion keep its own time.
+    public int HoverDurationMs { get; set; }
     public string SliderHandle { get; set; } = "petal-4";
     public bool IsTaskbarPlayerEnabled { get; set; } = true;
 }
@@ -111,6 +124,10 @@ public sealed class HomeShelf
 
 public sealed class HomeCard
 {
+    // Two cards in the library do something instead of opening a page.
+    public const string ShuffleKind = "shuffle";
+    public const string NewPlaylistKind = "new-playlist";
+
     public string Title { get; set; } = "";
     public string Subtitle { get; set; } = "";
     public string ThumbnailUrl { get; set; } = "";
@@ -118,6 +135,8 @@ public sealed class HomeCard
     public string ChannelHref { get; set; } = "";
     public string MediaKind { get; set; } = "";
     public string VideoId { get; set; } = "";
+    // This place in a playlist. A song that is in it twice has two of them.
+    public string SetVideoId { get; set; } = "";
 }
 
 public sealed class LeafProtocolParseResult

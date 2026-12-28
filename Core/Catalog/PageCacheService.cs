@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using leaftube.Models;
 
 namespace leaftube.Core.Catalog;
 
@@ -16,7 +15,7 @@ internal sealed class PageCacheService
 
     public PageCacheService()
     {
-        cacheDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "cache");
+        cacheDirectory = AppFolder.PathOf("cache");
         Directory.CreateDirectory(cacheDirectory);
     }
 
@@ -68,6 +67,22 @@ internal sealed class PageCacheService
         {
             var path = PathFor(key);
             if (File.Exists(path)) File.Delete(path);
+        }
+        catch
+        {
+        }
+    }
+
+    // Every saved copy of a playlist's page, whichever way it was opened.
+    public void InvalidatePlaylist(string playlistId)
+    {
+        var part = "list=" + playlistId;
+        foreach (var key in memory.Keys.Where(key => key.Contains(part, StringComparison.OrdinalIgnoreCase)).ToList())
+            Invalidate(key);
+        try
+        {
+            foreach (var file in Directory.GetFiles(cacheDirectory, "*" + part + "*.json"))
+                File.Delete(file);
         }
         catch
         {

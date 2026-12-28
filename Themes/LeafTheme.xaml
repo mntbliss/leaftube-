@@ -5,6 +5,8 @@
     xmlns:local="using:leaftube">
 
     <!-- Colors come from the theme.css of the chosen theme. See UI/Theming/ThemeTokens.cs. -->
+    <!-- The same in every theme: log out. -->
+    <SolidColorBrush x:Key="LeafDangerBrush" Color="#CF4B55" />
     <SolidColorBrush x:Key="LeafBackgroundBrush" />
     <!-- The window background and its side and player bars. With acrylic they let the blur through. -->
     <SolidColorBrush x:Key="LeafPageBrush" />
@@ -101,6 +103,14 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="MaxHeight" Value="380" />
+    </Style>
+
+    <Style x:Key="LeafFlyoutPresenterStyle" TargetType="FlyoutPresenter">
+        <Setter Property="Background" Value="{ThemeResource LeafSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource LeafBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="14" />
     </Style>
 
     <Style x:Key="LeafToggleSwitchStyle" TargetType="ToggleSwitch">

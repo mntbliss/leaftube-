@@ -18,12 +18,7 @@ internal static class ThemeCatalog
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private static readonly string UserRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "plugins");
-    private static readonly string[] Roots = [Path.Combine(AppContext.BaseDirectory, "plugins"), UserRoot];
-
-    public static List<ThemeChoice> List() => Roots
-        .Where(Directory.Exists)
-        .SelectMany(Directory.GetDirectories)
+    public static List<ThemeChoice> List() => PluginFolders.All()
         .Select(ReadTheme)
         .OfType<ThemeChoice>()
         .Where(theme => !IsSame(theme.Id, TemplateId))
@@ -48,11 +43,11 @@ internal static class ThemeCatalog
     {
         var usedIds = List().Select(theme => theme.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var number = 1;
-        while (usedIds.Contains(IdOf(number)) || Directory.Exists(Path.Combine(UserRoot, IdOf(number)))) number++;
+        while (usedIds.Contains(IdOf(number)) || Directory.Exists(Path.Combine(PluginFolders.UserRoot, IdOf(number)))) number++;
 
         var id = IdOf(number);
         var name = number == 1 ? NewThemeName : $"{NewThemeName} {number}";
-        var folder = Path.Combine(UserRoot, id);
+        var folder = Path.Combine(PluginFolders.UserRoot, id);
         var cssPath = Path.Combine(folder, "theme.css");
         Directory.CreateDirectory(folder);
         File.WriteAllText(cssPath, File.ReadAllText(source.CssPath));

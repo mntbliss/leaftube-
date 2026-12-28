@@ -1,5 +1,4 @@
 using System.Text.Json;
-using leaftube.Plugins;
 
 namespace leaftube.UI.Helpers;
 
@@ -83,13 +82,18 @@ internal static class HoverMotionRegistry
 
     public static HoverMotionProfile Current { get; private set; } = scale;
 
+    // The time from the settings, for every motion. 0 lets each motion keep its own.
+    public static int CustomDurationMs { get; set; }
+
+    public static int DurationOf(HoverMotionProfile profile) => CustomDurationMs > 0 ? CustomDurationMs : profile.DurationMs;
+
     public static void Reload()
     {
         profiles.Clear();
         foreach (var profile in builtIn)
             profiles[profile.Id] = profile;
 
-        foreach (var folder in EnumeratePluginFolders())
+        foreach (var folder in PluginFolders.All())
         {
             var manifestPath = Path.Combine(folder, "plugin.json");
             var hoverPath = Path.Combine(folder, "hover.json");
@@ -137,20 +141,5 @@ internal static class HoverMotionRegistry
             return;
         }
         Current = scale;
-    }
-
-    private static IEnumerable<string> EnumeratePluginFolders()
-    {
-        var roots = new[]
-        {
-            Path.Combine(AppContext.BaseDirectory, "plugins"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "plugins"),
-        };
-        foreach (var root in roots)
-        {
-            if (!Directory.Exists(root)) continue;
-            foreach (var folder in Directory.GetDirectories(root))
-                yield return folder;
-        }
     }
 }

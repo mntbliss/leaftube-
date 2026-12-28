@@ -2,25 +2,47 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
-using leaftube.Models;
 
 namespace leaftube.UI.Helpers;
 
 internal sealed class NativePageActions
 {
     public RoutedEventHandler? PlaylistSaveHandler { get; init; }
-    public RoutedEventHandler? PlaylistLikeHandler { get; init; }
+    // Not set on the page of the signed-in account, which has no subscribe button.
     public RoutedEventHandler? SubscribeHandler { get; init; }
     public RoutedEventHandler? ProfileTabHandler { get; init; }
     public Action<Button, CatalogTrack>? PlaylistDragBinder { get; init; }
-    public string ProfileTab { get; init; } = "videos";
+    public string ProfileTab { get; init; } = NativePageRenderer.AllTab;
     public string? HomeGreeting { get; init; }
+    // A file that home shows instead of the channel banner. Empty shows the banner.
+    public string OwnHomePicture { get; init; } = "";
+    public double HomePictureOpacity { get; init; } = 1;
+    public double ChannelPictureOpacity { get; init; } = 1;
+    // Behind the scrolling page. Channel pages show their picture there.
+    public Panel? Backdrop { get; init; }
+    // In front of the scrolling page. The tabs of a channel stay there while their own place is scrolled away.
+    public Panel? Overlay { get; init; }
     public bool ShowHomePlaylists { get; init; }
+    public string EmptyText { get; init; } = "";
+    public string? FontFamily { get; init; }
 }
 
 internal sealed class NativePageRenderer
 {
+    private const int ChannelPictureWidth = 1920;
+    public const string AllTab = "all";
+    public const string VideosTab = "videos";
+    // Two of them are on each side of the avatar.
+    private static readonly string[] ProfileTabs = [AllTab, VideosTab, "playlists", "albums"];
+    private const double ProfileTabWidth = 92;
+    private const double ProfileTabHeight = 34;
+    private const double ProfileTabSpacing = 8;
+    private const string TrackGridTag = "playlist-track-grid";
+    private const string LibraryGridTag = "library-grid";
+    private const int TrackColumns = 5;
+    private const double TrackSpacing = 8;
+    private const int CubeColumns = 6;
+
     private readonly HomeShelfRenderer shelfRenderer = new();
 
     public HomeShelfRenderer ShelfRenderer => shelfRenderer;
@@ -55,32 +77,21 @@ internal sealed class NativePageRenderer
         }
     }
 
-    public void RenderRetry(StackPanel host, Func<string, Brush> getBrush, RoutedEventHandler retryHandler)
+    // The tabs stay, so another one can be opened.
+    public void RenderFailure(
+        StackPanel host,
+        string section,
+        string libraryTab,
+        string searchTab,
+        Func<string, Brush> getBrush,
+        RoutedEventHandler libraryTabHandler,
+        RoutedEventHandler searchTabHandler,
+        FrameworkElement message)
     {
         host.Children.Clear();
-        var panel = new StackPanel
-        {
-            Spacing = 12,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 80, 0, 0),
-        };
-        panel.Children.Add(new TextBlock
-        {
-            Text = "this page did not arrive",
-            Foreground = getBrush("LeafMutedTextBrush"),
-            HorizontalAlignment = HorizontalAlignment.Center,
-        });
-        var retry = new Button
-        {
-            Content = "retry",
-            Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-            Width = 88,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        retry.Click += retryHandler;
-        panel.Children.Add(retry);
-        host.Children.Add(panel);
+        if (section == "library") host.Children.Add(CreateLibraryTabs(libraryTab, getBrush, libraryTabHandler));
+        if (section == "search") host.Children.Add(CreateSearchTabs(new CatalogPage(), searchTab, getBrush, searchTabHandler));
+        host.Children.Add(message);
     }
 
     public void RenderBrowse(
@@ -97,19 +108,60 @@ internal sealed class NativePageRenderer
         NativePageActions? actions = null,
         bool animate = true)
     {
+        RenderPage(host, page, libraryTab, getBrush, createCard, trackClickHandler, shelfWheelHandler, libraryTabHandler, searchTab, searchTabHandler, actions, animate);
+        shelfRenderer.BannerLabels = null;
+        shelfRenderer.IsOnPicture = false;
+        if (page.Kind is "library" or "search" or "detail" && page.Tracks.Count == 0 && page.Shelves.All(shelf => shelf.Cards.Count == 0))
+            host.Children.Add(PageMessage.CreateEmpty(actions?.EmptyText ?? "", getBrush));
+    }
+
+    private void RenderPage(
+        StackPanel host,
+        CatalogPage page,
+        string libraryTab,
+        Func<string, Brush> getBrush,
+        Func<HomeCard, Button> createCard,
+        RoutedEventHandler trackClickHandler,
+        PointerEventHandler shelfWheelHandler,
+        RoutedEventHandler libraryTabHandler,
+        string searchTab,
+        RoutedEventHandler? searchTabHandler,
+        NativePageActions? actions,
+        bool animate)
+    {
         host.Children.Clear();
-        if (page.Kind == "home" && actions?.HomeGreeting is not null)
-            host.Children.Add(CreateHomeHeader(page, actions, getBrush, createCard));
+        var isProfile = page.Kind == "profile" || YoutubeUrlHelper.SectionForUrl(page.Href ?? "") == "profile";
+        var bannerUrl = "";
+        // Artists have no separate banner. Their picture is one.
+        if (isProfile) bannerUrl = page.BannerUrl.Length > 0 ? page.BannerUrl : page.ThumbnailUrl;
+        else if (page.Kind == "home" && actions is { HomePictureOpacity: > 0 })
+            bannerUrl = actions.OwnHomePicture.Length > 0 ? actions.OwnHomePicture : actions.HomeGreeting is not null ? page.BannerUrl : "";
+        shelfRenderer.BannerLabels = bannerUrl.Length > 0 && !isProfile ? [] : null;
+        if (page.Kind == "home" && actions is not null && (actions.HomeGreeting is not null || bannerUrl.Length > 0))
+        {
+            // Without an account there is no greeting, but the user's own picture still shows.
+            var header = actions.HomeGreeting is null ? new Grid() : CreateHomeHeader(page, actions, bannerUrl.Length > 0, getBrush, createCard, shelfWheelHandler);
+            host.Children.Add(WithBanner(host, bannerUrl, actions.HomePictureOpacity, header));
+        }
         if (page.Kind == "library")
             host.Children.Add(CreateLibraryTabs(libraryTab, getBrush, libraryTabHandler));
         if (page.Kind == "search")
             host.Children.Add(CreateSearchTabs(page, searchTab, getBrush, searchTabHandler));
 
-        if (page.Kind == "profile" || YoutubeUrlHelper.SectionForUrl(page.Href ?? "") == "profile")
+        if (isProfile)
         {
-            host.Children.Add(CreateProfileHeader(page, getBrush, actions, host.Padding));
-            host.Children.Add(CreateProfileTabs(actions?.ProfileTab ?? "videos", getBrush, actions?.ProfileTabHandler));
-            RenderProfileBody(host, page, getBrush, createCard, trackClickHandler, shelfWheelHandler, actions?.ProfileTab ?? "videos");
+            var picture = Uri.TryCreate(bannerUrl, UriKind.Absolute, out var pictureUri)
+                ? new Microsoft.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = ChannelPictureWidth, UriSource = pictureUri }
+                : null;
+            shelfRenderer.IsOnPicture = picture is not null;
+            // Muted text is too weak on a picture.
+            var textBrush = picture is null ? getBrush : key => getBrush(key == "LeafMutedTextBrush" ? "LeafTextBrush" : key);
+            var header = CreateProfileHeader(page, getBrush, actions, host.Padding, picture, animate);
+            if (picture is not null && actions?.Backdrop is { } backdrop) PagePicture.Attach(backdrop, header, picture, actions.ChannelPictureOpacity);
+            host.Children.Add(header);
+            var headerParts = host.Children.Count;
+            RenderProfileBody(host, page, textBrush, createCard, shelfWheelHandler, actions?.ProfileTab ?? AllTab);
+            if (host.Children.Count == headerParts) host.Children.Add(PageMessage.CreateEmpty(actions?.EmptyText ?? "", textBrush));
             return;
         }
 
@@ -120,23 +172,11 @@ internal sealed class NativePageRenderer
         {
             foreach (var shelf in page.Shelves)
             {
-                host.Children.Add(new TextBlock
-                {
-                    Text = shelf.Title,
-                    FontSize = 15,
-                    Foreground = getBrush("LeafMutedTextBrush"),
-                });
+                host.Children.Add(CreateShelfTitle(shelf.Title, getBrush));
                 host.Children.Add(CreateCubeGrid(shelf.Cards, createCard));
             }
             if (page.Shelves.Count == 0 && page.Tracks.Count > 0)
-                host.Children.Add(CreateCubeGrid(page.Tracks.Select(track => new HomeCard
-                {
-                    Title = track.Title,
-                    Subtitle = track.Subtitle,
-                    ThumbnailUrl = track.ThumbnailUrl,
-                    Href = track.Href,
-                    MediaKind = HomeShelfRenderer.ResolveMediaKind(new HomeCard { Href = track.Href }),
-                }).ToList(), createCard));
+                host.Children.Add(CreateCubeGrid(ToCards(page.Tracks), createCard));
             return;
         }
 
@@ -146,15 +186,20 @@ internal sealed class NativePageRenderer
         }
         else if (page.Tracks.Count > 0)
         {
-            var cards = page.Tracks.Select(track => new HomeCard
+            host.Children.Add(CreateCubeGrid(ToCards(page.Tracks), createCard));
+        }
+
+        if (page.Kind == "library")
+        {
+            foreach (var shelf in page.Shelves)
             {
-                Title = track.Title,
-                Subtitle = track.Subtitle,
-                ThumbnailUrl = track.ThumbnailUrl,
-                Href = track.Href,
-                MediaKind = HomeShelfRenderer.ResolveMediaKind(new HomeCard { Href = track.Href }),
-            }).ToList();
-            host.Children.Add(CreateCubeGrid(cards, createCard));
+                if (page.Shelves.Count > 1)
+                    host.Children.Add(CreateShelfTitle(shelf.Title, getBrush));
+                var grid = CreateCubeGrid(shelf.Cards, createCard);
+                grid.Tag = LibraryGridTag;
+                host.Children.Add(grid);
+            }
+            return;
         }
 
         if (page.Shelves.Count > 0 && (page.Kind is not "detail" || page.Tracks.Count == 0))
@@ -176,7 +221,6 @@ internal sealed class NativePageRenderer
         CatalogPage page,
         Func<string, Brush> getBrush,
         Func<HomeCard, Button> createCard,
-        RoutedEventHandler trackClickHandler,
         PointerEventHandler shelfWheelHandler,
         string profileTab)
     {
@@ -200,40 +244,76 @@ internal sealed class NativePageRenderer
             return;
         }
 
-        if (page.Tracks.Count > 0)
+        if (profileTab == "albums")
         {
-            host.Children.Add(CreateCubeGrid(page.Tracks.Select(track => new HomeCard
-            {
-                Title = track.Title,
-                Subtitle = track.Subtitle,
-                ThumbnailUrl = track.ThumbnailUrl,
-                Href = track.Href,
-                MediaKind = HomeShelfRenderer.ResolveMediaKind(new HomeCard { Href = track.Href }),
-            }).ToList(), createCard));
+            var albumShelves = page.Shelves.Where(IsAlbumShelf).ToList();
+            if (albumShelves.Count == 0) return;
+            var albumsHost = new StackPanel { Spacing = HomeShelfRenderer.TitleSpacing };
+            shelfRenderer.Render(albumsHost, albumShelves, getBrush, createCard, shelfWheelHandler, MotionHelper.DropIn);
+            host.Children.Add(albumsHost);
+            return;
         }
 
-        var videoShelves = page.Shelves.Where(shelf => !IsPlaylistShelf(shelf)).ToList();
+        // Without the list from youtube.com, the few videos that YouTube Music shows are better than none.
+        var videos = page.Uploads.Count > 0 ? page.Uploads : page.Shelves.Where(IsVideoShelf).SelectMany(shelf => shelf.Cards).ToList();
+        if (profileTab == VideosTab)
+        {
+            if (videos.Count == 0) return;
+            var grid = CreateCubeGrid(videos, createCard);
+            grid.Tag = LibraryGridTag;
+            host.Children.Add(grid);
+            return;
+        }
+
+        if (page.Uploads.Count > 0 && !page.Shelves.Any(IsVideoShelf))
+        {
+            host.Children.Add(CreateShelfTitle("Latest videos", getBrush));
+            host.Children.Add(CreateCubeGrid(page.Uploads.Take(CubeColumns).ToList(), createCard));
+        }
+
+        if (page.Tracks.Count > 0)
+            host.Children.Add(CreateCubeGrid(ToCards(page.Tracks), createCard));
+
+        var videoShelves = page.Shelves.Where(shelf => !IsPlaylistShelf(shelf) && !IsAlbumShelf(shelf)).ToList();
         if (videoShelves.Count > 0)
         {
             foreach (var shelf in videoShelves)
             {
-                host.Children.Add(new TextBlock
-                {
-                    Text = shelf.Title,
-                    FontSize = 15,
-                    Foreground = getBrush("LeafMutedTextBrush"),
-                });
+                host.Children.Add(CreateShelfTitle(shelf.Title, getBrush));
                 host.Children.Add(CreateCubeGrid(shelf.Cards, createCard));
             }
         }
         else if (page.Tracks.Count == 0)
         {
             var leftover = page.Shelves.SelectMany(shelf => shelf.Cards).Where(card =>
-                !string.Equals(card.MediaKind, "playlist", StringComparison.OrdinalIgnoreCase)).ToList();
+                card.MediaKind is not ("playlist" or "album")).ToList();
             if (leftover.Count > 0)
                 host.Children.Add(CreateCubeGrid(leftover, createCard));
         }
     }
+
+    private static List<HomeCard> ToCards(IEnumerable<CatalogTrack> tracks) => tracks.Select(track => new HomeCard
+    {
+        Title = track.Title,
+        Subtitle = track.Subtitle,
+        ThumbnailUrl = track.ThumbnailUrl,
+        Href = track.Href,
+        MediaKind = HomeShelfRenderer.ResolveMediaKind(new HomeCard { Href = track.Href }),
+    }).ToList();
+
+    public static TextBlock CreateShelfTitle(string title, Func<string, Brush> getBrush) => new()
+    {
+        Text = title,
+        FontSize = 15,
+        Foreground = getBrush("LeafMutedTextBrush"),
+    };
+
+    // The videos of a channel, not the ones its owner listens to ("Videos on repeat").
+    private static bool IsVideoShelf(HomeShelf shelf) => shelf.Title.Equals("videos", StringComparison.OrdinalIgnoreCase);
+
+    // Also singles and EPs.
+    private static bool IsAlbumShelf(HomeShelf shelf) =>
+        shelf.Cards.Count > 0 && !IsPlaylistShelf(shelf) && shelf.Cards.All(card => HomeShelfRenderer.ResolveMediaKind(card) == "album");
 
     private static bool IsPlaylistShelf(HomeShelf shelf)
     {
@@ -252,27 +332,79 @@ internal sealed class NativePageRenderer
         bool animate)
     {
         var grid = new StackPanel { Spacing = 10, Margin = new Thickness(0, 4, 8, 24) };
-        const int columns = 5;
-        for (var index = 0; index < tracks.Count; index += columns)
+        for (var index = 0; index < tracks.Count; index++)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            foreach (var pair in tracks.Skip(index).Take(columns).Select((track, offset) => (track, index: index + offset)))
-            {
-                var button = shelfRenderer.CreatePlaylistTrackCard(pair.track, pair.index, getBrush, trackClickHandler);
-                dragBinder?.Invoke(button, pair.track);
-                row.Children.Add(button);
-                if (animate)
-                    MotionHelper.DropIn(button, 24 + index * 12);
-            }
-            grid.Children.Add(row);
+            var button = CreateTrackButton(tracks[index], index, getBrush, trackClickHandler, dragBinder);
+            AddToRows(grid, TrackColumns, TrackSpacing, button);
+            if (animate) MotionHelper.DropIn(button, 24 + index / TrackColumns * TrackColumns * 12);
         }
-        grid.Tag = "playlist-track-grid";
+        grid.Tag = TrackGridTag;
         return grid;
     }
 
+    private Button CreateTrackButton(CatalogTrack track, int index, Func<string, Brush> getBrush, RoutedEventHandler clickHandler, Action<Button, CatalogTrack>? dragBinder)
+    {
+        var button = shelfRenderer.CreatePlaylistTrackCard(track, index, getBrush, clickHandler);
+        dragBinder?.Invoke(button, track);
+        return button;
+    }
+
+    // Adds the next songs of a long playlist below the ones that are shown.
+    public void AppendTracks(
+        StackPanel host,
+        IReadOnlyList<CatalogTrack> tracks,
+        int firstIndex,
+        Func<string, Brush> getBrush,
+        RoutedEventHandler clickHandler,
+        Action<Button, CatalogTrack>? dragBinder)
+    {
+        if (host.Children.OfType<StackPanel>().FirstOrDefault(panel => Equals(panel.Tag, TrackGridTag)) is not { } grid) return;
+        for (var index = 0; index < tracks.Count; index++)
+            AddToRows(grid, TrackColumns, TrackSpacing, CreateTrackButton(tracks[index], firstIndex + index, getBrush, clickHandler, dragBinder));
+    }
+
+    // The same for the library.
+    public void AppendCards(StackPanel host, IReadOnlyList<HomeCard> cards, Func<HomeCard, Button> createCard)
+    {
+        if (host.Children.OfType<StackPanel>().LastOrDefault(panel => Equals(panel.Tag, LibraryGridTag)) is not { } grid) return;
+        foreach (var card in cards)
+            AddToRows(grid, CubeColumns, HomeShelfRenderer.CardSpacing, createCard(card));
+    }
+
+    private static void AddToRows(StackPanel grid, int columns, double spacing, Button button)
+    {
+        // Cards without a line of text below them are shorter than the others in their row.
+        button.VerticalAlignment = VerticalAlignment.Top;
+        if (grid.Children.LastOrDefault() is not StackPanel row || row.Children.Count >= columns)
+        {
+            row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = spacing };
+            grid.Children.Add(row);
+        }
+        row.Children.Add(button);
+    }
+
+    public static void ShowSaved(Button save, bool isSaved)
+    {
+        if (save.Content is leaftube.LeafIcon icon) icon.BrushKey = isSaved ? "LeafAccentBrush" : "LeafButtonInactiveBrush";
+        ToolTipService.SetToolTip(save, isSaved ? "saved" : "save");
+    }
+
+    // The button shows what a click does.
+    public static void ShowSubscribed(Button follow, bool isSubscribed)
+    {
+        if (follow.Content is leaftube.LeafIcon icon) icon.Icon = isSubscribed ? "unfollow" : "follow";
+        ToolTipService.SetToolTip(follow, isSubscribed ? "unfollow" : "follow");
+    }
+
+    public static Button? FindTrackButton(StackPanel host, CatalogTrack track) =>
+        host.Children.OfType<StackPanel>().Where(panel => Equals(panel.Tag, TrackGridTag))
+            .SelectMany(grid => grid.Children.OfType<StackPanel>())
+            .SelectMany(row => row.Children.OfType<Button>())
+            .FirstOrDefault(button => ReferenceEquals(button.Tag, track));
+
     public bool SwapPlaylistTracks(StackPanel host, int fromIndex, int toIndex)
     {
-        var grid = host.Children.OfType<StackPanel>().FirstOrDefault(panel => Equals(panel.Tag, "playlist-track-grid"));
+        var grid = host.Children.OfType<StackPanel>().FirstOrDefault(panel => Equals(panel.Tag, TrackGridTag));
         if (grid is null) return false;
         var buttons = grid.Children.OfType<StackPanel>().SelectMany(row => row.Children.OfType<Button>()).ToList();
         if (fromIndex < 0 || toIndex < 0 || fromIndex >= buttons.Count || toIndex >= buttons.Count || fromIndex == toIndex)
@@ -280,7 +412,7 @@ internal sealed class NativePageRenderer
         var moved = buttons[fromIndex];
         buttons.RemoveAt(fromIndex);
         buttons.Insert(toIndex, moved);
-        const int columns = 5;
+        const int columns = TrackColumns;
         var rows = grid.Children.OfType<StackPanel>().ToList();
         foreach (var row in rows)
             row.Children.Clear();
@@ -297,17 +429,11 @@ internal sealed class NativePageRenderer
     private static StackPanel CreateCubeGrid(IReadOnlyList<HomeCard> cards, Func<HomeCard, Button> createCard)
     {
         var grid = new StackPanel { Spacing = HomeShelfRenderer.CardSpacing, Margin = new Thickness(0, 0, 8, 0) };
-        const int columns = 6;
-        for (var index = 0; index < cards.Count; index += columns)
+        for (var index = 0; index < cards.Count; index++)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = HomeShelfRenderer.CardSpacing };
-            foreach (var card in cards.Skip(index).Take(columns))
-            {
-                var button = createCard(card);
-                row.Children.Add(button);
-                MotionHelper.DropIn(button, 24 + index * 12);
-            }
-            grid.Children.Add(row);
+            var button = createCard(cards[index]);
+            AddToRows(grid, CubeColumns, HomeShelfRenderer.CardSpacing, button);
+            MotionHelper.DropIn(button, 24 + index / CubeColumns * CubeColumns * 12);
         }
         return grid;
     }
@@ -407,129 +533,253 @@ internal sealed class NativePageRenderer
         return tabs;
     }
 
-    private static StackPanel CreateProfileTabs(string profileTab, Func<string, Brush> getBrush, RoutedEventHandler? profileTabHandler)
+    private static StackPanel CreateProfileTabs(string openTab, double middleGap, Func<string, Brush> getBrush, RoutedEventHandler? profileTabHandler)
     {
-        var tabs = new StackPanel
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = ProfileTabSpacing };
+        for (var index = 0; index < ProfileTabs.Length; index++)
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 8, 0, 16),
-        };
-        foreach (var tab in new[] { "videos", "playlists" })
-        {
-            var button = new Button
-            {
-                Content = tab,
-                Tag = tab,
-                Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-                Width = 108,
-                Opacity = string.Equals(profileTab, tab, StringComparison.OrdinalIgnoreCase) ? 1 : 0.55,
-                Foreground = getBrush("LeafTextBrush"),
-            };
-            if (profileTabHandler is not null)
-                button.Click += profileTabHandler;
-            tabs.Children.Add(button);
+            if (index == ProfileTabs.Length / 2 && middleGap > 0) tabs.Children.Add(new Border { Width = middleGap });
+            tabs.Children.Add(CreateProfileTab(ProfileTabs[index], ProfileTabs[index] == openTab, getBrush, profileTabHandler));
         }
         return tabs;
     }
 
-    private UIElement CreateProfileHeader(CatalogPage page, Func<string, Brush> getBrush, NativePageActions? actions, Thickness pagePadding)
+    // All of them have the color of the wave as a line. The open one is filled with it.
+    private static Border CreateProfileTab(string tab, bool isOpen, Func<string, Brush> getBrush, RoutedEventHandler? clickHandler)
     {
-        const double bannerHeight = 214;
-        const double avatarSize = 118;
-        const double waveTop = bannerHeight - 17;
-        var host = new Grid
+        const double line = 2;
+        const double radius = ProfileTabHeight / 2;
+        var button = new Button
         {
-            Height = bannerHeight + avatarSize / 2 + 10,
+            Content = tab,
+            Tag = tab,
+            Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
+            Width = ProfileTabWidth - line * 2,
+            Height = ProfileTabHeight - line * 2,
+            CornerRadius = new CornerRadius(radius - line),
+            FontWeight = isOpen ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+            Foreground = isOpen ? MostReadable(getBrush("LeafAccentBrush"), getBrush("LeafTextBrush"), getBrush("LeafPageBrush")) : getBrush("LeafTextBrush"),
+            IsHitTestVisible = !isOpen,
+        };
+        if (clickHandler is not null) button.Click += clickHandler;
+        return new Border
+        {
+            Width = ProfileTabWidth,
+            Height = ProfileTabHeight,
+            CornerRadius = new CornerRadius(radius),
+            Background = getBrush(isOpen ? "LeafAccentBrush" : "LeafSurfaceBrush"),
+            BorderBrush = getBrush("LeafAccentBrush"),
+            BorderThickness = new Thickness(line),
+            Child = button,
+        };
+    }
+
+    // Accent colors are dark in some themes and light in others.
+    private static Brush MostReadable(Brush background, Brush first, Brush second)
+    {
+        static double Light(Brush brush) => brush is SolidColorBrush { Color: var color } ? color.R * 0.299 + color.G * 0.587 + color.B * 0.114 : 0;
+        return Math.Abs(Light(first) - Light(background)) >= Math.Abs(Light(second) - Light(background)) ? first : second;
+    }
+
+    private FrameworkElement CreateProfileHeader(
+        CatalogPage page,
+        Func<string, Brush> getBrush,
+        NativePageActions? actions,
+        Thickness pagePadding,
+        ImageSource? picture,
+        bool animate)
+    {
+        const double avatarSize = 168;
+        const double waveHeight = 18;
+        var top = new Grid
+        {
             // The banner reaches the window edges, so it steps out of the page padding.
-            Margin = new Thickness(-pagePadding.Left, -pagePadding.Top, -pagePadding.Right, 8),
+            Margin = new Thickness(-pagePadding.Left, -pagePadding.Top, -pagePadding.Right, 0),
         };
-
-        // Cut along the wave, so whatever is behind the page shows below it.
-        var banner = new Microsoft.UI.Xaml.Shapes.Path
-        {
-            Fill = getBrush("LeafDeepBrush"),
-            VerticalAlignment = VerticalAlignment.Top,
-            Stretch = Stretch.None,
-        };
-        var bannerArt = new Border();
-        bannerArt.RegisterPropertyChangedCallback(Border.BackgroundProperty, (_, _) => banner.Fill = bannerArt.Background);
-        _ = HomeShelfRenderer.LoadArtIntoBorderAsync(bannerArt, string.IsNullOrWhiteSpace(page.BannerUrl) ? page.ThumbnailUrl : page.BannerUrl);
-        host.Children.Add(banner);
-
+        // The picture, and a shadow in each lower corner that makes the text there readable.
+        Microsoft.UI.Xaml.Shapes.Path[] bannerLayers =
+        [
+            CreateBannerLayer(picture is null ? getBrush("LeafDeepBrush") : new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill }),
+            CreateBannerLayer(CreateCornerShadow(0)),
+            CreateBannerLayer(CreateCornerShadow(1)),
+        ];
         var wave = new Microsoft.UI.Xaml.Shapes.Path
         {
             Stroke = getBrush("LeafAccentBrush"),
             StrokeThickness = 7,
-            Height = 18,
+            Height = waveHeight,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, waveTop, 0, 0),
             Stretch = Stretch.None,
         };
-        void DrawProfileWave()
-        {
-            var width = Math.Max(host.ActualWidth, 640);
-            DrawBanner(banner, width, waveTop);
-            DrawHairline(wave, width);
-        }
-        host.Loaded += (_, _) => DrawProfileWave();
-        host.SizeChanged += (_, _) => DrawProfileWave();
-        host.Children.Add(wave);
-
         var avatar = new Border
         {
             Width = avatarSize,
             Height = avatarSize,
             CornerRadius = new CornerRadius(avatarSize / 2),
             Background = getBrush("LeafSurfaceBrush"),
-            BorderBrush = getBrush("LeafBackgroundBrush"),
-            BorderThickness = new Thickness(3),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, bannerHeight - avatarSize / 2 + 6, 0, 0),
+            BorderBrush = getBrush("LeafAccentBrush"),
+            BorderThickness = new Thickness(4),
         };
         _ = HomeShelfRenderer.LoadArtIntoBorderAsync(avatar, string.IsNullOrWhiteSpace(page.AvatarUrl) ? page.ThumbnailUrl : page.AvatarUrl);
-        host.Children.Add(avatar);
-
-        var body = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 4) };
-        body.Children.Add(host);
-        body.Children.Add(new TextBlock
+        var avatarHost = new Grid
         {
-            Text = string.IsNullOrWhiteSpace(page.Title) ? "profile" : page.Title,
-            FontSize = 26,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = getBrush("LeafTextBrush"),
+            Width = avatarSize,
+            Height = avatarSize,
             HorizontalAlignment = HorizontalAlignment.Center,
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-        });
-        if (!string.IsNullOrWhiteSpace(page.Subtitle))
-        {
-            body.Children.Add(new TextBlock
-            {
-                Text = page.Subtitle,
-                Foreground = getBrush("LeafMutedTextBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-            });
-        }
-
-        var subscribe = new Button
-        {
-            Content = page.IsSubscribed ? "subscribed" : "subscribe",
-            Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-            Width = 128,
-            Height = 38,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Foreground = getBrush("LeafTextBrush"),
-            Background = getBrush("LeafSurfaceBrush"),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Children = { avatar },
         };
         if (actions?.SubscribeHandler is not null)
-            subscribe.Click += actions.SubscribeHandler;
-        body.Children.Add(subscribe);
-        MotionHelper.DropIn(body, 20);
+            avatarHost.Children.Add(CreateFollowBadge(page.IsSubscribed, getBrush, actions.SubscribeHandler));
+        var about = CreateProfileAbout(page, avatarSize);
+        var openTab = actions?.ProfileTab ?? AllTab;
+        var tabs = CreateProfileTabs(openTab, avatarSize, getBrush, actions?.ProfileTabHandler);
+        tabs.VerticalAlignment = VerticalAlignment.Top;
+
+        // A wider window shows a higher banner, so about the same part of the picture is visible.
+        void Place()
+        {
+            var width = Math.Max(top.ActualWidth, 640);
+            var waveTop = Math.Round(Math.Clamp(width * 0.28, 270, 460));
+            top.Height = waveTop + waveHeight / 2 + avatarSize / 2;
+            about.Height = waveTop;
+            wave.Margin = new Thickness(0, waveTop, 0, 0);
+            tabs.Margin = new Thickness(0, waveTop + (waveHeight - ProfileTabHeight) / 2, 0, 0);
+            foreach (var layer in bannerLayers) DrawBanner(layer, width, waveTop);
+            DrawHairline(wave, width);
+        }
+        Place();
+        top.Loaded += (_, _) => Place();
+        top.SizeChanged += (_, args) =>
+        {
+            if (args.NewSize.Width != args.PreviousSize.Width) Place();
+        };
+        foreach (var layer in bannerLayers) top.Children.Add(layer);
+        top.Children.Add(about);
+        top.Children.Add(wave);
+        top.Children.Add(tabs);
+        top.Children.Add(avatarHost);
+
+        var body = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 0, 4) };
+        body.Children.Add(top);
+        if (actions?.Overlay is { } overlay)
+        {
+            var floatingTabs = CreateProfileTabs(openTab, 0, getBrush, actions.ProfileTabHandler);
+            FontHelper.Apply(floatingTabs, actions.FontFamily);
+            FloatingBar.Attach(overlay, tabs, floatingTabs);
+        }
+        ProfileHeader = body;
+        if (animate) MotionHelper.DropIn(body, 20);
         return body;
+    }
+
+    // Everything above the open tab, on the channel page that was drawn last.
+    public FrameworkElement? ProfileHeader { get; private set; }
+
+    // How much room the floating tabs need at the top of the page.
+    public const double FloatingTabsHeight = FloatingBar.TopSpace * 2 + ProfileTabHeight;
+
+    private static Microsoft.UI.Xaml.Shapes.Path CreateBannerLayer(Brush fill) => new()
+    {
+        Fill = fill,
+        VerticalAlignment = VerticalAlignment.Top,
+        Stretch = Stretch.None,
+    };
+
+    // Dark in one lower corner, gone before the middle. The side is 0 for left and 1 for right.
+    private static RadialGradientBrush CreateCornerShadow(double side)
+    {
+        const int steps = 12;
+        const double darkest = 225;
+        // Above 1 it gets lighter right from the corner and then ends very slowly, so no edge is visible.
+        const double softness = 1.8;
+        var dark = ((SolidColorBrush)ThemeService.GetBrush("LeafOverlayBrush")).Color;
+        var shadow = new RadialGradientBrush
+        {
+            Center = new Windows.Foundation.Point(side, 1),
+            GradientOrigin = new Windows.Foundation.Point(side, 1),
+            RadiusX = 0.42,
+            RadiusY = 0.6,
+        };
+        for (var step = 0; step <= steps; step++)
+        {
+            var distance = (double)step / steps;
+            var alpha = (byte)(darkest * Math.Pow(1 - distance, softness));
+            shadow.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(alpha, dark.R, dark.G, dark.B), Offset = distance });
+        }
+        return shadow;
+    }
+
+    // A small round button on the edge of the avatar.
+    private static Border CreateFollowBadge(bool isSubscribed, Func<string, Brush> getBrush, RoutedEventHandler clickHandler)
+    {
+        const double size = 42;
+        const double line = 3;
+        var button = new Button
+        {
+            Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
+            Width = size - line * 2,
+            Height = size - line * 2,
+            CornerRadius = new CornerRadius(size / 2 - line),
+            Content = new leaftube.LeafIcon { IconSize = 20, BrushKey = "LeafButtonBrush" },
+        };
+        ShowSubscribed(button, isSubscribed);
+        button.Click += clickHandler;
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size / 2),
+            Background = getBrush("LeafSurfaceBrush"),
+            BorderBrush = getBrush("LeafAccentBrush"),
+            BorderThickness = new Thickness(line),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Child = button,
+        };
+    }
+
+    // Just above the wave: the name and handle on the left, the numbers on the right, the avatar between them.
+    private static Grid CreateProfileAbout(CatalogPage page, double avatarSize)
+    {
+        var text = ThemeService.GetBrush("LeafOverlayTextBrush");
+        var name = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
+        name.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(page.Title) ? "profile" : page.Title,
+            FontSize = 18,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = text,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        if (!string.IsNullOrWhiteSpace(page.Subtitle))
+            name.Children.Add(new TextBlock { Text = page.Subtitle, FontSize = 12, Opacity = 0.8, Foreground = text, TextTrimming = TextTrimming.CharacterEllipsis });
+        var numbers = new TextBlock
+        {
+            // A number stays on one line with its label.
+            Text = string.Join("  ·  ", page.Stats.Select(stat => stat.Replace(' ', '\u00A0'))),
+            FontSize = 12,
+            Opacity = 0.8,
+            Foreground = text,
+            TextAlignment = TextAlignment.Right,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Bottom,
+        };
+        Grid.SetColumn(numbers, 2);
+        return new Grid
+        {
+            VerticalAlignment = VerticalAlignment.Top,
+            // The tabs reach a little above the wave.
+            Padding = new Thickness(18, 0, 18, 14),
+            ColumnSpacing = 14,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = new GridLength(avatarSize) },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { name, numbers },
+        };
     }
 
     private static void DrawHairline(Microsoft.UI.Xaml.Shapes.Path path, double width)
@@ -560,7 +810,11 @@ internal sealed class NativePageRenderer
 
     private static double WaveY(int index) => 9 + Math.Sin(index * 0.42) * 3.4;
 
-    private UIElement CreateHomeHeader(CatalogPage page, NativePageActions actions, Func<string, Brush> getBrush, Func<HomeCard, Button> createCard)
+    private UIElement WithBanner(StackPanel page, string bannerUrl, double opacity, UIElement header) => bannerUrl.Length == 0
+        ? header
+        : new Grid { Children = { BannerBackdrop.Create(page, bannerUrl, opacity, shelfRenderer.BannerLabels ?? []), header } };
+
+    private UIElement CreateHomeHeader(CatalogPage page, NativePageActions actions, bool hasBanner, Func<string, Brush> getBrush, Func<HomeCard, Button> createCard, PointerEventHandler pageWheelHandler)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(4, 8, 8, 8) };
         var avatar = new Border
@@ -574,51 +828,26 @@ internal sealed class NativePageRenderer
         };
         _ = HomeShelfRenderer.LoadArtIntoBorderAsync(avatar, page.AvatarUrl);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
-        text.Children.Add(new TextBlock
+        var greetingRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        greetingRow.Children.Add(new TextBlock
         {
             Text = actions.HomeGreeting,
             FontSize = 24,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = getBrush("LeafTextBrush"),
+            Foreground = getBrush(hasBanner ? "LeafOverlayTextBrush" : "LeafTextBrush"),
         });
-        var accent = new leaftube.LeafIcon { Icon = "star-twinkle", IconSize = 16, VerticalAlignment = VerticalAlignment.Center };
-        var greetingRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        greetingRow.Children.Add(text.Children[0]);
-        text.Children.RemoveAt(0);
-        greetingRow.Children.Add(accent);
-        text.Children.Insert(0, greetingRow);
+        greetingRow.Children.Add(new leaftube.LeafIcon { Icon = "star-twinkle", IconSize = 16, BrushKey = hasBanner ? "LeafOverlayTextBrush" : "LeafButtonBrush", VerticalAlignment = VerticalAlignment.Center });
+        // On a picture the text needs its own background, like the labels on covers.
+        text.Children.Add(hasBanner
+            ? new Border { Child = greetingRow, Background = ThemeService.OverlayBadge, CornerRadius = new CornerRadius(20), Padding = new Thickness(16, 4, 16, 6) }
+            : greetingRow);
         row.Children.Add(avatar);
         row.Children.Add(text);
         var host = new StackPanel { Spacing = 8 };
         host.Children.Add(row);
         if (actions.ShowHomePlaylists && page.HomePlaylists.Count > 0)
         {
-            var playlists = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                MaxHeight = 128,
-                Opacity = 0.35,
-            };
-            foreach (var playlist in page.HomePlaylists.Take(8))
-            {
-                var button = createCard(playlist);
-                playlists.Children.Add(button);
-            }
-            var playlistHost = new Border { Child = playlists, MaxHeight = 128 };
-            playlistHost.PointerEntered += (_, _) =>
-            {
-                playlists.Opacity = 1;
-                playlists.MaxHeight = 228;
-                playlistHost.MaxHeight = 228;
-            };
-            playlistHost.PointerExited += (_, _) =>
-            {
-                playlists.Opacity = 0.35;
-                playlists.MaxHeight = 128;
-                playlistHost.MaxHeight = 128;
-            };
-            host.Children.Add(playlistHost);
+            host.Children.Add(new PlaylistFan(page.HomePlaylists.Select(createCard), pageWheelHandler).Element);
         }
         return host;
     }
@@ -666,7 +895,7 @@ internal sealed class NativePageRenderer
             TextWrapping = TextWrapping.Wrap,
         });
 
-        if (HomeShelfRenderer.IsStackedPage(page))
+        if (HomeShelfRenderer.IsStackedPage(page) && !page.IsOwnPlaylist)
         {
             var actionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
             var save = new Button
@@ -681,26 +910,10 @@ internal sealed class NativePageRenderer
                     BrushKey = page.IsSaved ? "LeafAccentBrush" : "LeafButtonInactiveBrush",
                 },
             };
-            var like = new Button
-            {
-                Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-                Width = 38,
-                Height = 38,
-                Content = new leaftube.LeafIcon
-                {
-                    Icon = "like",
-                    IconSize = 18,
-                    BrushKey = page.IsLiked ? "LeafAccentBrush" : "LeafButtonInactiveBrush",
-                },
-            };
             ToolTipService.SetToolTip(save, page.IsSaved ? "saved" : "save");
-            ToolTipService.SetToolTip(like, page.IsLiked ? "liked" : "like");
             if (actions?.PlaylistSaveHandler is not null)
                 save.Click += actions.PlaylistSaveHandler;
-            if (actions?.PlaylistLikeHandler is not null)
-                like.Click += actions.PlaylistLikeHandler;
             actionsRow.Children.Add(save);
-            actionsRow.Children.Add(like);
             text.Children.Add(actionsRow);
         }
 

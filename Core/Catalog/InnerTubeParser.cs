@@ -1,5 +1,5 @@
+using System.Globalization;
 using System.Text.Json;
-using leaftube.Models;
 
 namespace leaftube.Core.Catalog;
 
@@ -46,6 +46,7 @@ internal static class InnerTubeParser
         var kind = section is "home" or "explore" or "library" or "profile" ? section : "detail";
         var page = NewPage(kind, url);
         ReadHeader(document.RootElement, page);
+        if (page.Kind == "profile") ReadChannelStats(document.RootElement, page);
 
         foreach (var node in Walk(document.RootElement))
         {
@@ -57,27 +58,106 @@ internal static class InnerTubeParser
             {
                 var title = ReadText(shelf, "title");
                 var cards = ReadCards(shelf);
+                if (page.NextToken.Length == 0) page.NextToken = ReadNextToken(shelf);
                 if (kind == "detail")
                 {
-                    foreach (var card in cards.Where(card => YoutubeUrlHelper.IsWatchUrl(card.Href)))
-                        page.Tracks.Add(ToTrack(card));
+                    page.Tracks.AddRange(ToTracks(cards));
                 }
                 else
                     AddShelf(page, title, cards);
             }
             else if (node.TryGetProperty("gridRenderer", out var grid))
+            {
+                if (page.NextToken.Length == 0) page.NextToken = ReadNextToken(grid);
                 AddShelf(page, ReadText(grid, "header", "gridHeaderRenderer", "title"), ReadCards(grid));
+            }
         }
+        // Only these pages show everything. On the others a shelf is a short preview.
+        if (kind is not ("detail" or "library")) page.NextToken = "";
 
         if (page.Tracks.Count == 0 && kind == "detail")
         {
-            foreach (var card in page.Shelves.SelectMany(shelf => shelf.Cards).Where(card => YoutubeUrlHelper.IsWatchUrl(card.Href)))
-                page.Tracks.Add(ToTrack(card));
+            page.Tracks.AddRange(ToTracks(page.Shelves.SelectMany(shelf => shelf.Cards)));
         }
 
         if (string.IsNullOrWhiteSpace(page.Title))
             page.Title = kind;
         return page;
+    }
+
+    public static CatalogMore ParseMore(JsonDocument document)
+    {
+        foreach (var node in Walk(document.RootElement))
+        {
+            if (TryPath(node, out var added, "appendContinuationItemsAction")
+                || TryPath(node, out added, "musicPlaylistShelfContinuation")
+                || TryPath(node, out added, "musicShelfContinuation")
+                || TryPath(node, out added, "gridContinuation"))
+            {
+                var cards = ReadCards(added);
+                return new CatalogMore(cards, ToTracks(cards).ToList(), ReadNextToken(added));
+            }
+        }
+        return new CatalogMore([], [], "");
+    }
+
+    // The uploads playlist of a channel on youtube.com, which looks different from the pages of YouTube Music.
+    public static CatalogMore ParseUploads(JsonDocument document)
+    {
+        var cards = new List<HomeCard>();
+        var nextToken = "";
+        foreach (var node in Walk(document.RootElement))
+        {
+            if (TryPath(node, out var more, "continuationItemViewModel"))
+                nextToken = Walk(more).Select(inner => ReadString(inner, "continuationCommand", "token")).FirstOrDefault(token => token.Length > 0) ?? "";
+            if (!TryPath(node, out var video, "lockupViewModel") || ReadString(video, "contentType") != "LOCKUP_CONTENT_TYPE_VIDEO") continue;
+            var videoId = ReadString(video, "contentId");
+            var title = ReadString(video, "metadata", "lockupMetadataViewModel", "title", "content");
+            if (videoId.Length == 0 || title.Length == 0) continue;
+            string[] details =
+            [
+                ReadString(video, "metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows", "0", "metadataParts", "0", "text", "content"),
+                ReadString(video, "metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows", "1", "metadataParts", "0", "text", "content"),
+            ];
+            cards.Add(new HomeCard
+            {
+                Title = title,
+                Subtitle = string.Join(" • ", details.Where(detail => detail.Length > 0)),
+                ThumbnailUrl = "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg",
+                Href = "https://music.youtube.com/watch?v=" + videoId,
+                VideoId = videoId,
+                MediaKind = "video",
+            });
+        }
+        return new CatalogMore(cards, [], nextToken);
+    }
+
+    // YouTube has two ways to say that a list goes on: an extra last item, or a value next to the items.
+    private static string ReadNextToken(JsonElement list)
+    {
+        if (ReadString(list, "continuations", "0", "nextContinuationData", "continuation") is { Length: > 0 } token) return token;
+        if (!TryItems(list, out var items) || items.GetArrayLength() == 0) return "";
+        if (!TryPath(items[items.GetArrayLength() - 1], out var last, "continuationItemRenderer")) return "";
+        return Walk(last).Select(node => ReadString(node, "continuationCommand", "token")).FirstOrDefault(found => found.Length > 0) ?? "";
+    }
+
+    private static bool TryItems(JsonElement list, out JsonElement items) =>
+        (TryPath(list, out items, "contents") || TryPath(list, out items, "items") || TryPath(list, out items, "continuationItems"))
+        && items.ValueKind == JsonValueKind.Array;
+
+    public static IEnumerable<CatalogTrack> ToTracks(IEnumerable<HomeCard> cards) =>
+        cards.Where(card => YoutubeUrlHelper.IsWatchUrl(card.Href)).Select(ToTrack);
+
+    // What YouTube says when it does not change a playlist, for example that the song is already there.
+    public static string ParseRefusal(JsonDocument document)
+    {
+        foreach (var node in Walk(document.RootElement))
+        {
+            if (TryPath(node, out var messages, "dialogMessages") && messages.ValueKind == JsonValueKind.Array && messages.GetArrayLength() > 0)
+                return ReadText(messages[0]);
+            if (ReadText(node, "responseText") is { Length: > 0 } text) return text;
+        }
+        return "";
     }
 
     public static List<CatalogTrack> ParseNext(JsonDocument document)
@@ -104,6 +184,31 @@ internal static class InnerTubeParser
         return tracks;
     }
 
+    // Null when YouTube does not offer to save it, like for most ordinary videos.
+    public static SongSaving? ParseSongSaving(JsonDocument document, string videoId)
+    {
+        foreach (var node in Walk(document.RootElement))
+        {
+            if (!TryPath(node, out var song, "playlistPanelVideoRenderer") || ReadString(song, "videoId") != videoId) continue;
+            foreach (var item in Walk(song))
+            {
+                if (!TryPath(item, out var toggle, "toggleMenuServiceItemRenderer")) continue;
+                // The menu also has a like and a pin, which look the same except for the icon.
+                bool? isSaved = ReadString(toggle, "defaultIcon", "iconType") switch
+                {
+                    "LIBRARY_ADD" or "BOOKMARK_BORDER" => false,
+                    "LIBRARY_REMOVE" or "LIBRARY_SAVED" or "BOOKMARK" => true,
+                    _ => null,
+                };
+                var token = ReadString(toggle, "defaultServiceEndpoint", "feedbackEndpoint", "feedbackToken");
+                var otherToken = ReadString(toggle, "toggledServiceEndpoint", "feedbackEndpoint", "feedbackToken");
+                if (isSaved is null || token.Length == 0 || otherToken.Length == 0) continue;
+                return isSaved.Value ? new SongSaving(true, otherToken, token) : new SongSaving(false, token, otherToken);
+            }
+        }
+        return null;
+    }
+
     public static List<PlaylistOption> ParsePlaylistOptions(JsonDocument document)
     {
         var options = new List<PlaylistOption>();
@@ -115,6 +220,25 @@ internal static class InnerTubeParser
             options.Add(new PlaylistOption(id, ReadText(option, "title"), ReadString(option, "containsSelectedVideos") == "ALL"));
         }
         return options;
+    }
+
+    public static AccountInfo ParseAccount(JsonDocument document)
+    {
+        var account = AccountInfo.None;
+        foreach (var node in Walk(document.RootElement))
+        {
+            if (TryPath(node, out var header, "activeAccountHeaderRenderer"))
+                account = account with
+                {
+                    Name = ReadText(header, "accountName").Trim(),
+                    Handle = ReadText(header, "channelHandle").Trim(),
+                    AvatarUrl = TryPath(header, out var photo, "accountPhoto") ? ReadThumb(photo) : "",
+                };
+            // The "your channel" line of the account menu. It is the only one that opens a channel.
+            else if (account.ChannelId.Length == 0 && ReadString(node, "browseEndpoint", "browseId") is var id && id.StartsWith("UC", StringComparison.Ordinal))
+                account = account with { ChannelId = id };
+        }
+        return account;
     }
 
     private static IEnumerable<JsonElement> QueueItems(JsonElement root)
@@ -156,12 +280,63 @@ internal static class InnerTubeParser
         return [];
     }
 
+    // The numbers a channel page can show, in this order.
+    private static readonly string[] StatLabels = ["subscriber", "subscribers", "monthly audience", "monthly listeners", "video", "videos", "view", "views"];
+
+    // Subscribers, listeners and views, as far as YouTube Music shows them for this channel.
+    private static void ReadChannelStats(JsonElement root, CatalogPage page)
+    {
+        foreach (var node in Walk(root))
+        {
+            if (TryPath(node, out var subscribe, "subscribeButtonRenderer")) AddStat(page, ReadText(subscribe, "longSubscriberCountText"));
+            AddStat(page, ReadText(node, "monthlyListenerCount"));
+            if (TryPath(node, out var about, "musicDescriptionShelfRenderer")) AddStat(page, ReadText(about, "subheader"));
+        }
+    }
+
+    // The header of the channel on youtube.com, which also has the number of videos.
+    public static void AddPublicChannelStats(JsonDocument document, CatalogPage page)
+    {
+        if (!TryPath(document.RootElement, out var header, "header")) return;
+        foreach (var node in Walk(header))
+        {
+            if (!TryPath(node, out var parts, "metadataParts") || parts.ValueKind != JsonValueKind.Array) continue;
+            foreach (var part in parts.EnumerateArray())
+                AddStat(page, ReadString(part, "text", "content"));
+        }
+    }
+
+    // Only "<number> <what>" with a known "what", each of them once.
+    private static void AddStat(CatalogPage page, string text)
+    {
+        var parts = text.Split(' ', 2);
+        if (parts.Length < 2 || !char.IsDigit(parts[0].FirstOrDefault())) return;
+        var label = parts[1].ToLowerInvariant();
+        if (!StatLabels.Contains(label) || page.Stats.Any(stat => stat.EndsWith(" " + label, StringComparison.Ordinal))) return;
+        page.Stats.Add(ShortNumber(parts[0]) + " " + label);
+        page.Stats.Sort((first, second) => Array.IndexOf(StatLabels, first.Split(' ', 2)[1]).CompareTo(Array.IndexOf(StatLabels, second.Split(' ', 2)[1])));
+    }
+
+    // Views come in full, like 5,229,290,576. The other numbers are short already.
+    private static string ShortNumber(string number)
+    {
+        if (!long.TryParse(number, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var value)) return number;
+        return value switch
+        {
+            >= 1_000_000_000 => (value / 1e9).ToString("0.#", CultureInfo.InvariantCulture) + "B",
+            >= 1_000_000 => (value / 1e6).ToString("0.#", CultureInfo.InvariantCulture) + "M",
+            >= 10_000 => (value / 1e3).ToString("0.#", CultureInfo.InvariantCulture) + "K",
+            _ => number,
+        };
+    }
+
     private static void ReadHeader(JsonElement root, CatalogPage page)
     {
         foreach (var node in Walk(root))
         {
             if (node.ValueKind != JsonValueKind.Object) continue;
-            JsonElement header = default;
+            if (node.TryGetProperty("musicEditablePlaylistDetailHeaderRenderer", out _)) page.IsOwnPlaylist = true;
+            JsonElement header;
             if (node.TryGetProperty("musicResponsiveHeaderRenderer", out header)
                 || node.TryGetProperty("musicDetailHeaderRenderer", out header)
                 || node.TryGetProperty("musicEditablePlaylistDetailHeaderRenderer", out header)
@@ -174,6 +349,12 @@ internal static class InnerTubeParser
                     page.Subtitle = ReadText(header, "subtitle") is { Length: > 0 } subtitle ? subtitle : ReadText(header, "straplineTextOne");
                 if (string.IsNullOrWhiteSpace(page.ThumbnailUrl))
                     page.ThumbnailUrl = ReadThumb(header);
+                // Channels of people have both a banner and a picture. Artists have only the banner.
+                if (TryPath(header, out var picture, "foregroundThumbnail"))
+                {
+                    page.AvatarUrl = ReadThumb(picture);
+                    page.BannerUrl = TryPath(header, out var banner, "thumbnail") ? ReadThumb(banner) : "";
+                }
                 if (string.IsNullOrWhiteSpace(page.AvatarUrl))
                     page.AvatarUrl = page.ThumbnailUrl;
                 ReadHeaderButtons(header, page);
@@ -190,8 +371,16 @@ internal static class InnerTubeParser
                 && ReadString(toggle, "defaultIcon", "iconType") == "BOOKMARK_BORDER"
                 && IsTrue(toggle, "isToggled"))
                 page.IsSaved = page.IsLiked = true;
-            if (TryPath(node, out var subscribe, "subscribeButtonRenderer") && IsTrue(subscribe, "subscribed"))
-                page.IsSubscribed = true;
+            // An album page has its own id. The playlist id that saves it is only in its buttons.
+            if (page.PlaylistId.Length == 0)
+                page.PlaylistId = ReadString(node, "likeEndpoint", "target", "playlistId");
+            if (page.PlaylistId.Length == 0 && ReadString(node, "watchEndpoint", "playlistId") is var album && album.StartsWith("OLAK", StringComparison.Ordinal))
+                page.PlaylistId = album;
+            if (TryPath(node, out var subscribe, "subscribeButtonRenderer"))
+            {
+                page.ChannelId = ReadString(subscribe, "channelId");
+                page.IsSubscribed = IsTrue(subscribe, "subscribed");
+            }
         }
     }
 
@@ -201,12 +390,13 @@ internal static class InnerTubeParser
     private static List<HomeCard> ReadCards(JsonElement shelf)
     {
         var cards = new List<HomeCard>();
-        if (!shelf.TryGetProperty("contents", out var contents) && !shelf.TryGetProperty("items", out contents))
-            return cards;
+        if (!TryItems(shelf, out var contents)) return cards;
         foreach (var item in contents.EnumerateArray())
         {
             var card = ReadListOrRow(item);
-            if (card is not null) cards.Add(card);
+            if (card is null) continue;
+            if (card.Href.Length == 0) card.MediaKind = ActionKindFor(card.Title) ?? card.MediaKind;
+            cards.Add(card);
         }
         return cards;
     }
@@ -258,6 +448,7 @@ internal static class InnerTubeParser
             VideoId = videoId,
             MediaKind = MediaKindFor(videoId, browseId, subtitle),
             ChannelHref = ChannelHref(item),
+            SetVideoId = ReadString(item, "playlistItemData", "playlistSetVideoId"),
         };
     }
 
@@ -308,6 +499,7 @@ internal static class InnerTubeParser
         ThumbnailUrl = card.ThumbnailUrl,
         Href = card.Href,
         ChannelHref = card.ChannelHref,
+        SetVideoId = card.SetVideoId,
     };
 
     private static string ShelfTitleFor(HomeCard card) => card.MediaKind switch
@@ -326,6 +518,14 @@ internal static class InnerTubeParser
         "videos" => "video",
         "albums" => "album",
         "artists" => "artist",
+        _ => null,
+    };
+
+    // These library cards have no page. Every request asks for English, so their names are always the same.
+    private static string? ActionKindFor(string title) => title switch
+    {
+        "Shuffle all" => HomeCard.ShuffleKind,
+        "New playlist" => HomeCard.NewPlaylistKind,
         _ => null,
     };
 

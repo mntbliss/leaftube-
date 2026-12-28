@@ -1,5 +1,4 @@
 using System.Text.Json;
-using leaftube.Models;
 
 namespace leaftube.Core.Settings;
 

@@ -1,10 +1,6 @@
-
 <p align="center">
   <img src="docs/images/banner_high.png" alt="" width="440" />
 </p>
-<!-- <p align="center">
-  <sub>⁕～ ✧ ～⁕</sub>
-</p> -->
 
 <p align="center">
   <sub>⋆ <a href="docs/install.md">clone & install</a> ✿ <a href="docs/qna.md">troubleshooting</a> ✿ <a href="docs/credits.md">credits & deps</a> ⋆</sub>
@@ -15,20 +11,13 @@
 </p>
 
 <p align="center">
-  <sub><em>～✦ small youtube music desktop wrapper without distractions and ads (´ ꒳ \` ) ✦～</em></sub>
+  <sub><em>～✦ youtube music desktop player with a native windows shell (´ ꒳ \` ) ✦～</em></sub>
 </p>
 
 <br /><br />
 
 <p align="center">
-  <img src="docs/screenshots/leaftube4.png" alt="" width="340" />
-  <img src="docs/screenshots/leaftube3.png" alt="" width="340" />
-  
-  <img src="docs/screenshots/leaftube6.png" alt="" width="340" />
-  <img src="docs/screenshots/leaftube7.png" alt="" width="340" />
-  
-  <img src="docs/screenshots/leaftube8.png" alt="" width="340" />
-  <img src="docs/screenshots/leaftube11.png" alt="" width="200" />
+  <img src="docs/screenshots/winui-shell.png" alt="leaftube home" width="720" />
 </p>
 
 <br /><br />
@@ -41,16 +30,15 @@
 
 <div align="left">
 
-- no ads
-- de-bloated UI / play / other lists
-- ~~no pause (idk about that never got it)~~ there is a freaking pause i lied, ill fix it soon
-- discord RPC + listen together
-- customisation (custom buttons / custom app setup / acrylic theme / etc.)
-- pin (lock) on top of all windows
-- mini player (with like/dislike and loop cycles on tap/doubletap poster)
-- custom protocol `leaf://` deeplinking, so users can link track/playlist directly
-- poster player (OBS type thing) for streamers
-
+- native WinUI 3 window: title bar, left rail, custom home, bottom player
+- YouTube Music still plays inside WebView2
+- no ads / tracking on the YouTube profile
+- de-bloated YouTube Music page
+- unfocused playback without the 30 minute “still listening?” stop
+- discord RPC + `leaf://` deeplinks
+- windows SMTC and taskbar thumbnail play / pause / next / previous
+- tray: close hides the window, exit from the tray menu
+- settings stay JSON in `configs/settings.json`
 
 ✧ Supported deeplink formats
 direct video id: `leaf:///dQw4w9WgXcQ[:seconds]`, `leaf:///watch?v=your_video_id:at_seconds`

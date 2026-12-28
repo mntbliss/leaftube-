@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Microsoft.UI.Xaml.Controls;
 
-using leaftube.Models;
 
 namespace leaftube.Core.Playback;
 
@@ -227,19 +226,6 @@ public sealed class YoutubePlayerService
             """);
     }
 
-    public async Task ClickLikeAsync()
-    {
-        await webView.ExecuteScriptAsync("""
-            (() => {
-              const playerBar = (document.querySelector('ytmusic-app-layout > ytmusic-player-bar, ytmusic-player-bar:not(#top-player-bar)') || document.querySelector('ytmusic-player-bar'));
-              if (!playerBar) return;
-              const likeShape = playerBar.querySelector('#button-shape-like') || (playerBar.shadowRoot && playerBar.shadowRoot.querySelector('#button-shape-like'));
-              const likeButton = likeShape && ((likeShape.shadowRoot && likeShape.shadowRoot.querySelector('button')) || likeShape.querySelector('button'));
-              if (likeButton) likeButton.click();
-            })()
-            """);
-    }
-
     // The app repeats songs itself, so YouTube's own saved repeat mode must stay off.
     public async Task TurnOffYoutubeRepeatAsync()
     {
@@ -365,54 +351,6 @@ public sealed class YoutubePlayerService
         catch
         {
             return "";
-        }
-    }
-
-    public async Task<string> ReadCurrentUrlAsync()
-    {
-        try
-        {
-            var raw = await webView.ExecuteScriptAsync("location.href");
-            if (string.IsNullOrWhiteSpace(raw) || raw == "null") return webView.CoreWebView2?.Source ?? "";
-            return JsonSerializer.Deserialize<string>(raw) ?? webView.CoreWebView2?.Source ?? "";
-        }
-        catch
-        {
-            return webView.CoreWebView2?.Source ?? "";
-        }
-    }
-
-    public async Task<string?> ReadAccountAvatarAsync()
-    {
-        const string script = """
-            (() => {
-              const selectors = [
-                'ytmusic-settings-button img',
-                'ytmusic-nav-bar img',
-                '#avatar-btn img',
-                'button[aria-label*="Account" i] img',
-                'ytmusic-settings-button yt-img-shadow img',
-                '#avatar img'
-              ];
-              for (const selector of selectors) {
-                const image = document.querySelector(selector);
-                const url = image && (image.currentSrc || image.src || image.getAttribute('src') || '');
-                if (url && !url.startsWith('data:')) return url;
-              }
-              const cfg = window.ytcfg && (window.ytcfg.data_ || window.ytcfg.get && window.ytcfg.get('DATASYNC_ID'));
-              const avatar = window.ytcfg && window.ytcfg.data_ && (window.ytcfg.data_.ACCOUNT_PHOTO || window.ytcfg.data_.USER_AVATAR || window.ytcfg.data_.LOGGED_IN_USER_AVATAR);
-              return typeof avatar === 'string' ? avatar : '';
-            })()
-            """;
-        try
-        {
-            var raw = await webView.ExecuteScriptAsync(script);
-            if (string.IsNullOrWhiteSpace(raw) || raw == "null") return null;
-            return JsonSerializer.Deserialize<string>(raw);
-        }
-        catch
-        {
-            return null;
         }
     }
 

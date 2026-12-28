@@ -50,14 +50,20 @@ internal static class YoutubeUrlHelper
         }
     }
 
+    // Signing in also passes through the Google of the user's country, like accounts.google.de or accounts.google.com.ua.
+    private static bool IsGoogleAccountsUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && System.Text.RegularExpressions.Regex.IsMatch(uri.Host, @"^accounts\.google\.([a-z]{2,3}|com?\.[a-z]{2})$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     public static bool IsAllowedSessionUrl(string? url, bool allowLogin)
     {
         if (string.IsNullOrWhiteSpace(url)) return false;
         if (IsYoutubeMusicUrl(url)) return true;
         if (!allowLogin) return false;
-        return url.Contains("accounts.google.com", StringComparison.OrdinalIgnoreCase)
+        return IsGoogleAccountsUrl(url)
             || url.Contains("accounts.youtube.com", StringComparison.OrdinalIgnoreCase)
             || url.Contains("youtube.com/signin", StringComparison.OrdinalIgnoreCase)
+            || url.Contains("youtube.com/channel_switcher", StringComparison.OrdinalIgnoreCase)
             || url.Contains("youtube.com/accounts", StringComparison.OrdinalIgnoreCase)
             || url.Contains("google.com/accounts", StringComparison.OrdinalIgnoreCase)
             || url.Contains("googleapis.com", StringComparison.OrdinalIgnoreCase)
@@ -266,7 +272,7 @@ internal static class YoutubeUrlHelper
         return string.IsNullOrWhiteSpace(trimmed) ? "/" : trimmed.ToLowerInvariant();
     }
 
-    private static string GetQueryValue(string query, string key)
+    public static string GetQueryValue(string query, string key)
     {
         if (string.IsNullOrWhiteSpace(query)) return "";
         var trimmed = query.StartsWith('?') ? query[1..] : query;

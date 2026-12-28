@@ -8,15 +8,14 @@ namespace leaftube.Core.Catalog;
 
 internal sealed class InnerTubeClient
 {
-    private readonly CookieContainer cookies = new();
     private readonly HttpClient http;
-    private string cookieHeader = "";
 
     public InnerTubeClient()
     {
         http = new HttpClient(new HttpClientHandler
         {
-            CookieContainer = cookies,
+            // The cookies come from the browser. With its own copies too, old ones would be sent next to the new ones.
+            UseCookies = false,
             AutomaticDecompression = DecompressionMethods.All,
         })
         {
@@ -27,32 +26,14 @@ internal sealed class InnerTubeClient
         http.DefaultRequestHeaders.Referrer = new Uri("https://music.youtube.com/");
     }
 
+    // The browser that is signed in, and the account it uses.
+    public CoreWebView2? Browser { get; set; }
+    public AccountSession Session { get; set; } = AccountSession.Default;
+
     public string LastEndpoint { get; private set; } = "";
     public string LastRequestId { get; private set; } = "";
     public int LastByteCount { get; private set; }
     public string LastJsonPreview { get; private set; } = "";
-
-    public async Task CopyCookiesAsync(CoreWebView2 core)
-    {
-        cookieHeader = "";
-        foreach (var host in new[] { "https://music.youtube.com", "https://www.youtube.com", "https://youtube.com" })
-        {
-            var list = await core.CookieManager.GetCookiesAsync(host);
-            foreach (var cookie in list)
-            {
-                try
-                {
-                    cookies.Add(new Cookie(cookie.Name, cookie.Value, cookie.Path, cookie.Domain.TrimStart('.')));
-                }
-                catch
-                {
-                }
-            }
-        }
-
-        var musicCookies = await core.CookieManager.GetCookiesAsync("https://music.youtube.com");
-        cookieHeader = string.Join("; ", musicCookies.Select(cookie => cookie.Name + "=" + cookie.Value));
-    }
 
     public async Task<JsonDocument> PostAsync(string endpoint, Dictionary<string, object?> body)
     {
@@ -71,13 +52,16 @@ internal sealed class InnerTubeClient
         {
             Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
         };
-        if (!string.IsNullOrWhiteSpace(cookieHeader))
-            request.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
-        var sapisid = ReadCookieValue("SAPISID") ?? ReadCookieValue("__Secure-3PAPISID");
+        // Read for every request, because Google replaces some of them every few minutes.
+        var cookies = Browser is null ? [] : await Browser.CookieManager.GetCookiesAsync("https://music.youtube.com");
+        if (cookies.Count > 0)
+            request.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", cookies.Select(cookie => cookie.Name + "=" + cookie.Value)));
+        var sapisid = (cookies.FirstOrDefault(cookie => cookie.Name == "SAPISID") ?? cookies.FirstOrDefault(cookie => cookie.Name == "__Secure-3PAPISID"))?.Value;
         if (!string.IsNullOrWhiteSpace(sapisid))
         {
             request.Headers.TryAddWithoutValidation("Authorization", BuildSapisidHash(sapisid));
-            request.Headers.TryAddWithoutValidation("X-Goog-AuthUser", "0");
+            request.Headers.TryAddWithoutValidation("X-Goog-AuthUser", Session.Index);
+            if (Session.PageId.Length > 0) request.Headers.TryAddWithoutValidation("X-Goog-PageId", Session.PageId);
         }
 
         using var response = await http.SendAsync(request);
@@ -89,18 +73,28 @@ internal sealed class InnerTubeClient
             : "";
         LastByteCount = Encoding.UTF8.GetByteCount(json);
         LastJsonPreview = json.Length <= 4000 ? json : json[..4000];
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+            throw new CatalogRequestException((LastEndpoint + " " + LastRequestId).TrimEnd(), LastJsonPreview, response.StatusCode, !string.IsNullOrWhiteSpace(sapisid));
         return JsonDocument.Parse(json);
     }
 
-    private string? ReadCookieValue(string name)
+    // A page of youtube.com. It is public, so nothing about the signed-in account is sent.
+    public async Task<JsonDocument> BrowsePublicAsync(string field, string value, CancellationToken cancellation = default)
     {
-        foreach (Cookie cookie in cookies.GetCookies(new Uri("https://music.youtube.com")))
+        var body = new Dictionary<string, object?>
         {
-            if (string.Equals(cookie.Name, name, StringComparison.OrdinalIgnoreCase))
-                return cookie.Value;
-        }
-        return null;
+            [field] = value,
+            ["context"] = new { client = new { clientName = "WEB", clientVersion = "2." + DateTime.UtcNow.ToString("yyyyMMdd") + ".01.00", hl = "en", gl = "US" } },
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
+        };
+        request.Headers.TryAddWithoutValidation("Origin", "https://www.youtube.com");
+        request.Headers.Referrer = new Uri("https://www.youtube.com/");
+        using var response = await http.SendAsync(request, cancellation);
+        response.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));
     }
 
     private static string BuildSapisidHash(string sapisid)

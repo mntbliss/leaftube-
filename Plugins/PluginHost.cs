@@ -18,7 +18,7 @@ public sealed class PluginHost
             await plugin.StartAsync();
         }
 
-        foreach (var folder in EnumeratePluginFolders())
+        foreach (var folder in PluginFolders.All())
         {
             var manifestPath = Path.Combine(folder, "plugin.json");
             if (!File.Exists(manifestPath)) continue;
@@ -52,20 +52,5 @@ public sealed class PluginHost
     {
         foreach (var plugin in plugins)
             await plugin.OnNativeEventAsync(eventName, payloadJson);
-    }
-
-    private static IEnumerable<string> EnumeratePluginFolders()
-    {
-        var roots = new[]
-        {
-            Path.Combine(AppContext.BaseDirectory, "plugins"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "plugins"),
-        };
-        foreach (var root in roots)
-        {
-            if (!Directory.Exists(root)) continue;
-            foreach (var folder in Directory.GetDirectories(root))
-                yield return folder;
-        }
     }
 }

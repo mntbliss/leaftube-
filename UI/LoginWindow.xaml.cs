@@ -8,15 +8,26 @@ namespace leaftube;
 
 public sealed partial class LoginWindow : Window
 {
+    // The same address as the sign-in button of YouTube Music. It comes back through youtube.com/signin,
+    // because without that step only Google is signed in and YouTube is not.
+    private const string SignInUrl = "https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&uilel=3&passive=true&continue="
+        + "https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F";
+
+    // YouTube's own list of the account's channels. Picking one comes back to YouTube Music.
+    private const string ChangeChannelUrl = "https://www.youtube.com/channel_switcher?next=https%3A%2F%2Fmusic.youtube.com%2F";
+
     private readonly CoreWebView2Environment environment;
+    private readonly string startUrl;
     private readonly DispatcherTimer pollTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private bool finished;
 
-    public event EventHandler<bool>? LoginClosed;
+    // Has the account when the user signed in, or null when the window was closed before that.
+    public event EventHandler<AccountSession?>? LoginClosed;
 
-    public LoginWindow(CoreWebView2Environment environment)
+    public LoginWindow(CoreWebView2Environment environment, bool isChangingChannel)
     {
         this.environment = environment;
+        startUrl = isChangingChannel ? ChangeChannelUrl : SignInUrl;
         InitializeComponent();
         Title = "account";
         ThemeService.ApplyElementTheme(RootGrid);
@@ -24,7 +35,7 @@ public sealed partial class LoginWindow : Window
         WindowChromeHelper.ApplyBorderlessRounded(this, TitleBarHost);
         var appWindow = WindowInterop.GetAppWindow(this);
         appWindow.Resize(new Windows.Graphics.SizeInt32(980, 740));
-        AddressText.Text = "https://accounts.google.com/";
+        AddressText.Text = startUrl;
         Closed += OnClosed;
         pollTimer.Tick += async (_, _) => await TryFinishAsync();
         _ = InitializeAsync();
@@ -37,7 +48,12 @@ public sealed partial class LoginWindow : Window
         core.NavigationStarting += (_, args) =>
         {
             if (!YoutubeUrlHelper.IsAllowedSessionUrl(args.Uri, true))
+            {
                 args.Cancel = true;
+                // YouTube is done but went to its own home page.
+                if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri) && uri.Host == "www.youtube.com" && uri.AbsolutePath == "/")
+                    core.Navigate("https://music.youtube.com/");
+            }
             else
                 AddressText.Text = args.Uri;
         };
@@ -57,7 +73,7 @@ public sealed partial class LoginWindow : Window
             await ApplyLoginBackgroundAsync();
             await TryFinishAsync();
         };
-        core.Navigate("https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&passive=true&continue=https%3A%2F%2Fmusic.youtube.com%2F");
+        core.Navigate(startUrl);
         pollTimer.Start();
     }
 
@@ -81,36 +97,11 @@ public sealed partial class LoginWindow : Window
     private async Task TryFinishAsync()
     {
         if (finished || LoginWebView.CoreWebView2 is null) return;
-        var url = LoginWebView.CoreWebView2.Source ?? "";
-        if (!YoutubeUrlHelper.IsYoutubeMusicUrl(url)) return;
-        try
-        {
-            var raw = await LoginWebView.ExecuteScriptAsync("""
-                (() => {
-                  const selectors = [
-                    'ytmusic-settings-button img',
-                    'ytmusic-nav-bar img',
-                    '#avatar-btn img',
-                    'button[aria-label*="Account" i] img'
-                  ];
-                  for (const selector of selectors) {
-                    const image = document.querySelector(selector);
-                    const src = image && (image.currentSrc || image.src || '');
-                    if (src && !src.startsWith('data:')) return src;
-                  }
-                  const avatar = window.ytcfg && window.ytcfg.data_ && (window.ytcfg.data_.ACCOUNT_PHOTO || window.ytcfg.data_.USER_AVATAR || window.ytcfg.data_.LOGGED_IN_USER_AVATAR);
-                  return typeof avatar === 'string' ? avatar : '';
-                })()
-                """);
-            if (string.IsNullOrWhiteSpace(raw) || raw is "null" or "\"\"") return;
-            Finish(true);
-        }
-        catch
-        {
-        }
+        var session = await AccountSession.ReadAsync(LoginWebView);
+        if (session is { IsLoggedIn: true }) Finish(session);
     }
 
-    private void OnBackClicked(object sender, RoutedEventArgs e) => Finish(false);
+    private void OnBackClicked(object sender, RoutedEventArgs e) => Finish(null);
 
     private void OnMinimizeClicked(object sender, RoutedEventArgs e)
     {
@@ -118,7 +109,7 @@ public sealed partial class LoginWindow : Window
             presenter.Minimize();
     }
 
-    private void OnCloseClicked(object sender, RoutedEventArgs e) => Finish(false);
+    private void OnCloseClicked(object sender, RoutedEventArgs e) => Finish(null);
 
     private void OnAddressClicked(object sender, RoutedEventArgs e)
     {
@@ -135,16 +126,16 @@ public sealed partial class LoginWindow : Window
         if (!finished)
         {
             finished = true;
-            LoginClosed?.Invoke(this, false);
+            LoginClosed?.Invoke(this, null);
         }
     }
 
-    private void Finish(bool loggedIn)
+    private void Finish(AccountSession? session)
     {
         if (finished) return;
         finished = true;
         pollTimer.Stop();
-        LoginClosed?.Invoke(this, loggedIn);
+        LoginClosed?.Invoke(this, session);
         Close();
     }
 }

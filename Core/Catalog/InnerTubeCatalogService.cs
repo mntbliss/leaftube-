@@ -1,4 +1,4 @@
-using leaftube.Models;
+using System.Text.Json;
 
 namespace leaftube.Core.Catalog;
 
@@ -6,6 +6,16 @@ internal sealed class InnerTubeCatalogService
 {
     // Without a radio playlist id, "next" returns only the requested song.
     private const string RadioPlaylistPrefix = "RDAMVM";
+
+    // A channel page does not wait longer than this for what comes from youtube.com.
+    private static readonly TimeSpan PublicTimeout = TimeSpan.FromSeconds(3);
+
+    // Every channel has a playlist with all its uploads. Its id is the one of the channel with another start.
+    private const string UploadsPrefix = "VLUU";
+
+    private const string LibraryPlaylistsUrl = "https://music.youtube.com/library/playlists";
+    private const int MaxLibraryParts = 20;
+    private const int MaxPlaylistParts = 50;
 
     private readonly InnerTubeClient client;
 
@@ -17,6 +27,7 @@ internal sealed class InnerTubeCatalogService
     public async Task<CatalogPage> LoadPageAsync(string url, string searchTab = "all")
     {
         url = YoutubeUrlHelper.CanonicalizeHref(url);
+        if (url == AccountInfo.PageWithoutChannel) return new CatalogPage { Kind = "profile", Href = url, RequestedHref = url };
         var section = YoutubeUrlHelper.SectionForUrl(url);
         if (section == "search")
         {
@@ -30,10 +41,38 @@ internal sealed class InnerTubeCatalogService
             return page;
         }
 
-        using var browse = await client.PostAsync("browse", new Dictionary<string, object?> { ["browseId"] = BrowseIdFor(url) });
+        var browseId = BrowseIdFor(url);
+        var isChannel = section == "profile" && browseId.StartsWith("UC", StringComparison.Ordinal);
+        var publicChannel = isChannel ? LoadPublicAsync(browseId) : Task.FromResult<JsonDocument?>(null);
+        var publicUploads = isChannel ? LoadPublicAsync(UploadsPrefix + browseId["UC".Length..]) : Task.FromResult<JsonDocument?>(null);
+        using var browse = await client.PostAsync("browse", new Dictionary<string, object?> { ["browseId"] = browseId });
         var browsePage = InnerTubeParser.ParseBrowse(browse, url);
         browsePage.RequestedHref = url;
+        using var channel = await publicChannel;
+        if (channel is not null) InnerTubeParser.AddPublicChannelStats(channel, browsePage);
+        using var uploads = await publicUploads;
+        if (uploads is not null)
+        {
+            var first = InnerTubeParser.ParseUploads(uploads);
+            browsePage.Uploads = first.Cards;
+            browsePage.NextToken = first.NextToken;
+        }
         return browsePage;
+    }
+
+    // Only adds to the page, so the page opens without it when this fails.
+    private async Task<JsonDocument?> LoadPublicAsync(string browseId)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(PublicTimeout);
+            return await client.BrowsePublicAsync("browseId", browseId, timeout.Token);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            ErrorLog.Write("youtube.com " + browseId, exception);
+            return null;
+        }
     }
 
     public async Task<List<CatalogTrack>> LoadRadioQueueAsync(string videoId)
@@ -48,6 +87,61 @@ internal sealed class InnerTubeCatalogService
         return InnerTubeParser.ParseNext(document);
     }
 
+    public async Task<SongSaving?> LoadSongSavingAsync(string videoId)
+    {
+        using var document = await client.PostAsync("next", new Dictionary<string, object?> { ["videoId"] = videoId, ["isAudioOnly"] = true });
+        return InnerTubeParser.ParseSongSaving(document, videoId);
+    }
+
+    public async Task<CatalogMore> LoadMoreAsync(string token)
+    {
+        using var document = await client.PostAsync("browse", new Dictionary<string, object?> { ["continuation"] = token });
+        return InnerTubeParser.ParseMore(document);
+    }
+
+    public async Task<CatalogMore> LoadMoreUploadsAsync(string token)
+    {
+        using var document = await client.BrowsePublicAsync("continuation", token);
+        return InnerTubeParser.ParseUploads(document);
+    }
+
+    // All playlists in the library of the signed-in account, not only the latest ones. Liked music is the first.
+    public async Task<List<HomeCard>> LoadLibraryPlaylistsAsync()
+    {
+        var page = await LoadPageAsync(LibraryPlaylistsUrl);
+        var cards = page.Shelves.SelectMany(shelf => shelf.Cards).ToList();
+        var token = page.NextToken;
+        for (var part = 0; part < MaxLibraryParts && token.Length > 0; part++)
+        {
+            var more = await LoadMoreAsync(token);
+            cards.AddRange(more.Cards);
+            token = more.NextToken;
+        }
+        return cards.Where(card => card.MediaKind == "playlist").DistinctBy(card => card.Href)
+            .OrderByDescending(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == PlaylistService.LikedMusicId).ToList();
+    }
+
+    // The songs of a whole playlist. Songs that YouTube only suggests for it have no place in it, so they are left out.
+    public async Task<HashSet<string>> LoadPlaylistVideoIdsAsync(string playlistId)
+    {
+        var page = await LoadPageAsync("https://music.youtube.com/playlist?list=" + playlistId);
+        var tracks = page.Tracks.ToList();
+        var token = page.NextToken;
+        for (var part = 0; part < MaxPlaylistParts && token.Length > 0; part++)
+        {
+            var more = await LoadMoreAsync(token);
+            tracks.AddRange(more.Tracks);
+            token = more.NextToken;
+        }
+        return tracks.Where(track => track.SetVideoId.Length > 0).Select(track => YoutubeUrlHelper.ReadVideoId(track.Href)).ToHashSet();
+    }
+
+    public async Task<AccountInfo> LoadAccountAsync()
+    {
+        using var document = await client.PostAsync("account/account_menu", []);
+        return InnerTubeParser.ParseAccount(document);
+    }
+
     private static string BrowseIdFor(string url)
     {
         var uri = new Uri(url);
@@ -56,7 +150,7 @@ internal sealed class InnerTubeCatalogService
         if (path.StartsWith("/explore", StringComparison.OrdinalIgnoreCase)) return "FEmusic_explore";
         if (path.Equals("/library/songs", StringComparison.OrdinalIgnoreCase)) return "FEmusic_liked_videos";
         if (path.Equals("/library/albums", StringComparison.OrdinalIgnoreCase)) return "FEmusic_liked_albums";
-        if (path.Equals("/library/artists", StringComparison.OrdinalIgnoreCase)) return "FEmusic_liked_artists";
+        if (path.Equals("/library/artists", StringComparison.OrdinalIgnoreCase)) return "FEmusic_library_corpus_artists";
         if (path.StartsWith("/library", StringComparison.OrdinalIgnoreCase)) return "FEmusic_liked_playlists";
         var listId = YoutubeUrlHelper.ReadPlaylistId(url);
         if (!string.IsNullOrWhiteSpace(listId))

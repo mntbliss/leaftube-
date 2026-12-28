@@ -12,6 +12,8 @@ internal static class MotionHelper
     // Does not keep the elements alive. A normal list here would hold every page ever shown.
     private static readonly ConditionalWeakTable<UIElement, StrongBox<int>> motionGenerations = [];
 
+    private const int LeaveMs = 280;
+
     public static void Prepare(UIElement element)
     {
         ElementCompositionPreview.SetIsTranslationEnabled(element, true);
@@ -24,54 +26,57 @@ internal static class MotionHelper
 
     public static async Task SlidePageOutAsync(UIElement element)
     {
-        Prepare(element);
+        MoveOut(element, new Vector3(-36, 0, 0));
         var visual = ElementCompositionPreview.GetElementVisual(element);
-        var compositor = visual.Compositor;
-        visual.CenterPoint = CenterOf(element);
-
-        var slide = compositor.CreateVector3KeyFrameAnimation();
-        slide.InsertKeyFrame(1f, new Vector3(-36, 0, 0));
-        slide.Duration = TimeSpan.FromMilliseconds(280);
-
-        var scale = compositor.CreateVector3KeyFrameAnimation();
+        var scale = visual.Compositor.CreateVector3KeyFrameAnimation();
         scale.InsertKeyFrame(1f, new Vector3(0.96f, 0.96f, 1f));
-        scale.Duration = TimeSpan.FromMilliseconds(280);
-
-        var fade = compositor.CreateScalarKeyFrameAnimation();
-        fade.InsertKeyFrame(1f, 0f);
-        fade.Duration = TimeSpan.FromMilliseconds(240);
-
-        visual.StartAnimation("Translation", slide);
+        scale.Duration = TimeSpan.FromMilliseconds(LeaveMs);
         visual.StartAnimation("Scale", scale);
-        visual.StartAnimation("Opacity", fade);
-        await Task.Delay(280);
+        await Task.Delay(LeaveMs);
     }
 
-    public static void SlidePageIn(UIElement element)
+    public static void SlidePageIn(UIElement element) =>
+        SpringIn(element, new Vector3(42, 0, 0), fromScale: 0.97f, moveDamping: 0.82f, movePeriodMs: 46, scalePeriodMs: 48, fadeMs: 260);
+
+    private static void MoveOut(UIElement element, Vector3 to)
     {
         Prepare(element);
         var visual = ElementCompositionPreview.GetElementVisual(element);
-        var compositor = visual.Compositor;
-        visual.CenterPoint = CenterOf(element);
+        var move = visual.Compositor.CreateVector3KeyFrameAnimation();
+        move.InsertKeyFrame(1f, to);
+        move.Duration = TimeSpan.FromMilliseconds(LeaveMs);
+
+        var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1f, 0f);
+        fade.Duration = TimeSpan.FromMilliseconds(240);
+
+        visual.StartAnimation("Translation", move);
+        visual.StartAnimation("Opacity", fade);
+    }
+
+    private static void SpringIn(UIElement element, Vector3 from, float fromScale, float moveDamping, int movePeriodMs, int scalePeriodMs, int fadeMs)
+    {
+        Prepare(element);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
         visual.Opacity = 0;
-        visual.Properties.InsertVector3("Translation", new Vector3(42, 0, 0));
-        visual.Scale = new Vector3(0.97f, 0.97f, 1f);
+        visual.Properties.InsertVector3("Translation", from);
+        visual.Scale = new Vector3(fromScale, fromScale, 1f);
 
-        var slide = compositor.CreateSpringVector3Animation();
-        slide.FinalValue = Vector3.Zero;
-        slide.DampingRatio = 0.82f;
-        slide.Period = TimeSpan.FromMilliseconds(46);
+        var move = visual.Compositor.CreateSpringVector3Animation();
+        move.FinalValue = Vector3.Zero;
+        move.DampingRatio = moveDamping;
+        move.Period = TimeSpan.FromMilliseconds(movePeriodMs);
 
-        var scale = compositor.CreateSpringVector3Animation();
+        var scale = visual.Compositor.CreateSpringVector3Animation();
         scale.FinalValue = Vector3.One;
         scale.DampingRatio = 0.8f;
-        scale.Period = TimeSpan.FromMilliseconds(48);
+        scale.Period = TimeSpan.FromMilliseconds(scalePeriodMs);
 
-        var fade = compositor.CreateScalarKeyFrameAnimation();
+        var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
         fade.InsertKeyFrame(1f, 1f);
-        fade.Duration = TimeSpan.FromMilliseconds(260);
+        fade.Duration = TimeSpan.FromMilliseconds(fadeMs);
 
-        visual.StartAnimation("Translation", slide);
+        visual.StartAnimation("Translation", move);
         visual.StartAnimation("Scale", scale);
         visual.StartAnimation("Opacity", fade);
     }
@@ -103,6 +108,9 @@ internal static class MotionHelper
         AnimateStackLayer(stack.Children[2], entered ? new Vector3(-8 * spread, -10 * spread, 0) : Vector3.Zero);
     }
 
+    // For everything that moves when hovered, when it is made. Doing it at the first hover makes the element flash.
+    public static void PrepareHover(UIElement element) => ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+
     public static void HoverLift(UIElement element, bool entered) => HoverLift(element, entered, HoverMotionRegistry.Current);
 
     public static void HoverLift(UIElement element, bool entered, HoverMotionProfile profile)
@@ -127,7 +135,7 @@ internal static class MotionHelper
         visual.StartAnimation("Translation", move);
         visual.StartAnimation("Scale", scale);
         visual.StartAnimation("RotationAngleInDegrees", rotation);
-        _ = CommitHoverAsync(element, generation, liftTarget, scaleTarget, rotationTarget, profile.DurationMs + 20);
+        _ = CommitHoverAsync(element, generation, liftTarget, scaleTarget, rotationTarget, HoverMotionRegistry.DurationOf(profile) + 20);
     }
 
     public static void PrepareHoverCaption(UIElement title, UIElement fade)
@@ -142,53 +150,10 @@ internal static class MotionHelper
         SlideCaptionLayer(title, entered);
     }
 
-    public static void CoverDropOut(UIElement element)
-    {
-        Prepare(element);
-        var visual = ElementCompositionPreview.GetElementVisual(element);
-        var compositor = visual.Compositor;
-        visual.CenterPoint = CenterOf(element);
+    public static void CoverDropOut(UIElement element) => MoveOut(element, new Vector3(0, 28, 0));
 
-        var drop = compositor.CreateVector3KeyFrameAnimation();
-        drop.InsertKeyFrame(1f, new Vector3(0, 28, 0));
-        drop.Duration = TimeSpan.FromMilliseconds(280);
-
-        var fade = compositor.CreateScalarKeyFrameAnimation();
-        fade.InsertKeyFrame(1f, 0f);
-        fade.Duration = TimeSpan.FromMilliseconds(240);
-
-        visual.StartAnimation("Translation", drop);
-        visual.StartAnimation("Opacity", fade);
-    }
-
-    public static void CoverDropIn(UIElement element)
-    {
-        Prepare(element);
-        var visual = ElementCompositionPreview.GetElementVisual(element);
-        var compositor = visual.Compositor;
-        visual.CenterPoint = CenterOf(element);
-        visual.Opacity = 0;
-        visual.Properties.InsertVector3("Translation", new Vector3(0, -32, 0));
-        visual.Scale = new Vector3(0.96f, 0.96f, 1f);
-
-        var drop = compositor.CreateSpringVector3Animation();
-        drop.FinalValue = Vector3.Zero;
-        drop.DampingRatio = 0.76f;
-        drop.Period = TimeSpan.FromMilliseconds(44);
-
-        var scale = compositor.CreateSpringVector3Animation();
-        scale.FinalValue = Vector3.One;
-        scale.DampingRatio = 0.8f;
-        scale.Period = TimeSpan.FromMilliseconds(46);
-
-        var fade = compositor.CreateScalarKeyFrameAnimation();
-        fade.InsertKeyFrame(1f, 1f);
-        fade.Duration = TimeSpan.FromMilliseconds(220);
-
-        visual.StartAnimation("Translation", drop);
-        visual.StartAnimation("Scale", scale);
-        visual.StartAnimation("Opacity", fade);
-    }
+    public static void CoverDropIn(UIElement element) =>
+        SpringIn(element, new Vector3(0, -32, 0), fromScale: 0.96f, moveDamping: 0.76f, movePeriodMs: 44, scalePeriodMs: 46, fadeMs: 220);
 
     public static async Task RevealCircleAsync(UIElement element, bool expand, int durationMs = 460, Action? onHalfway = null)
     {
@@ -337,7 +302,7 @@ internal static class MotionHelper
         var generation = NextGeneration(layer);
         var profile = HoverMotionRegistry.Current;
         visual.StartAnimation("Translation", CreateHoverMove(visual.Compositor, profile, target));
-        _ = CommitTranslationAsync(layer, generation, target, profile.DurationMs + 20);
+        _ = CommitTranslationAsync(layer, generation, target, HoverMotionRegistry.DurationOf(profile) + 20);
     }
 
     private static void PrepareCaptionLayer(UIElement element)
@@ -381,7 +346,7 @@ internal static class MotionHelper
         var easing = CreateHoverEasing(compositor, profile.Easing);
         var move = compositor.CreateVector3KeyFrameAnimation();
         move.InsertKeyFrame(1f, target, easing);
-        move.Duration = TimeSpan.FromMilliseconds(profile.DurationMs);
+        move.Duration = TimeSpan.FromMilliseconds(HoverMotionRegistry.DurationOf(profile));
         return move;
     }
 
@@ -390,7 +355,7 @@ internal static class MotionHelper
         var easing = CreateHoverEasing(compositor, profile.Easing);
         var scale = compositor.CreateVector3KeyFrameAnimation();
         scale.InsertKeyFrame(1f, target, easing);
-        scale.Duration = TimeSpan.FromMilliseconds(profile.DurationMs);
+        scale.Duration = TimeSpan.FromMilliseconds(HoverMotionRegistry.DurationOf(profile));
         return scale;
     }
 
@@ -399,7 +364,7 @@ internal static class MotionHelper
         var easing = CreateHoverEasing(compositor, profile.Easing);
         var rotation = compositor.CreateScalarKeyFrameAnimation();
         rotation.InsertKeyFrame(1f, target, easing);
-        rotation.Duration = TimeSpan.FromMilliseconds(profile.DurationMs);
+        rotation.Duration = TimeSpan.FromMilliseconds(HoverMotionRegistry.DurationOf(profile));
         return rotation;
     }
 

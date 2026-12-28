@@ -1,5 +1,3 @@
-using leaftube.Models;
-
 namespace leaftube;
 
 public sealed partial class MainWindow

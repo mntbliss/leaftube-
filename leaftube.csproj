@@ -5,6 +5,8 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>leaftube</RootNamespace>
     <AssemblyName>leaftube</AssemblyName>
+    <Version>2.0.0</Version>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('Assets\AppIcon.ico')">Assets\AppIcon.ico</ApplicationIcon>
     <Platforms>x86;x64;ARM64</Platforms>
@@ -36,6 +38,8 @@
     <Content Include="Core\Playback\Injections\**\*" Link="Injections\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="plugins\**\*" Exclude="plugins\**\*.cs;plugins\**\*.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="configs\settings-defaults.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Where error reports go. Not in git, see ReportService. -->
+    <None Include="configs\telegram.json" Condition="Exists('configs\telegram.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
@@ -46,6 +50,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.9.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3719.77" />
   </ItemGroup>
 

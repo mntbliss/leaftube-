@@ -18,9 +18,9 @@ internal static class MediaIdHelper
         try
         {
             var uri = url.Contains("://", StringComparison.Ordinal) ? new Uri(url) : new Uri(new Uri("https://music.youtube.com"), url);
-            var videoId = ReadQuery(uri.Query, "v");
+            var videoId = YoutubeUrlHelper.GetQueryValue(uri.Query, "v");
             if (!string.IsNullOrWhiteSpace(videoId)) return videoId;
-            var listId = ReadQuery(uri.Query, "list");
+            var listId = YoutubeUrlHelper.GetQueryValue(uri.Query, "list");
             if (!string.IsNullOrWhiteSpace(listId)) return listId;
             var path = uri.AbsolutePath.Trim('/');
             if (path.StartsWith("playlist/", StringComparison.OrdinalIgnoreCase))
@@ -81,18 +81,5 @@ internal static class MediaIdHelper
             || id.StartsWith("UU", StringComparison.OrdinalIgnoreCase)
             || id.StartsWith("LL", StringComparison.OrdinalIgnoreCase)
             || id.StartsWith("VL", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string ReadQuery(string query, string key)
-    {
-        var trimmed = query.StartsWith('?') ? query[1..] : query;
-        foreach (var part in trimmed.Split('&', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var pair = part.Split('=', 2);
-            if (pair.Length == 0) continue;
-            if (!string.Equals(Uri.UnescapeDataString(pair[0]), key, StringComparison.OrdinalIgnoreCase)) continue;
-            return pair.Length > 1 ? Uri.UnescapeDataString(pair[1]) : "";
-        }
-        return "";
     }
 }

@@ -1,13 +1,11 @@
 using System.Text.Json;
-using leaftube.Models;
 
 namespace leaftube.Core.Playback;
 
 // Remembers the current song on disk, so the app can offer it again after a quit or a crash.
 internal sealed class LastPlayedStore
 {
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "leaftube", "last-played.json");
+    private static readonly string FilePath = AppFolder.PathOf("last-played.json");
 
     private LastPlayed? saved;
     private DateTime savedAtUtc;

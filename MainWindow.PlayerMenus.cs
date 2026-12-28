@@ -7,11 +7,15 @@ namespace leaftube;
 // The playlist and quality buttons in the player bar.
 public sealed partial class MainWindow
 {
+    // How YouTube says that a song cannot be added a second time.
+    private const string AlreadyInPlaylistText = "already in the playlist";
+
     private readonly PlaylistService playlistService;
+    private readonly PlaylistSongs playlistSongs;
     private List<PlaylistOption> playlistOptions = [];
     private string playlistOptionsVideoId = "";
 
-    private bool IsLoggedIn => !string.IsNullOrWhiteSpace(accountAvatarUrl) || !string.IsNullOrWhiteSpace(accountName);
+    private bool IsLoggedIn => innerTubeClient.Session.IsLoggedIn;
 
     private async void OnPlaylistClicked(object sender, RoutedEventArgs e)
     {
@@ -36,17 +40,84 @@ public sealed partial class MainWindow
     {
         var item = new ToggleMenuFlyoutItem { Text = option.Title, IsChecked = option.HasSong };
         item.Click += async (_, _) => await SetInPlaylistAsync(option, videoId, item.IsChecked);
+        // The songs of the playlist can arrive while the menu is open.
+        option.HasSongChanged += () => item.IsChecked = option.HasSong;
         return item;
+    }
+
+    // Asks for a name next to the "New playlist" card.
+    private void ShowNewPlaylistFlyout(Button card)
+    {
+        var name = new TextBox { PlaceholderText = "playlist name", MaxLength = 150, Foreground = GetThemeBrush("LeafTextBrush") };
+        var note = new TextBlock { Text = "only you can see it", FontSize = 12, Foreground = GetThemeBrush("LeafMutedTextBrush"), TextWrapping = TextWrapping.Wrap };
+        var create = new Button
+        {
+            Content = "create",
+            Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
+            Width = 88,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        var flyout = new Flyout
+        {
+            Placement = FlyoutPlacementMode.Bottom,
+            FlyoutPresenterStyle = (Style)Application.Current.Resources["LeafFlyoutPresenterStyle"],
+            Content = new StackPanel
+            {
+                Width = 240,
+                Spacing = 8,
+                Children =
+                {
+                    new Border { Child = name, Background = GetThemeBrush("LeafPageBrush"), CornerRadius = new CornerRadius(10) },
+                    note,
+                    create,
+                },
+            },
+        };
+
+        async Task CreateAsync()
+        {
+            var title = name.Text.Trim();
+            if (title.Length == 0 || !create.IsEnabled) return;
+            create.IsEnabled = false;
+            try
+            {
+                await playlistService.CreateAsync(title);
+            }
+            catch (Exception exception) when (IsLoadFailure(exception))
+            {
+                ErrorLog.Write("new playlist", exception);
+                note.Text = "youtube did not accept this";
+                create.IsEnabled = true;
+                return;
+            }
+            flyout.Hide();
+            pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("playlists")));
+            // Shows the new playlist, unless another page was opened meanwhile.
+            if (currentSection == "library" && libraryTab == "playlists") RetryPage();
+            await LoadLibraryPlaylistsAsync();
+        }
+
+        create.Click += async (_, _) => await CreateAsync();
+        name.KeyDown += async (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            args.Handled = true;
+            await CreateAsync();
+        };
+        FontHelper.Apply(flyout.Content, settingsService.Settings.Window.FontFamily);
+        flyout.Opened += (_, _) => name.Focus(FocusState.Programmatic);
+        flyout.ShowAt(card);
     }
 
     private async Task SetInPlaylistAsync(PlaylistOption option, string videoId, bool include)
     {
         try
         {
-            if (!await playlistService.SetAsync(option.Id, videoId, include))
+            if (await playlistService.SetAsync(option.Id, videoId, include) is { } refusal)
             {
-                ErrorLog.Write($"playlist change refused, include: {include}", null);
-                ShowMenu(PlaylistButton, [MenuNote("youtube did not change " + option.Title)]);
+                ErrorLog.Write($"playlist change refused, include: {include}, {refusal}", null);
+                if (include && refusal.Contains(AlreadyInPlaylistText, StringComparison.OrdinalIgnoreCase)) MarkInPlaylist(option, videoId, true);
+                ShowMenu(PlaylistButton, [MenuNote(refusal.Length > 0 ? option.Title + ": " + refusal.ToLowerInvariant() : "youtube did not change " + option.Title)]);
                 return;
             }
         }
@@ -56,22 +127,41 @@ public sealed partial class MainWindow
             ShowMenu(PlaylistButton, [MenuNote("could not change " + option.Title)]);
             return;
         }
-        option.HasSong = include;
-        UpdatePlaylistIcon();
+        MarkInPlaylist(option, videoId, include);
         // The saved copy of that playlist's page is out of date now.
         pageCacheService.InvalidateAll();
+    }
+
+    private void MarkInPlaylist(PlaylistOption option, string videoId, bool include)
+    {
+        playlistSongs.Set(option.Id, videoId, include);
+        option.HasSong = include;
+        UpdatePlaylistIcon();
+    }
+
+    private async Task FindSongInPlaylistAsync(PlaylistOption option, string videoId)
+    {
+        try
+        {
+            if (option.HasSong || !await playlistSongs.ContainsAsync(option.Id, videoId)) return;
+            option.HasSong = true;
+            UpdatePlaylistIcon();
+        }
+        catch (Exception exception) when (IsLoadFailure(exception))
+        {
+            ErrorLog.Write("songs of a playlist", exception);
+        }
     }
 
     private async Task<bool> LoadPlaylistOptionsAsync(string videoId)
     {
         try
         {
-            if (YoutubeWebView.CoreWebView2 is not null)
-                await innerTubeClient.CopyCookiesAsync(YoutubeWebView.CoreWebView2);
             var options = await playlistService.LoadAsync(videoId);
             if (lastNowPlaying?.VideoId != videoId) return false;
             playlistOptions = options;
             UpdatePlaylistIcon();
+            foreach (var option in options) _ = FindSongInPlaylistAsync(option, videoId);
             return true;
         }
         catch (Exception exception) when (IsLoadFailure(exception))

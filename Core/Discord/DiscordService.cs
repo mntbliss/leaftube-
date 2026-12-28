@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-using leaftube.Models;
 
 namespace leaftube.Core.Discord;
 

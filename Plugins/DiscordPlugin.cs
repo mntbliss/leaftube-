@@ -1,6 +1,3 @@
-using leaftube.Models;
-
-
 namespace leaftube.Plugins;
 
 public sealed class DiscordPlugin : ILeafPlugin

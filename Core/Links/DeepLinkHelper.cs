@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using leaftube.Models;
 
 namespace leaftube.Core.Links;
 
@@ -37,15 +36,7 @@ public static class DeepLinkHelper
 
             if (pathnameText == "/watch")
             {
-                var videoIdentifier = query.GetValueOrDefault("v", "").Trim();
-                if (!Regex.IsMatch(videoIdentifier, "^[a-zA-Z0-9_-]{8,}$")) return "";
-                var safeQueryParams = new List<string> { "v=" + Uri.EscapeDataString(videoIdentifier) };
-                var playlistIdentifier = query.GetValueOrDefault("list", "").Trim();
-                if (Regex.IsMatch(playlistIdentifier, "^[a-zA-Z0-9_-]{8,}$"))
-                    safeQueryParams.Add("list=" + Uri.EscapeDataString(playlistIdentifier));
-                var playlistIndex = query.GetValueOrDefault("index", "").Trim();
-                if (Regex.IsMatch(playlistIndex, @"^\d+$"))
-                    safeQueryParams.Add("index=" + playlistIndex);
+                if (ReadWatchParams(query) is not { } safeQueryParams) return "";
                 deepLinkTarget = "watch?" + string.Join("&", safeQueryParams);
             }
             else if (pathnameText == "/playlist")
@@ -118,15 +109,7 @@ public static class DeepLinkHelper
 
         if (routeName == "watch")
         {
-            var videoIdentifier = query.GetValueOrDefault("v", "").Trim();
-            if (!Regex.IsMatch(videoIdentifier, "^[a-zA-Z0-9_-]{8,}$")) return null;
-            var safeQueryParams = new List<string> { "v=" + Uri.EscapeDataString(videoIdentifier) };
-            var playlistIdentifier = query.GetValueOrDefault("list", "").Trim();
-            if (Regex.IsMatch(playlistIdentifier, "^[a-zA-Z0-9_-]{8,}$"))
-                safeQueryParams.Add("list=" + Uri.EscapeDataString(playlistIdentifier));
-            var playlistIndex = query.GetValueOrDefault("index", "").Trim();
-            if (Regex.IsMatch(playlistIndex, @"^\d+$"))
-                safeQueryParams.Add("index=" + playlistIndex);
+            if (ReadWatchParams(query) is not { } safeQueryParams) return null;
             var startSeconds = query.GetValueOrDefault("start", query.GetValueOrDefault("t", "")).Trim();
             if (Regex.IsMatch(startSeconds, @"^\d+$"))
                 safeQueryParams.Add("start=" + startSeconds);
@@ -148,6 +131,21 @@ public static class DeepLinkHelper
         }
 
         return null;
+    }
+
+    // The parts of a watch address that are safe to keep. Null without a real video id.
+    private static List<string>? ReadWatchParams(Dictionary<string, string> query)
+    {
+        var videoIdentifier = query.GetValueOrDefault("v", "").Trim();
+        if (!Regex.IsMatch(videoIdentifier, "^[a-zA-Z0-9_-]{8,}$")) return null;
+        var safeQueryParams = new List<string> { "v=" + Uri.EscapeDataString(videoIdentifier) };
+        var playlistIdentifier = query.GetValueOrDefault("list", "").Trim();
+        if (Regex.IsMatch(playlistIdentifier, "^[a-zA-Z0-9_-]{8,}$"))
+            safeQueryParams.Add("list=" + Uri.EscapeDataString(playlistIdentifier));
+        var playlistIndex = query.GetValueOrDefault("index", "").Trim();
+        if (Regex.IsMatch(playlistIndex, @"^\d+$"))
+            safeQueryParams.Add("index=" + playlistIndex);
+        return safeQueryParams;
     }
 
     private static Dictionary<string, string> ParseQuery(string queryString)

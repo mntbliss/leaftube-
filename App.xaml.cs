@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 
-using WinRT.Interop;
 
 namespace leaftube;
 
@@ -36,6 +35,19 @@ public partial class App : Application
         MainWindowInstance.Activate();
         if (!string.IsNullOrWhiteSpace(leafUrl))
             MainWindowInstance.HandleLeafUrl(leafUrl);
+        _ = MainWindowInstance.DownloadUpdateAsync();
+    }
+
+    // leaftube was opened while it was already running. This comes from another thread.
+    public static void OnOpenedAgain(AppActivationArguments activation)
+    {
+        // Read here, because the other leaftube closes right after this returns.
+        var leafUrl = ProtocolRegistration.ExtractLeafUrl(activation, []);
+        MainWindowInstance?.DispatcherQueue.TryEnqueue(() =>
+        {
+            MainWindowInstance.ShowFromTray();
+            if (leafUrl is not null) MainWindowInstance.HandleLeafUrl(leafUrl);
+        });
     }
 }
 
@@ -63,6 +75,9 @@ internal static class ProtocolRegistration
     {
         if (activationArgs?.Kind == ExtendedActivationKind.Protocol && activationArgs.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protocolArgs)
             return protocolArgs.Uri?.ToString();
+
+        if (activationArgs?.Kind == ExtendedActivationKind.Launch && activationArgs.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launchArgs)
+            commandLineArgs = [.. commandLineArgs, .. launchArgs.Arguments.Split([' ', '"'], StringSplitOptions.RemoveEmptyEntries)];
 
         foreach (var argument in commandLineArgs)
         {
