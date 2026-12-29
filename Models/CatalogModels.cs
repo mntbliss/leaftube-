@@ -34,6 +34,10 @@ public sealed class CatalogPage
 // Whether a song is in the library's songs, and the keys YouTube wants back to change that.
 public sealed record SongSaving(bool IsSaved, string AddToken, string RemoveToken);
 
+// How the signed-in account has a song. IsLiked is null when YouTube did not say it.
+// Saving is null when YouTube does not offer to save it, like for most ordinary videos.
+public sealed record SongState(bool? IsLiked, SongSaving? Saving);
+
 // The next part of a long playlist or library page.
 public sealed record CatalogMore(List<HomeCard> Cards, List<CatalogTrack> Tracks, string NextToken);
 

@@ -55,6 +55,8 @@ public sealed partial class MainWindow
         QueueScrollViewer.RemoveHandler(UIElement.PointerWheelChangedEvent, queueWheelHandler);
         QueueScrollViewer.ViewChanged -= OnQueueScrollViewerViewChanged;
         NativePageScrollViewer.ViewChanged -= OnPageViewChanged;
+        NativePageContent.ContextRequested -= OnCardContextRequested;
+        QueueHost.ContextRequested -= OnCardContextRequested;
         YoutubeWebView.Loaded -= OnWebViewLoaded;
         ContentHost.SizeChanged -= OnVideoAreaSizeChanged;
         VideoFrame.SizeChanged -= OnVideoAreaSizeChanged;

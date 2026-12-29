@@ -11,6 +11,7 @@ internal sealed class NativePageActions
     // Not set on the page of the signed-in account, which has no subscribe button.
     public RoutedEventHandler? SubscribeHandler { get; init; }
     public RoutedEventHandler? ProfileTabHandler { get; init; }
+    public RoutedEventHandler? PlaylistDeleteHandler { get; init; }
     public Action<Button, CatalogTrack>? PlaylistDragBinder { get; init; }
     public string ProfileTab { get; init; } = NativePageRenderer.AllTab;
     public string? HomeGreeting { get; init; }
@@ -642,18 +643,11 @@ internal sealed class NativePageRenderer
         tab.Background = getBrush(isOpen ? "LeafAccentBrush" : "LeafSurfaceBrush");
         var button = (Button)tab.Child;
         button.FontWeight = isOpen ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-        button.Foreground = isOpen ? MostReadable(getBrush("LeafAccentBrush"), getBrush("LeafTextBrush"), getBrush("LeafBackgroundBrush")) : getBrush("LeafTextBrush");
+        button.Foreground = isOpen ? ThemeService.MostReadable(getBrush("LeafAccentBrush"), getBrush("LeafTextBrush"), getBrush("LeafBackgroundBrush")) : getBrush("LeafTextBrush");
         button.IsHitTestVisible = !isOpen;
         // The mouse is still on a tab that was just clicked, and the hover color would cover the fill.
         if (VisualTreeHelper.GetChildrenCount(button) > 0 && VisualTreeHelper.GetChild(button, 0) is Grid { Children: [Border hoverFill, ..] })
             hoverFill.Visibility = isOpen ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    // Accent colors are dark in some themes and light in others.
-    private static Brush MostReadable(Brush background, Brush first, Brush second)
-    {
-        static double Light(Brush brush) => brush is SolidColorBrush { Color: var color } ? color.R * 0.299 + color.G * 0.587 + color.B * 0.114 : 0;
-        return Math.Abs(Light(first) - Light(background)) >= Math.Abs(Light(second) - Light(background)) ? first : second;
     }
 
     private FrameworkElement CreateProfileHeader(
@@ -1009,6 +1003,19 @@ internal sealed class NativePageRenderer
                 pageCleanup.Click(save, actions.PlaylistSaveHandler);
             actionsRow.Children.Add(save);
             text.Children.Add(actionsRow);
+        }
+        else if (page.IsOwnPlaylist && !isLikedMusic && actions?.PlaylistDeleteHandler is { } deleteHandler)
+        {
+            var delete = new Button
+            {
+                Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(-10, 4, 0, 0),
+                Content = new leaftube.LeafIcon { Icon = "close", IconSize = 14, BrushKey = "LeafDangerBrush" },
+            };
+            ToolTipService.SetToolTip(delete, "delete playlist");
+            pageCleanup.Click(delete, deleteHandler);
+            text.Children.Add(delete);
         }
 
         var header = new Grid { ColumnSpacing = 18, Margin = new Thickness(0, 4, 12, 18) };

@@ -33,14 +33,15 @@ internal sealed class UpdateService
     }
 
     // Returns the new version when it is downloaded and ready, or null when there is none.
-    public async Task<string?> DownloadLatestAsync()
+    // Reports from 0 to 100 on another thread, and nothing when there is no new version.
+    public async Task<string?> DownloadLatestAsync(Action<int> reportPercent)
     {
         try
         {
             if (!manager.IsInstalled) return null;
             var update = await manager.CheckForUpdatesAsync();
             if (update is null) return null;
-            await manager.DownloadUpdatesAsync(update);
+            await manager.DownloadUpdatesAsync(update, reportPercent);
             downloaded = update.TargetFullRelease;
             return downloaded.Version.ToString();
         }

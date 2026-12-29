@@ -72,15 +72,37 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
-                <Button
-                    x:Name="UpdateButton"
-                    Style="{StaticResource LeafGhostButtonStyle}"
-                    Height="28"
+                <Border
+                    x:Name="UpdateProgress"
+                    Height="30"
+                    Padding="14,0"
+                    CornerRadius="15"
+                    Background="{ThemeResource LeafSurfaceBrush}"
+                    BorderBrush="{ThemeResource LeafAccentBrush}"
+                    BorderThickness="1"
                     Visibility="Collapsed"
                     VerticalAlignment="Center"
-                    Click="OnUpdateClicked">
-                    <TextBlock Text="update" FontSize="12" Foreground="{ThemeResource LeafAccentBrush}" VerticalAlignment="Center" />
-                </Button>
+                    ToolTipService.ToolTip="downloading the new version. you can keep listening.">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Text="updating" FontSize="12" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" />
+                        <Canvas x:Name="UpdateWaveCanvas" Width="90" Height="22" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <Path x:Name="UpdateWaveTrack" Stroke="{ThemeResource LeafProgressInactiveBrush}" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.7" />
+                            <Path x:Name="UpdateWaveFill" Stroke="{ThemeResource LeafProgressActiveBrush}" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <local:LeafIcon x:Name="UpdateHandle" Icon="handle" IconSize="14" BrushKey="LeafSliderHandleBrush" />
+                        </Canvas>
+                        <TextBlock x:Name="UpdatePercentText" Width="32" TextAlignment="Right" FontSize="12" Foreground="{ThemeResource LeafTextBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <Button
+                    x:Name="UpdateButton"
+                    Style="{StaticResource LeafFilledButtonStyle}"
+                    Background="{ThemeResource LeafAccentBrush}"
+                    Content="update"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Visibility="Collapsed"
+                    VerticalAlignment="Center"
+                    Click="OnUpdateClicked" />
                 <Button
                     x:Name="ThemeButton"
                     Style="{StaticResource LeafIconButtonStyle}"

@@ -144,10 +144,10 @@ internal sealed class InnerTubeCatalogService
         return InnerTubeParser.ParseNext(document);
     }
 
-    public async Task<SongSaving?> LoadSongSavingAsync(string videoId)
+    public async Task<SongState> LoadSongStateAsync(string videoId)
     {
         using var document = await client.PostAsync("next", new Dictionary<string, object?> { ["videoId"] = videoId, ["isAudioOnly"] = true });
-        return InnerTubeParser.ParseSongSaving(document, videoId);
+        return InnerTubeParser.ParseSongState(document, videoId);
     }
 
     public async Task<CatalogMore> LoadMoreAsync(string token)

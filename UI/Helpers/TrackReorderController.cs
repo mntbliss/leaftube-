@@ -65,6 +65,8 @@ internal sealed class TrackReorderController : IDisposable
     private void OnPressed(object sender, PointerRoutedEventArgs args)
     {
         IgnoreNextClick = false;
+        // The right button opens a menu instead.
+        if (args.GetCurrentPoint(null).Properties.IsRightButtonPressed) return;
         host = sender as UIElement;
         button = FindTrackButtonAt(args.GetCurrentPoint(null).Position, null);
         track = button?.Tag as CatalogTrack;

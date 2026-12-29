@@ -82,6 +82,13 @@ internal static partial class ThemeService
         return values;
     }
 
+    // Accent colors are dark in some themes and light in others.
+    public static Brush MostReadable(Brush background, Brush first, Brush second)
+    {
+        static double Light(Brush brush) => brush is SolidColorBrush { Color: var color } ? color.R * 0.299 + color.G * 0.587 + color.B * 0.114 : 0;
+        return Math.Abs(Light(first) - Light(background)) >= Math.Abs(Light(second) - Light(background)) ? first : second;
+    }
+
     public static SolidColorBrush GetBrush(string key)
     {
         brushes ??= Application.Current.Resources.MergedDictionaries.First(dictionary => dictionary.ContainsKey(ThemeTokens.Colors[0].BrushKey));

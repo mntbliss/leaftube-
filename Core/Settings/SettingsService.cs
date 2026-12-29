@@ -29,7 +29,17 @@ public sealed class SettingsService
         }
 
         Settings = ReadSettingsFile(SettingsFilePath) ?? defaults;
+        ReplaceOldDefaults(Settings.DiscordRichPresence);
         return Settings;
+    }
+
+    // The settings file also keeps what the user never changed, so a new default would not reach it by itself.
+    private static void ReplaceOldDefaults(DiscordRichPresenceSettings discord)
+    {
+        var defaults = new DiscordRichPresenceSettings();
+        if (discord.WatchButtonText == "watch 🍃") discord.WatchButtonText = defaults.WatchButtonText;
+        if (discord.ListenButtonText == "listen 🍃") discord.ListenButtonText = defaults.ListenButtonText;
+        if (discord.CustomButtonUrl == "https://github.com/mntbliss/leaftube-/releases/latest") discord.CustomButtonUrl = defaults.CustomButtonUrl;
     }
 
     public void Save()

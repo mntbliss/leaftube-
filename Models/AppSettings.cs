@@ -84,10 +84,10 @@ public sealed class DiscordRichPresenceSettings
     public bool IsEnabledByDefault { get; set; } = true;
     public string ApplicationId { get; set; } = "1423945613116051586";
     public string LargeImageKeyListening { get; set; } = "leaf_listening";
-    public string WatchButtonText { get; set; } = "watch 🍃";
-    public string ListenButtonText { get; set; } = "listen 🍃";
+    public string WatchButtonText { get; set; } = "watch together 🍃";
+    public string ListenButtonText { get; set; } = "listen together 🍃";
     public string CustomButtonText { get; set; } = "download 🌿";
-    public string CustomButtonUrl { get; set; } = "https://github.com/mntbliss/leaftube-/releases/latest";
+    public string CustomButtonUrl { get; set; } = "https://leaftube.bliss.moe";
     public string IdleStateText { get; set; } = "🌸";
     public string IdleLargeImageText { get; set; } = "🌺";
 }

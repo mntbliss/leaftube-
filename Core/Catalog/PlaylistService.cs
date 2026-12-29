@@ -39,15 +39,24 @@ internal sealed class PlaylistService(InnerTubeClient client)
         return InnerTubeParser.ParsePlaylistOptions(document).Where(option => option.Id != LikedMusicId).ToList();
     }
 
-    // A new empty playlist that only this account can see. Returns its id, which is empty when YouTube did not send it.
-    public async Task<string> CreateAsync(string title)
+    // A new empty playlist. The privacy is an id of PlaylistPrivacy. Returns its id, which is empty when YouTube did not send it.
+    public async Task<string> CreateAsync(string title, string privacy)
     {
         using var document = await client.PostAsync("playlist/create", new Dictionary<string, object?>
         {
             ["title"] = title,
-            ["privacyStatus"] = "PRIVATE",
+            ["privacyStatus"] = privacy,
         });
         return document.RootElement.TryGetProperty("playlistId", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() ?? "" : "";
+    }
+
+    // False when YouTube answered but refused it. It does not always send a status when it worked.
+    public async Task<bool> DeleteAsync(string playlistId)
+    {
+        using var document = await client.PostAsync("playlist/delete", new Dictionary<string, object?> { ["playlistId"] = playlistId });
+        return !document.RootElement.TryGetProperty("status", out var status)
+            || status.ValueKind != JsonValueKind.String
+            || status.GetString() == "STATUS_SUCCEEDED";
     }
 
     public Task<PlaylistEdit> SetAsync(string playlistId, string videoId, bool include) => EditAsync(playlistId, include

@@ -21,7 +21,8 @@ public static class DiscordActivityHelper
 
         var largeImageKey = options.LargeImageKeyListening;
         if (!string.IsNullOrEmpty(videoId))
-            largeImageKey = $"https://img.youtube.com/vi/{videoId}/maxresdefault.jpg";
+            // Every video has this size. The biggest one is missing for some, and Discord would show a question mark.
+            largeImageKey = $"https://i.ytimg.com/vi/{videoId}/mqdefault.jpg";
         else if (!string.IsNullOrWhiteSpace(nowPlaying.ThumbnailUrl))
             largeImageKey = UpgradeThumbnailUrl(nowPlaying.ThumbnailUrl);
 

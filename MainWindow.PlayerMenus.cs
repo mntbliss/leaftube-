@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -33,12 +34,13 @@ public sealed partial class MainWindow
             return;
         }
         var cleanup = new EventCleanup();
+        var song = TrackFor(lastNowPlaying!);
         ShowMenu(PlaylistButton, playlistOptions.Count == 0
             ? [MenuNote("you have no playlists yet")]
-            : playlistOptions.Select(option => CreatePlaylistItem(option, videoId, cleanup)), cleanup);
+            : playlistOptions.Select(option => CreatePlaylistItem(option, videoId, song, PlaylistButton, cleanup)), cleanup);
     }
 
-    private MenuFlyoutItemBase CreatePlaylistItem(PlaylistOption option, string videoId, EventCleanup cleanup)
+    private MenuFlyoutItemBase CreatePlaylistItem(PlaylistOption option, string videoId, CatalogTrack song, Button button, EventCleanup cleanup)
     {
         var item = new ToggleMenuFlyoutItem { Text = option.Title, IsChecked = option.HasSong };
         item.Click += OnClicked;
@@ -47,7 +49,7 @@ public sealed partial class MainWindow
         cleanup.Add(Unsubscribe);
         return item;
 
-        async void OnClicked(object sender, RoutedEventArgs e) => await SetInPlaylistAsync(option, videoId, item.IsChecked);
+        async void OnClicked(object sender, RoutedEventArgs e) => await SetInPlaylistAsync(option, videoId, song, item.IsChecked, button);
         void OnHasSongChanged() => item.IsChecked = option.HasSong;
         void Unsubscribe()
         {
@@ -60,7 +62,12 @@ public sealed partial class MainWindow
     private void ShowNewPlaylistFlyout(Button card)
     {
         var name = new TextBox { PlaceholderText = "playlist name", MaxLength = 150, Foreground = GetThemeBrush("LeafTextBrush") };
-        var note = new TextBlock { Text = "only you can see it", FontSize = 12, Foreground = GetThemeBrush("LeafMutedTextBrush"), TextWrapping = TextWrapping.Wrap };
+        var privacy = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, CornerRadius = new CornerRadius(10) };
+        foreach (var choice in PlaylistPrivacy.Choices) privacy.Items.Add(new ComboBoxItem { Content = choice.Name, Tag = choice.Id });
+        privacy.SelectedIndex = 0;
+        AutomationProperties.SetName(privacy, "who can see it");
+        // Only for when it did not work.
+        var note = new TextBlock { FontSize = 12, Foreground = GetThemeBrush("LeafMutedTextBrush"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         var create = new Button
         {
             Content = "create",
@@ -74,11 +81,12 @@ public sealed partial class MainWindow
             FlyoutPresenterStyle = (Style)Application.Current.Resources["LeafFlyoutPresenterStyle"],
             Content = new StackPanel
             {
-                Width = 240,
+                Width = 290,
                 Spacing = 8,
                 Children =
                 {
                     new Border { Child = name, Background = GetThemeBrush("LeafBackgroundBrush"), CornerRadius = new CornerRadius(10) },
+                    privacy,
                     note,
                     create,
                 },
@@ -93,12 +101,13 @@ public sealed partial class MainWindow
             string id;
             try
             {
-                id = await playlistService.CreateAsync(title);
+                id = await playlistService.CreateAsync(title, privacy.SelectedItem is ComboBoxItem { Tag: string choice } ? choice : PlaylistPrivacy.Default);
             }
             catch (Exception exception) when (IsLoadFailure(exception))
             {
                 ErrorLog.Write("new playlist", exception);
                 note.Text = "youtube did not accept this";
+                note.Visibility = Visibility.Visible;
                 create.IsEnabled = true;
                 return;
             }
@@ -175,12 +184,12 @@ public sealed partial class MainWindow
         }
     }
 
-    // Changes the saved pages the same way as YouTube changed the playlist. Song is null when only its id is known.
-    private async Task ChangeSavedPlaylistAsync(string playlistId, string videoId, bool include, string setVideoId, NowPlaying? song)
+    // Changes the saved pages the same way as YouTube changed the playlist.
+    private async Task ChangeSavedPlaylistAsync(string playlistId, string videoId, bool include, string setVideoId, CatalogTrack song)
     {
         var cardText = savedLibrary.CardTextOf(playlistId);
         pageCacheService.Change(CacheKeyFor("library", LibraryUrlForTab("playlists")), ChangeCard);
-        if (include && (song is null || setVideoId.Length == 0))
+        if (include && setVideoId.Length == 0)
         {
             pageCacheService.InvalidatePlaylist(playlistId);
             return;
@@ -202,19 +211,18 @@ public sealed partial class MainWindow
             else if (page.NextToken.Length == 0)
                 page.Tracks.Insert(page.Tracks.FindLastIndex(track => track.SetVideoId.Length > 0) + 1, new CatalogTrack
                 {
-                    Title = song!.Title,
-                    Subtitle = song.Channel,
-                    ThumbnailUrl = ResolveNowPlayingThumbnail(song),
+                    Title = song.Title,
+                    Subtitle = song.Subtitle,
+                    ThumbnailUrl = song.ThumbnailUrl,
                     Href = "https://music.youtube.com/watch?v=" + videoId + "&list=" + playlistId,
-                    Duration = FormatTime(song.DurationSeconds),
+                    Duration = song.Duration,
                     SetVideoId = setVideoId,
                 });
         }
     }
 
-    private async Task SetInPlaylistAsync(PlaylistOption option, string videoId, bool include)
+    private async Task SetInPlaylistAsync(PlaylistOption option, string videoId, CatalogTrack song, bool include, Button button)
     {
-        var song = lastNowPlaying?.VideoId == videoId ? lastNowPlaying : null;
         PlaylistEdit edit;
         try
         {
@@ -223,14 +231,14 @@ public sealed partial class MainWindow
             {
                 ErrorLog.Write($"playlist change refused, include: {include}, {refusal}", null);
                 if (include && refusal.Contains(AlreadyInPlaylistText, StringComparison.OrdinalIgnoreCase)) MarkInPlaylist(option, videoId, true);
-                ShowMenu(PlaylistButton, [MenuNote(refusal.Length > 0 ? option.Title + ": " + refusal.ToLowerInvariant() : "youtube did not change " + option.Title)]);
+                ShowMenu(button, [MenuNote(refusal.Length > 0 ? option.Title + ": " + refusal.ToLowerInvariant() : "youtube did not change " + option.Title)]);
                 return;
             }
         }
         catch (Exception exception) when (IsLoadFailure(exception))
         {
             ErrorLog.Write("playlist change", exception);
-            ShowMenu(PlaylistButton, [MenuNote("could not change " + option.Title)]);
+            ShowMenu(button, [MenuNote("could not change " + option.Title)]);
             return;
         }
         MarkInPlaylist(option, videoId, include);
@@ -241,6 +249,8 @@ public sealed partial class MainWindow
     {
         playlistSongs.Set(option.Id, videoId, include);
         option.HasSong = include;
+        // The menu of a card has its own options, and the card can be the playing song.
+        if (videoId == playlistOptionsVideoId && playlistOptions.Find(other => other.Id == option.Id) is { } playing) playing.HasSong = include;
         UpdatePlaylistIcon();
     }
 
@@ -260,25 +270,27 @@ public sealed partial class MainWindow
 
     private async Task<bool> LoadPlaylistOptionsAsync(string videoId)
     {
+        if (await TryReadPlaylistOptionsAsync(videoId) is not { } options || lastNowPlaying?.VideoId != videoId) return false;
+        playlistOptions = options;
+        UpdatePlaylistIcon();
+        foreach (var option in options) _ = FindSongInPlaylistAsync(option, videoId);
+        return true;
+    }
+
+    // The own playlists. Null when they could not be loaded. Whether the song is in them is found out later.
+    private async Task<List<PlaylistOption>?> TryReadPlaylistOptionsAsync(string videoId)
+    {
         try
         {
-            List<PlaylistOption> options;
-            if (savedLibrary.OwnPlaylists is not { } own)
-            {
-                options = await playlistService.LoadAsync(videoId);
-                if (savedLibrary.IsReady) savedLibrary.OwnPlaylists = options.Select(option => new OwnPlaylist(option.Id, option.Title)).ToList();
-            }
-            else options = own.Select(playlist => new PlaylistOption(playlist.Id, playlist.Title, hasSong: false)).ToList();
-            if (lastNowPlaying?.VideoId != videoId) return false;
-            playlistOptions = options;
-            UpdatePlaylistIcon();
-            foreach (var option in options) _ = FindSongInPlaylistAsync(option, videoId);
-            return true;
+            if (savedLibrary.OwnPlaylists is { } own) return own.Select(playlist => new PlaylistOption(playlist.Id, playlist.Title, hasSong: false)).ToList();
+            var options = await playlistService.LoadAsync(videoId);
+            if (savedLibrary.IsReady) savedLibrary.OwnPlaylists = options.Select(option => new OwnPlaylist(option.Id, option.Title)).ToList();
+            return options;
         }
         catch (Exception exception) when (IsLoadFailure(exception))
         {
             ErrorLog.Write("playlist options", exception);
-            return false;
+            return null;
         }
     }
 
@@ -352,7 +364,7 @@ public sealed partial class MainWindow
 
     private static MenuFlyoutItem MenuNote(string text) => new() { Text = text, IsEnabled = false };
 
-    private static void ShowMenu(FrameworkElement target, IEnumerable<MenuFlyoutItemBase> items, EventCleanup? cleanup = null)
+    private static void ShowMenu(FrameworkElement target, IEnumerable<MenuFlyoutItemBase> items, EventCleanup? cleanup = null, Windows.Foundation.Point? position = null)
     {
         var menu = new MenuFlyout
         {
@@ -361,7 +373,9 @@ public sealed partial class MainWindow
         };
         foreach (var item in items) menu.Items.Add(item);
         if (cleanup is not null) menu.Closed += OnClosed;
-        menu.ShowAt(target);
+        // The mouse is there after a right click. Without it the menu opens at the element.
+        if (position is { } point) menu.ShowAt(target, new FlyoutShowOptions { Position = point, Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft });
+        else menu.ShowAt(target);
 
         void OnClosed(object? sender, object e)
         {

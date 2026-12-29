@@ -88,7 +88,20 @@
     <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" />
     <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" />
     <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" />
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" />
     <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundSubMenuOpened" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPressed" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemForeground" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemForegroundPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemForegroundPressed" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemForegroundSubMenuOpened" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemChevron" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemChevronPointerOver" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemChevronPressed" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemChevronSubMenuOpened" />
     <SolidColorBrush x:Key="ToggleMenuFlyoutItemBackgroundPointerOver" />
     <SolidColorBrush x:Key="ToggleSwitchFillOff" />
     <SolidColorBrush x:Key="TextControlButtonBackgroundPointerOver" />
@@ -297,6 +310,50 @@
                         <ContentPresenter
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A small card in one color. -->
+    <Style x:Key="LeafFilledButtonStyle" TargetType="Button">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="CornerRadius" Value="15" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Text.Opacity" Value="0.8" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Text.Opacity" Value="0.6" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Text.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter
+                            x:Name="Text"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Padding="{TemplateBinding Padding}"
                             Foreground="{TemplateBinding Foreground}" />
                     </Grid>
                 </ControlTemplate>

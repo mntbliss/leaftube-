@@ -50,6 +50,7 @@ public sealed partial class MainWindow : Window
     private DiscordService? discordService;
     private readonly PluginHost pluginHost = new();
     private TrayService? trayService;
+    private TrayMenuWindow? trayMenu;
     private MediaControlsService? mediaControlsService;
     private readonly PlaybackClock playbackClock = new();
     private readonly DispatcherTimer positionTimer = new();
@@ -186,6 +187,8 @@ public sealed partial class MainWindow : Window
         QueueScrollViewer.AddHandler(UIElement.PointerWheelChangedEvent, queueWheelHandler, true);
         trackReorderController.Attach(NativePageScrollViewer);
         NativePageScrollViewer.ViewChanged += OnPageViewChanged;
+        NativePageContent.ContextRequested += OnCardContextRequested;
+        QueueHost.ContextRequested += OnCardContextRequested;
         trackReorderController.Attach(QueueScrollViewer);
         trackReorderController.PreviewHost = DragPreviewLayer;
         trackReorderController.GetBrush = GetThemeBrush;
@@ -226,20 +229,6 @@ public sealed partial class MainWindow : Window
             return;
         }
         _ = OpenNativePageAsync(YoutubeUrlHelper.SectionForUrl(parsed.TargetUrl), parsed.TargetUrl, pushHistory: true);
-    }
-
-    public async Task DownloadUpdateAsync()
-    {
-        var version = await updateService.DownloadLatestAsync();
-        if (version is null) return;
-        ToolTipService.SetToolTip(UpdateButton, $"restart to get leaftube {version}. it also installs the next time you open the app.");
-        UpdateButton.Visibility = Visibility.Visible;
-    }
-
-    private void OnUpdateClicked(object sender, RoutedEventArgs e)
-    {
-        updateService.InstallAfterExit();
-        QuitApp();
     }
 
     private void ApplyWindowSize(AppWindow appWindow)
@@ -310,7 +299,7 @@ public sealed partial class MainWindow : Window
         discordService = (pluginHost.Find("discord") as DiscordPlugin)?.Service;
         RenderPluginList();
 
-        trayService = new TrayService(this, ShowFromTray, QuitApp);
+        trayService = new TrayService(this, ShowFromTray, ShowTrayMenu);
         trayService.Create();
 
         mediaControlsService = new MediaControlsService(this, OnMediaPlayPause, OnMediaNext, OnMediaPrevious);
@@ -914,6 +903,7 @@ public sealed partial class MainWindow : Window
             new NativePageActions
             {
                 PlaylistSaveHandler = OnPlaylistSaveClicked,
+                PlaylistDeleteHandler = OnPlaylistDeleteClicked,
                 SubscribeHandler = isOwnPage ? null : OnProfileSubscribeClicked,
                 ProfileTabHandler = OnProfileTabClicked,
                 PlaylistDragBinder = EnablePlaylistDrag,
@@ -1535,6 +1525,7 @@ public sealed partial class MainWindow : Window
         Subtitle = nowPlaying.Channel ?? "",
         ThumbnailUrl = ResolveNowPlayingThumbnail(nowPlaying),
         Href = string.IsNullOrWhiteSpace(nowPlaying.VideoId) ? "" : "https://music.youtube.com/watch?v=" + nowPlaying.VideoId,
+        Duration = nowPlaying.DurationSeconds > 0 ? FormatTime(nowPlaying.DurationSeconds) : "",
     };
 
     private void RenderQueue(IReadOnlyList<CatalogTrack> tracks, bool force = false)
@@ -2198,6 +2189,7 @@ public sealed partial class MainWindow : Window
         taskbarPlayer.ApplyTheme();
         ApplyVideoThemeCorners();
         ApplyTitleBarButtonColors();
+        ShowUpdateTextColor();
         ApplyWebViewBackground();
         if (isWebViewReady)
             _ = pluginHost.NotifyNativeEventAsync("theme", JsonSerializer.Serialize(new { theme = ThemeService.Current.Id }));
@@ -2362,6 +2354,26 @@ public sealed partial class MainWindow : Window
         Activate();
     }
 
+    private void ShowTrayMenu()
+    {
+        if (trayMenu is null)
+        {
+            trayMenu = new TrayMenuWindow();
+            trayMenu.OpenRequested += ShowFromTray;
+            trayMenu.ExitRequested += QuitApp;
+        }
+        trayMenu.ShowAtMouse(settingsService.Settings.Window.FontFamily);
+    }
+
+    private void CloseTrayMenu()
+    {
+        if (trayMenu is not { } menu) return;
+        trayMenu = null;
+        menu.OpenRequested -= ShowFromTray;
+        menu.ExitRequested -= QuitApp;
+        menu.Close();
+    }
+
     private void HideToTray()
     {
         videoCornerOverlay.Hide();
@@ -2376,6 +2388,7 @@ public sealed partial class MainWindow : Window
         if (lastNowPlaying is not null) lastNowPlaying.PositionSeconds = playbackClock.PositionSeconds;
         lastPlayedStore.Track(lastNowPlaying);
         trayService?.Dispose();
+        CloseTrayMenu();
         discordService?.Dispose();
         mediaControlsService?.Dispose();
         Close();
@@ -2399,6 +2412,7 @@ public sealed partial class MainWindow : Window
         webViewHideTimer?.Stop();
         videoLayoutTimer?.Stop();
         trayService?.Dispose();
+        CloseTrayMenu();
         discordService?.Dispose();
         mediaControlsService?.Dispose();
         videoCornerOverlay.Dispose();
@@ -2729,15 +2743,11 @@ public sealed partial class MainWindow : Window
         if (currentPage is not { } page || !await EnsureLoggedInAsync()) return;
         var playlistId = page.PlaylistId.Length > 0 ? page.PlaylistId : YoutubeUrlHelper.ReadPlaylistId(page.Href);
         var isSaved = !page.IsSaved;
-        if (playlistId.Length == 0 || !await TryAccountActionAsync(button, SaveAsync)) return;
+        var card = new HomeCard { Title = page.Title, Subtitle = page.Subtitle, ThumbnailUrl = page.ThumbnailUrl };
+        if (!await SetListSavedAsync(button, playlistId, card, isSaved)) return;
         page.IsSaved = page.IsLiked = isSaved;
         NativePageRenderer.ShowSaved(button, isSaved);
         pageCacheService.Set(CacheKeyFor(currentSection, page.RequestedHref), page);
-        if (playlistId.StartsWith("OLAK5uy_", StringComparison.Ordinal)) pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("albums")));
-        else if (isSaved) AddLibraryPlaylist(new HomeCard { Title = page.Title, Subtitle = page.Subtitle, ThumbnailUrl = page.ThumbnailUrl, Href = PlaylistUrl(playlistId), MediaKind = "playlist" });
-        else RemoveLibraryPlaylist(playlistId);
-
-        Task SaveAsync() => accountActions.SetPlaylistSavedAsync(playlistId, isSaved);
     }
 
     private async void OnProfileSubscribeClicked(object sender, RoutedEventArgs e)
@@ -2881,36 +2891,44 @@ public sealed partial class MainWindow : Window
     {
         if (!await EnsureLoggedInAsync()) return;
         if (lastNowPlaying is not { VideoId.Length: > 0 } song) return;
-        var isLiked = !IsSongLiked(song);
-        if (!await TryAccountActionAsync(LikeButton, LikeAsync)) return;
-        songLikes[song.VideoId] = isLiked;
+        await SetSongLikedAsync(LikeButton, song.VideoId, !IsSongLiked(song));
+    }
+
+    private async Task SetSongLikedAsync(Button button, string videoId, bool isLiked)
+    {
+        if (!await TryAccountActionAsync(button, LikeAsync)) return;
+        songLikes[videoId] = isLiked;
         if (lastNowPlaying is { } playing) LikeIcon.BrushKey = SwitchBrushKey(IsSongLiked(playing));
         pageCacheService.InvalidatePlaylist(PlaylistService.LikedMusicId);
         pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("songs")));
 
-        Task LikeAsync() => accountActions.SetSongLikedAsync(song.VideoId, isLiked);
+        Task LikeAsync() => accountActions.SetSongLikedAsync(videoId, isLiked);
     }
 
     private async void OnSaveSongClicked(object sender, RoutedEventArgs e)
     {
         if (!await EnsureLoggedInAsync()) return;
         if (lastNowPlaying is not { VideoId.Length: > 0 } song) return;
-        var isSaved = !savedSongs.GetValueOrDefault(song.VideoId);
+        await SetSongSavedAsync(SaveSongButton, song.VideoId, !savedSongs.GetValueOrDefault(song.VideoId));
+    }
+
+    private async Task SetSongSavedAsync(Button button, string videoId, bool isSaved)
+    {
         SongSaving? saving = null;
-        if (!await TryAccountActionAsync(SaveSongButton, SaveAsync)) return;
+        if (!await TryAccountActionAsync(button, SaveAsync)) return;
         if (saving is null)
         {
-            ShowMenu(SaveSongButton, [MenuNote("youtube only saves songs here, not videos")]);
+            ShowMenu(button, [MenuNote("youtube only saves songs here, not videos")]);
             return;
         }
-        savedSongs[song.VideoId] = isSaved;
+        savedSongs[videoId] = isSaved;
         ShowSongSaved();
         pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("songs")));
 
         async Task SaveAsync()
         {
             // Read again for every click, because the keys do not work forever.
-            saving = await innerTubeCatalog.LoadSongSavingAsync(song.VideoId);
+            saving = (await innerTubeCatalog.LoadSongStateAsync(videoId)).Saving;
             // It can be changed already, for example on a phone.
             if (saving is not null && saving.IsSaved != isSaved) await accountActions.SendSongSavingAsync(isSaved ? saving.AddToken : saving.RemoveToken);
         }
@@ -2925,21 +2943,21 @@ public sealed partial class MainWindow : Window
             // The queue and most pages already came with the answer.
             var known = lastQueueTracks.Concat(currentPage?.Tracks ?? []).FirstOrDefault(track => track.IsSavedSong is not null && YoutubeUrlHelper.ReadVideoId(track.Href) == videoId);
             if (known is not null) savedSongs.TryAdd(videoId, known.IsSavedSong == true);
-            if (!savedSongs.ContainsKey(videoId)) _ = LoadSongSavedAsync(videoId);
+            if (!savedSongs.ContainsKey(videoId)) _ = LoadSongStateAsync(videoId);
         }
         var isSaved = savedSongs.GetValueOrDefault(videoId);
         SaveSongIcon.BrushKey = SwitchBrushKey(isSaved);
         ToolTipService.SetToolTip(SaveSongButton, isSaved ? "remove from library songs" : "save to library songs");
     }
 
-    private async Task LoadSongSavedAsync(string videoId)
+    private async Task LoadSongStateAsync(string videoId)
     {
         try
         {
-            var saving = await innerTubeCatalog.LoadSongSavingAsync(videoId);
-            // A click meanwhile knows better.
-            if (saving is null || !savedSongs.TryAdd(videoId, saving.IsSaved)) return;
-            ShowSongSaved();
+            var state = await innerTubeCatalog.LoadSongStateAsync(videoId);
+            // A click meanwhile knows better. The player knows the likes of the playing song itself.
+            if (state.IsLiked is { } isLiked && lastNowPlaying?.VideoId != videoId) songLikes.TryAdd(videoId, isLiked);
+            if (savedSongs.TryAdd(videoId, state.Saving?.IsSaved == true)) ShowSongSaved();
         }
         catch (Exception exception) when (IsLoadFailure(exception))
         {
@@ -4022,7 +4040,7 @@ public sealed partial class MainWindow : Window
         if (taskbarPlayer.IsShown && playbackClock.IsRunning) return true;
         return AppWindow.IsVisible
             && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized }
-            && (playbackClock.IsRunning || SettingsOverlay.Visibility == Visibility.Visible);
+            && (playbackClock.IsRunning || updatePercent is not null || SettingsOverlay.Visibility == Visibility.Visible);
     }
 
     private void UpdateMotion()
@@ -4037,7 +4055,7 @@ public sealed partial class MainWindow : Window
         var animation = settingsService.Settings.Animation;
         var elapsedSeconds = motionTimer.Interval.TotalSeconds;
         // In the settings the waves always move, so a new speed can be seen without a song.
-        if (playbackClock.IsRunning || SettingsOverlay.Visibility == Visibility.Visible) waveBarRenderer.Move(elapsedSeconds);
+        if (playbackClock.IsRunning || updatePercent is not null || SettingsOverlay.Visibility == Visibility.Visible) waveBarRenderer.Move(elapsedSeconds);
         settingsWavePhase += animation.SettingsWaveSpeed * elapsedSeconds;
         if (!playerBarController.IsSeeking) SetSlider(ProgressSlider, playbackClock.Fraction);
         DrawWaveBars();
@@ -4048,6 +4066,7 @@ public sealed partial class MainWindow : Window
         waveBarRenderer.Draw(ProgressWaveCanvas, ProgressWaveTrack, ProgressWaveFill, ProgressHandle, ProgressSlider.Value);
         waveBarRenderer.Draw(VolumeWaveCanvas, VolumeWaveTrack, VolumeWaveFill, VolumeHandle, VolumeSlider.Value);
         taskbarPlayer.DrawVolume(waveBarRenderer, VolumeSlider.Value);
+        DrawUpdateWave();
         if (SettingsOverlay.Visibility != Visibility.Visible) return;
         DrawSettingsWave(SettingsWaveTop, SettingsWaveTopPath, settingsWavePhase);
         DrawSettingsWave(SettingsWaveMid, SettingsWaveMidPath, settingsWavePhase + 0.8);
@@ -4116,7 +4135,7 @@ public sealed partial class MainWindow : Window
 
     private void AttachRailMotion()
     {
-        foreach (var button in new[] { HomeRailButton, ExploreRailButton, LibraryRailButton, AccountRailButton, SettingsRailButton, ChangeChannelRailButton, LogOutRailButton })
+        foreach (var button in new[] { HomeRailButton, ExploreRailButton, LibraryRailButton, AccountRailButton, SettingsRailButton, ChangeChannelRailButton, LogOutRailButton, UpdateButton })
             MotionHelper.LiftOnHover(button, railCleanup);
     }
 

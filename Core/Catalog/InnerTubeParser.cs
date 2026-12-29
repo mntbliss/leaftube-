@@ -193,13 +193,25 @@ internal static class InnerTubeParser
         return tracks;
     }
 
-    // Null when YouTube does not offer to save it, like for most ordinary videos.
-    public static SongSaving? ParseSongSaving(JsonDocument document, string videoId)
+    public static SongState ParseSongState(JsonDocument document, string videoId)
     {
         foreach (var node in Walk(document.RootElement))
         {
-            if (TryPath(node, out var song, "playlistPanelVideoRenderer") && ReadString(song, "videoId") == videoId && ReadSaving(song) is { } saving)
-                return saving;
+            if (TryPath(node, out var song, "playlistPanelVideoRenderer") && ReadString(song, "videoId") == videoId)
+                return new SongState(ReadLike(song), ReadSaving(song));
+        }
+        return new SongState(null, null);
+    }
+
+    // The menu says what a click on its like would send, which is the opposite of how it is now.
+    private static bool? ReadLike(JsonElement song)
+    {
+        if (!TryPath(song, out var menu, "menu")) return null;
+        foreach (var item in Walk(menu))
+        {
+            if (!TryPath(item, out var toggle, "toggleMenuServiceItemRenderer")) continue;
+            var next = ReadString(toggle, "defaultServiceEndpoint", "likeEndpoint", "status");
+            if (next is "LIKE" or "INDIFFERENT") return next == "INDIFFERENT";
         }
         return null;
     }
