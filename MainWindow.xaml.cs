@@ -145,6 +145,7 @@ public sealed partial class MainWindow : Window
         SliderHandles.Select(settingsService.Settings.Window.SliderHandle);
         taskbarPlayer = new TaskbarPlayerPlugin(settingsService.Settings.Window.IsTaskbarPlayerEnabled, CreateTaskbarPlayerWindow);
         InitializeComponent();
+        VersionText.Text = "leaftube v" + updateService.CurrentVersion;
         themeFileWatcher = new ThemeFileWatcher(DispatcherQueue, OnThemeFileSaved);
         themePicker = new ThemePicker(ThemeButton, CreateThemeCircle);
         pageScroll = new SmoothScroll(NativePageScrollViewer);
@@ -830,7 +831,7 @@ public sealed partial class MainWindow : Window
         var request = refused?.Request ?? (exception is null ? innerTubeClient.LastEndpoint + " " + innerTubeClient.LastRequestId : "no answer");
         var response = refused?.Response ?? (exception is null ? innerTubeClient.LastJsonPreview : "none");
         return string.Join("\n",
-            "leaftube " + typeof(MainWindow).Assembly.GetName().Version?.ToString(3) + ", windows " + Environment.OSVersion.Version,
+            "leaftube " + updateService.CurrentVersion + ", windows " + Environment.OSVersion.Version,
             "time: " + DateTime.UtcNow.ToString("u"),
             "page: " + currentUrl,
             "request: " + request,

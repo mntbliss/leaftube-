@@ -77,7 +77,6 @@
                     x:Name="UpdateButton"
                     Style="{StaticResource LeafFilledButtonStyle}"
                     Background="{ThemeResource LeafAccentBrush}"
-                    Content="update"
                     Height="30"
                     FontSize="13"
                     FontWeight="SemiBold"
@@ -282,7 +281,10 @@
                     <ScrollViewer x:Name="SettingsScrollViewer" VerticalScrollBarVisibility="Auto">
                         <Grid x:Name="SettingsContent" Padding="28,18,28,24">
                         <StackPanel Spacing="14" MaxWidth="920" HorizontalAlignment="Stretch">
-                            <TextBlock Text="settings" FontSize="28" Foreground="{ThemeResource LeafTextBrush}" />
+                            <Grid>
+                                <TextBlock Text="settings" FontSize="28" Foreground="{ThemeResource LeafTextBrush}" />
+                                <TextBlock x:Name="VersionText" FontSize="13" Foreground="{ThemeResource LeafMutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,5" IsTextSelectionEnabled="True" />
+                            </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button x:Name="SettingsLookTab" Style="{StaticResource LeafIconButtonStyle}" Width="108" MinWidth="96" Height="40" Click="OnSettingsTabClicked" Tag="look">
                                     <StackPanel Orientation="Horizontal" Spacing="6">

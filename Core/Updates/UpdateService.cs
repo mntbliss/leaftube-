@@ -14,6 +14,9 @@ internal sealed class UpdateService
     private readonly UpdateManager manager = CreateManager();
     private VelopackAsset? downloaded;
 
+    // The version that is open now, like "2.0.3". A build folder has no installed version, only the one of the project file.
+    public string CurrentVersion => manager.CurrentVersion?.ToString() ?? typeof(UpdateService).Assembly.GetName().Version?.ToString(3) ?? "";
+
     // Installs an update that an earlier run downloaded. When this returns true the app must close, and it opens again by itself.
     public static bool TryInstallDownloaded(string[] arguments)
     {

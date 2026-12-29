@@ -17,6 +17,7 @@ public sealed partial class MainWindow
         UpdateMotion();
         if (version is null) return;
         ToolTipService.SetToolTip(UpdateButton, $"restart to get leaftube {version}. it also installs the next time you open the app.");
+        UpdateButton.Content = $"pwease update to v{version} (´;ω;`)";
         ShowUpdateTextColor();
         UpdateButton.Visibility = Visibility.Visible;
     }
