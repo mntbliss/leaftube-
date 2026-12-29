@@ -41,8 +41,10 @@ internal sealed class TrayMenuWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsResizable = false;
-            presenter.IsAlwaysOnTop = true;
             presenter.SetBorderAndTitleBar(false, false);
+            WindowChromeHelper.RemoveFrame(this);
+            // Removing the frame would undo it.
+            presenter.IsAlwaysOnTop = true;
         }
         AppWindow.IsShownInSwitchers = false;
         backdrop.Attach(WindowInterop.GetHwnd(this));
@@ -69,12 +71,12 @@ internal sealed class TrayMenuWindow : Window
         var area = DisplayArea.GetFromPoint(mouse, DisplayAreaFallback.Nearest).WorkArea;
         var place = PlaceAt(mouse, area, scale);
         AppWindow.Move(new PointInt32(place.X, place.Y));
-        // Windows keeps an invisible edge around it, which would cut the menu.
         AppWindow.ResizeClient(new SizeInt32(place.Width, place.Height));
         Activate();
         // Without it a click somewhere else would not close the menu.
         SetForegroundWindow(hwnd);
-        open.Focus(FocusState.Programmatic);
+        // So the arrow keys and enter work. As if it was clicked, because otherwise it gets a line around it before any key is pressed.
+        open.Focus(FocusState.Pointer);
         MotionHelper.DropIn(card, 0);
     }
 
@@ -99,7 +101,11 @@ internal sealed class TrayMenuWindow : Window
         Width = MenuWidth - MenuPadding * 2,
         Height = ItemHeight,
         IsTabStop = true,
+        // Shows where you are when you use the keyboard.
         UseSystemFocusVisuals = true,
+        FocusVisualPrimaryBrush = ThemeService.GetBrush("LeafAccentBrush"),
+        FocusVisualSecondaryBrush = ThemeService.GetBrush("LeafSurfaceBrush"),
+        FocusVisualMargin = new Thickness(0),
         // As wide as the button, so the text starts on the left.
         Content = new TextBlock { Text = text, FontSize = 14, Width = MenuWidth - MenuPadding * 2 - 24, Foreground = ThemeService.GetBrush(brushKey) },
     };
