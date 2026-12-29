@@ -50,7 +50,7 @@ public sealed partial class MainWindow : Window
     private DiscordService? discordService;
     private readonly PluginHost pluginHost = new();
     private TrayService? trayService;
-    private TrayMenuWindow? trayMenu;
+    private UI.TrayMenuWindow? trayMenu;
     private MediaControlsService? mediaControlsService;
     private readonly PlaybackClock playbackClock = new();
     private readonly DispatcherTimer positionTimer = new();
@@ -2358,7 +2358,7 @@ public sealed partial class MainWindow : Window
     {
         if (trayMenu is null)
         {
-            trayMenu = new TrayMenuWindow();
+            trayMenu = new UI.TrayMenuWindow();
             trayMenu.OpenRequested += ShowFromTray;
             trayMenu.ExitRequested += QuitApp;
         }

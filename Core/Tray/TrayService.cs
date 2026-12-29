@@ -14,24 +14,19 @@ public sealed class TrayService : IDisposable
     private const int NifMessage = 0x01;
     private const int NifIcon = 0x02;
     private const int NifTip = 0x04;
-    private const int MfString = 0x0000;
-    private const int MfSeparator = 0x0800;
-    private const int TpmReturnCmd = 0x0100;
-    private const int IdOpen = 1001;
-    private const int IdExit = 1002;
 
     private readonly Window window;
     private readonly Action showWindow;
-    private readonly Action exitApp;
+    private readonly Action showMenu;
     private NotifyIconData iconData;
     private bool isCreated;
     private IntPtr iconHandle;
 
-    public TrayService(Window window, Action showWindow, Action exitApp)
+    public TrayService(Window window, Action showWindow, Action showMenu)
     {
         this.window = window;
         this.showWindow = showWindow;
-        this.exitApp = exitApp;
+        this.showMenu = showMenu;
     }
 
     public void Create()
@@ -67,25 +62,10 @@ public sealed class TrayService : IDisposable
         }
         if (mouseMessage == WmRButtonUp)
         {
-            ShowMenu();
+            showMenu();
             return true;
         }
         return false;
-    }
-
-    private void ShowMenu()
-    {
-        var menu = CreatePopupMenu();
-        AppendMenu(menu, MfString, IdOpen, "open 🌿");
-        AppendMenu(menu, MfSeparator, 0, string.Empty);
-        AppendMenu(menu, MfString, IdExit, "exit 💔");
-        GetCursorPos(out var point);
-        var hwnd = WindowInterop.GetHwnd(window);
-        SetForegroundWindow(hwnd);
-        var command = TrackPopupMenu(menu, TpmReturnCmd, point.X, point.Y, 0, hwnd, IntPtr.Zero);
-        DestroyMenu(menu);
-        if (command == IdOpen) showWindow();
-        if (command == IdExit) exitApp();
     }
 
     public void Dispose()
@@ -109,13 +89,6 @@ public sealed class TrayService : IDisposable
         public string szTip;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Point
-    {
-        public int X;
-        public int Y;
-    }
-
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern bool Shell_NotifyIcon(int dwMessage, ref NotifyIconData lpData);
 
@@ -127,22 +100,4 @@ public sealed class TrayService : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool DestroyIcon(IntPtr hIcon);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr CreatePopupMenu();
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern bool AppendMenu(IntPtr hMenu, int uFlags, int uIDNewItem, string lpNewItem);
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyMenu(IntPtr hMenu);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out Point lpPoint);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    private static extern int TrackPopupMenu(IntPtr hMenu, int uFlags, int x, int y, int nReserved, IntPtr hWnd, IntPtr prcRect);
 }

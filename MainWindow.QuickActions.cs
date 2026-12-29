@@ -10,7 +10,7 @@ namespace leaftube;
 // The pages listen once for all their cards, and a menu is only made when it is opened.
 public sealed partial class MainWindow
 {
-    private const string DeleteQuestionNote = "this can't be undone (╥﹏╥)";
+    private const string DeleteQuestionNote = "this can't be undone (´;ω;`)";
 
     // YouTube only lists the own playlists together with a video. For a playlist it does not matter which one.
     private const string AnyVideoId = "jNQXAC9IVRw";
@@ -153,7 +153,7 @@ public sealed partial class MainWindow
         }
         var isOwn = options.Exists(option => option.Id == playlistId);
         var isSaved = savedLibrary.Playlists.Exists(saved => YoutubeUrlHelper.ReadPlaylistId(saved.Href) == playlistId);
-        var item = isOwn ? CreateDangerItem("delete (be careful! (╥﹏╥))") : new MenuFlyoutItem { Text = isSaved ? "remove from library" : "save to library" };
+        var item = isOwn ? CreateDangerItem("delete (be careful! (´;ω;`))") : new MenuFlyoutItem { Text = isSaved ? "remove from library" : "save to library" };
         item.Click += OnClicked;
         cleanup.Add(Unsubscribe);
         ShowMenu(button, [item], cleanup, position);
