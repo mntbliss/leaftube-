@@ -30,9 +30,9 @@
     "isEnabledByDefault": true,
     "applicationId": "1423945613116051586",
     "largeImageKeyListening": "leaf_listening",
-    "watchButtonText": "watch together 🍃",
-    "listenButtonText": "listen together 🍃",
-    "customButtonText": "download 🌿",
+    "watchButtonText": "\u2661 watch together \u2661",
+    "listenButtonText": "\u2661 listen together \u2661",
+    "customButtonText": "\u2726 download \u2726",
     "customButtonUrl": "https://leaftube.bliss.moe",
     "idleStateText": "🌸",
     "idleLargeImageText": "🌺"
