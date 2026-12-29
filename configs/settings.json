@@ -21,10 +21,10 @@
     "isEnabledByDefault": true,
     "applicationId": "1423945613116051586",
     "largeImageKeyListening": "leaf_listening",
-    "watchButtonText": "watch \uD83C\uDF43",
-    "listenButtonText": "listen \uD83C\uDF43",
+    "watchButtonText": "watch together \uD83C\uDF43",
+    "listenButtonText": "listen together \uD83C\uDF43",
     "customButtonText": "download \uD83C\uDF3F",
-    "customButtonUrl": "https://github.com/mntbliss/leaftube-/releases/latest",
+    "customButtonUrl": "https://leaftube.bliss.moe",
     "idleStateText": "\uD83C\uDF38",
     "idleLargeImageText": "\uD83C\uDF3A"
   },
@@ -34,7 +34,7 @@
     "isAutoplayEnabled": false,
     "repeatMode": "All",
     "preferredQuality": "hd720",
-    "volumeLevel": 0.08181818181818182,
+    "volumeLevel": 0.03636363636363636,
     "isMuted": false,
     "isQueueAutoscrollEnabled": true,
     "queueAutoscrollResumeSeconds": 5

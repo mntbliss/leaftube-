@@ -74,9 +74,17 @@ internal sealed class SavedLibrary(string filePath)
     public void RemovePlaylist(string playlistId) =>
         content.Playlists.RemoveAll(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == playlistId);
 
+    public void RenamePlaylist(string playlistId, string title)
+    {
+        foreach (var card in content.Playlists.Where(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == playlistId)) card.Title = title;
+        if (content.OwnPlaylists?.FindIndex(playlist => playlist.Id == playlistId) is { } index and >= 0)
+            content.OwnPlaylists[index] = new OwnPlaylist(playlistId, title);
+        Save();
+    }
+
     // The newest one comes first, after the cards that always stay in front.
     public static void InsertCard(List<HomeCard> cards, HomeCard card) => cards.Insert(cards.FindLastIndex(other =>
-        other.MediaKind is HomeCard.ShuffleKind or HomeCard.NewPlaylistKind
+        other.MediaKind is CardKind.Shuffle or CardKind.NewPlaylist
         || YoutubeUrlHelper.ReadPlaylistId(other.Href) == PlaylistService.LikedMusicId) + 1, card);
 
     // After a song was added or removed here.

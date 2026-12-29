@@ -7,14 +7,14 @@ namespace leaftube.Core.Session;
 public sealed record AccountInfo(string Name, string Handle, string AvatarUrl, string ChannelId)
 {
     // Opens the account's page without asking YouTube, for an account that has no channel.
-    public const string PageWithoutChannel = "https://music.youtube.com/profile";
+    public const string PageWithoutChannel = MusicUrl.Site + "/profile";
 
     // From the channel page. Empty when the channel has no banner.
     public string BannerUrl { get; init; } = "";
 
     public static readonly AccountInfo None = new("", "", "", "");
 
-    public string PageUrl => ChannelId.Length > 0 ? "https://music.youtube.com/channel/" + ChannelId : PageWithoutChannel;
+    public string PageUrl => ChannelId.Length > 0 ? MusicUrl.Channel + ChannelId : PageWithoutChannel;
 
     public bool IsOwnPage(string? url) =>
         url is not null && (ChannelId.Length > 0 ? url.Contains(ChannelId, StringComparison.Ordinal) : url.StartsWith(PageWithoutChannel, StringComparison.Ordinal));
@@ -35,7 +35,7 @@ public sealed record AccountSession(bool IsLoggedIn, string Index, string PageId
     }
 
     private static async Task<bool> HasSignInCookieAsync(CoreWebView2 browser) =>
-        (await browser.CookieManager.GetCookiesAsync("https://music.youtube.com")).Any(cookie => cookie.Name is "SAPISID" or "__Secure-3PAPISID");
+        (await browser.CookieManager.GetCookiesAsync(MusicUrl.Site)).Any(cookie => cookie.Name is "SAPISID" or "__Secure-3PAPISID");
 
     private static Task<AccountSession?> ReadPageAsync(WebView2 webView) => WebViewJson.ExecuteAsync<AccountSession>(webView, """
         (() => {

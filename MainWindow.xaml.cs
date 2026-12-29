@@ -36,6 +36,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, bool> songLikes = [];
     private readonly Dictionary<string, bool> savedSongs = [];
     private string savedSongVideoId = "";
+    private (string VideoId, Task Load) songStateLoad = ("", Task.CompletedTask);
     private string loadingUrl = "";
     private bool isQueueShuffled;
     private bool isAccountPageReloading;
@@ -43,8 +44,8 @@ public sealed partial class MainWindow : Window
     // Moves are sent one after the other, because each one counts on the order the last one left.
     private Task playlistMoves = Task.CompletedTask;
     private readonly Dictionary<string, List<string>> localTrackOrders = new(StringComparer.OrdinalIgnoreCase);
-    private string settingsReturnSection = "home";
-    private string settingsReturnUrl = "https://music.youtube.com/";
+    private string settingsReturnSection = PageKind.Home;
+    private string settingsReturnUrl = MusicUrl.Home;
     private LoginWindow? loginWindow;
     private readonly PlayerBarController playerBarController = new();
     private DiscordService? discordService;
@@ -68,13 +69,13 @@ public sealed partial class MainWindow : Window
     private bool isLoginVisible;
     private bool isPlayerPageVisible;
     private bool isThemeRevealAnimating;
-    private string currentSection = "home";
-    private string currentUrl = "https://music.youtube.com/";
-    private string libraryTab = "playlists";
-    private string searchTab = "all";
-    private string profileTab = NativePageRenderer.AllTab;
-    private string playerReturnSection = "home";
-    private string playerReturnUrl = "https://music.youtube.com/";
+    private string currentSection = PageKind.Home;
+    private string currentUrl = MusicUrl.Home;
+    private string libraryTab = PageTab.Playlists;
+    private string searchTab = PageTab.All;
+    private string profileTab = PageTab.All;
+    private string playerReturnSection = PageKind.Home;
+    private string playerReturnUrl = MusicUrl.Home;
     private NowPlaying? lastNowPlaying;
     private IntPtr subclassId = 1;
     private CatalogPage? currentPage;
@@ -189,6 +190,7 @@ public sealed partial class MainWindow : Window
         NativePageScrollViewer.ViewChanged += OnPageViewChanged;
         NativePageContent.ContextRequested += OnCardContextRequested;
         QueueHost.ContextRequested += OnCardContextRequested;
+        CardFlyout.OpenChanged += OnCardOpenChanged;
         trackReorderController.Attach(QueueScrollViewer);
         trackReorderController.PreviewHost = DragPreviewLayer;
         trackReorderController.GetBrush = GetThemeBrush;
@@ -361,7 +363,7 @@ public sealed partial class MainWindow : Window
         StartTimers();
         isWebViewReady = true;
         await RefreshAccountAsync();
-        await OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: false);
+        await OpenNativePageAsync(PageKind.Home, MusicUrl.Home, pushHistory: false);
         if (leafUrlForStart is { } leafUrl)
         {
             leafUrlForStart = null;
@@ -495,7 +497,6 @@ public sealed partial class MainWindow : Window
         }
         lastNowPlaying = nowPlaying;
         lastPlayedStore.Track(nowPlaying);
-        RefreshMediaIdButton();
         RefreshPlaylistIcon();
         UpdatePlayerUi(nowPlaying);
         await UpdateDiscordPresenceIfChangedAsync(nowPlaying);
@@ -590,7 +591,7 @@ public sealed partial class MainWindow : Window
     {
         // Not paused means play was already pressed and the song is on its way.
         if (!song.IsPaused) return;
-        var href = "https://music.youtube.com/watch?v=" + song.VideoId;
+        var href = MusicUrl.Watch + song.VideoId;
         ApplyOptimisticNowPlaying(href, song.Title, song.Channel, thumbnailUrl: null, song.IsVideo);
         await WaitForPlayerAsync();
         if (songToResume != song) return;
@@ -617,6 +618,7 @@ public sealed partial class MainWindow : Window
         PlayerChannel.Text = nowPlaying.Channel ?? string.Empty;
         PlayerPageTitle.Text = PlayerTitle.Text;
         PlayerPageChannel.Text = PlayerChannel.Text;
+        ShowArtists();
         PlayPauseIcon.Icon = nowPlaying.IsPaused ? "play" : "pause";
         LikeIcon.Opacity = 1;
         LikeIcon.BrushKey = SwitchBrushKey(IsSongLiked(nowPlaying));
@@ -669,9 +671,8 @@ public sealed partial class MainWindow : Window
                 queueLocallyReordered = false;
         }
         currentUrl = url;
-        RefreshMediaIdButton();
-        if (string.Equals(section, "search", StringComparison.OrdinalIgnoreCase) && pushHistory)
-            searchTab = "all";
+        if (string.Equals(section, PageKind.Search, StringComparison.OrdinalIgnoreCase) && pushHistory)
+            searchTab = PageTab.All;
         isPlayerPageVisible = false;
         lastAppliedVideoSurface = null;
         isVideoSurfaceReady = false;
@@ -738,7 +739,7 @@ public sealed partial class MainWindow : Window
     // True when a click on this page would only load and draw the same again. A search can still change its tab.
     private bool IsPageOpen(string section, string url)
     {
-        if (section == "search" || section != currentSection || !string.Equals(url, currentUrl, StringComparison.OrdinalIgnoreCase)) return false;
+        if (section == PageKind.Search || section != currentSection || !string.Equals(url, currentUrl, StringComparison.OrdinalIgnoreCase)) return false;
         if (isPlayerPageVisible || isLoginVisible || SettingsOverlay.Visibility == Visibility.Visible) return false;
         if (loadingUrl == url) return true;
         // Another saved copy is a newer one.
@@ -767,7 +768,7 @@ public sealed partial class MainWindow : Window
         if (!CatalogPageContentMatches(currentPage, page))
         {
             // YouTube mixes these two anew for every request. The new mix waits until the page is opened the next time.
-            if (currentSection is "home" or "explore") return;
+            if (currentSection is PageKind.Home or PageKind.Explore) return;
             await RedrawPageAsync(page);
         }
         // The saved page can be days old, and YouTube may no longer accept its key for the next part.
@@ -801,7 +802,7 @@ public sealed partial class MainWindow : Window
 
     // The library, a search or a playlist with a name can really have nothing in it. Any other empty page is a mistake.
     private static bool CanBeEmpty(CatalogPage page) =>
-        page.Kind is "library" or "search" || (page.Kind == "detail" && page.Title is not ("" or "detail"));
+        page.Kind is PageKind.Library or PageKind.Search || (page.Kind == PageKind.Detail && page.Title is not ("" or PageKind.Detail));
 
     // Without an exception YouTube did answer, but the app found nothing in the answer.
     private void ShowFailure(Exception? exception)
@@ -858,7 +859,7 @@ public sealed partial class MainWindow : Window
             ApplyLocalTrackOrder(page, currentPage.Tracks);
         var generation = pageLoadGeneration;
         currentPage = page;
-        if (page.Kind == "home")
+        if (page.Kind == PageKind.Home)
         {
             if (string.IsNullOrWhiteSpace(page.AvatarUrl)) page.AvatarUrl = account.AvatarUrl;
             page.BannerUrl = account.BannerUrl.Length > 0 ? account.BannerUrl : page.BannerUrl;
@@ -867,20 +868,20 @@ public sealed partial class MainWindow : Window
                 page.HomePlaylists = savedLibrary.Playlists;
             else if (page.HomePlaylists.Count == 0)
                 page.HomePlaylists = page.Shelves.SelectMany(shelf => shelf.Cards).Where(card =>
-                    card.MediaKind == "playlist"
+                    card.MediaKind == CardKind.Playlist
                     || (card.Href ?? "").Contains("playlist", StringComparison.OrdinalIgnoreCase)
                     || (card.Href ?? "").Contains("/browse/VL", StringComparison.OrdinalIgnoreCase)).Take(8).ToList();
         }
-        var isOwnPage = IsLoggedIn && page.Kind == "profile" && account.IsOwnPage(page.Href);
+        var isOwnPage = IsLoggedIn && page.Kind == PageKind.Profile && account.IsOwnPage(page.Href);
         if (isOwnPage)
         {
-            if (page.Title is "" or "profile") page.Title = account.Name;
+            if (page.Title is "" or PageKind.Profile) page.Title = account.Name;
             if (page.Subtitle.Length == 0) page.Subtitle = account.Handle;
             if (page.AvatarUrl.Length == 0) page.AvatarUrl = account.AvatarUrl;
         }
         ApplySavedTrackOrder(page);
         PageStatusText.Visibility = Visibility.Collapsed;
-        if (page.Kind is not "detail" and not "album" and not "playlist")
+        if (page.Kind is not PageKind.Detail and not PageKind.Album and not PageKind.Playlist)
             await WaitForFirstImagesAsync(page);
         if (animate)
             await MotionHelper.SlidePageOutAsync(PageHost);
@@ -904,6 +905,7 @@ public sealed partial class MainWindow : Window
             {
                 PlaylistSaveHandler = OnPlaylistSaveClicked,
                 PlaylistDeleteHandler = OnPlaylistDeleteClicked,
+                PlaylistLinkHandler = OnPlaylistLinkClicked,
                 SubscribeHandler = isOwnPage ? null : OnProfileSubscribeClicked,
                 ProfileTabHandler = OnProfileTabClicked,
                 PlaylistDragBinder = EnablePlaylistDrag,
@@ -915,9 +917,9 @@ public sealed partial class MainWindow : Window
                 ChannelPictureOpacity = settingsService.Settings.Home.ChannelPictureOpacity,
                 EmptyText = settingsService.Settings.Home.EmptyText,
                 FontFamily = settingsService.Settings.Window.FontFamily,
-                HomeGreeting = page.Kind == "home" && account.Name.Length > 0
+                HomeGreeting = page.Kind == PageKind.Home && account.Name.Length > 0
                     ? (settingsService.Settings.Home.GreetingTemplate ?? "haii {user} (´꒳`)").Replace("{user}", account.Name)
-                    : (page.Kind == "home" && !string.IsNullOrWhiteSpace(page.AccountName)
+                    : (page.Kind == PageKind.Home && !string.IsNullOrWhiteSpace(page.AccountName)
                         ? (settingsService.Settings.Home.GreetingTemplate ?? "haii {user} (´꒳`)").Replace("{user}", page.AccountName)
                         : null),
                 ShowHomePlaylists = settingsService.Settings.Home.ShowHomePlaylists,
@@ -963,7 +965,7 @@ public sealed partial class MainWindow : Window
         var urls = nativePageRenderer.FirstVisibleImageUrls(page).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
         if (urls.Count == 0) return;
         var loads = urls.Select(url => ImageCache.GetExactAsync(ImageFallbackHelper.LowResUrl(url), DispatcherQueue, ImageCache.SizeFor(HomeShelfRenderer.CardArtSize))).ToArray();
-        if (string.Equals(page.Kind, "search", StringComparison.OrdinalIgnoreCase)) return;
+        if (string.Equals(page.Kind, PageKind.Search, StringComparison.OrdinalIgnoreCase)) return;
         await Task.WhenAny(Task.WhenAll(loads), Task.Delay(900));
     }
 
@@ -972,17 +974,17 @@ public sealed partial class MainWindow : Window
         if (trackReorderController.ConsumeIgnoredClick() || RowDrag.IsDragging)
             return;
         if (sender is not Button { Tag: HomeShelfRenderer.HomeCardVisual visual } button) return;
-        if (visual.Card.MediaKind == HomeCard.NewPlaylistKind) ShowNewPlaylistFlyout(button);
-        else if (visual.Card.MediaKind == HomeCard.ShuffleKind) await ShuffleLibraryAsync();
+        if (visual.Card.MediaKind == CardKind.NewPlaylist) ShowNewPlaylistFlyout(button);
+        else if (visual.Card.MediaKind == CardKind.Shuffle) await ShuffleLibraryAsync();
         else
-            await OpenCardAsync(visual.Card.Href, visual.Card.Title, visual.Card.Subtitle, visual.Card.ThumbnailUrl, visual.Card.MediaKind == "video");
+            await OpenCardAsync(visual.Card.Href, visual.Card.Title, visual.Card.Subtitle, visual.Card.ThumbnailUrl, visual.Card.MediaKind == CardKind.Video);
     }
 
     private async void OnAuthorTapped(object sender, TappedRoutedEventArgs e)
     {
         e.Handled = true;
         if (sender is TextBlock { Tag: string channelHref } && !string.IsNullOrWhiteSpace(channelHref))
-            await OpenNativePageAsync("profile", channelHref, pushHistory: true);
+            await OpenNativePageAsync(PageKind.Profile, channelHref, pushHistory: true);
     }
 
     private async void OnNativeTrackClicked(object sender, RoutedEventArgs e)
@@ -995,7 +997,7 @@ public sealed partial class MainWindow : Window
             await OpenCardAsync(track.Href, track.Title, track.Subtitle, track.ThumbnailUrl, isVideo: null, fromQueue: fromQueue, fromPlaylist: !fromQueue && IsPlaylistPageTrack(track));
         }
         else if (sender is Button { Tag: HomeShelfRenderer.HomeCardVisual visual })
-            await OpenCardAsync(visual.Card.Href, visual.Card.Title, visual.Card.Subtitle, visual.Card.ThumbnailUrl, visual.Card.MediaKind == "video");
+            await OpenCardAsync(visual.Card.Href, visual.Card.Title, visual.Card.Subtitle, visual.Card.ThumbnailUrl, visual.Card.MediaKind == CardKind.Video);
     }
 
     private async Task OpenCardAsync(string href, string? title = null, string? channel = null, string? thumbnailUrl = null, bool? isVideo = null, bool fromQueue = false, bool fromPlaylist = false)
@@ -1047,7 +1049,7 @@ public sealed partial class MainWindow : Window
     // Plays the songs of the library page in a random order. Songs that are not loaded yet join the queue later.
     private async Task ShuffleLibraryAsync()
     {
-        if (currentPage is not { Kind: "library" } page) return;
+        if (currentPage is not { Kind: PageKind.Library } page) return;
         var tracks = InnerTubeParser.ToTracks(page.Shelves.SelectMany(shelf => shelf.Cards)).ToArray();
         if (tracks.Length == 0) return;
         Random.Shared.Shuffle(tracks);
@@ -1116,7 +1118,7 @@ public sealed partial class MainWindow : Window
     private void LoadMoreNearPageEnd()
     {
         if (currentPage is not { NextToken.Length: > 0 } page || NativePageScrollViewer.Visibility != Visibility.Visible) return;
-        if (page.Kind == "profile" && profileTab != NativePageRenderer.VideosTab) return;
+        if (page.Kind == PageKind.Profile && profileTab != PageTab.Videos) return;
         if (NativePageScrollViewer.ScrollableHeight - NativePageScrollViewer.VerticalOffset < LoadMoreBeforePageEnd)
             _ = LoadMoreAsync(page.NextToken);
     }
@@ -1135,7 +1137,7 @@ public sealed partial class MainWindow : Window
         CatalogMore more;
         try
         {
-            var isUploads = currentPage is { Kind: "profile" } channel && channel.NextToken == token;
+            var isUploads = currentPage is { Kind: PageKind.Profile } channel && channel.NextToken == token;
             more = isUploads ? await innerTubeCatalog.LoadMoreUploadsAsync(token) : await innerTubeCatalog.LoadMoreAsync(token);
         }
         catch (Exception exception) when (IsLoadFailure(exception))
@@ -1160,13 +1162,13 @@ public sealed partial class MainWindow : Window
     private void AddPart(CatalogPage page, CatalogMore more)
     {
         page.NextToken = more.NextToken;
-        if (page.Kind == "profile")
+        if (page.Kind == PageKind.Profile)
         {
             page.Uploads.AddRange(more.Cards);
             // Another tab can be open by now.
-            if (profileTab == NativePageRenderer.VideosTab) nativePageRenderer.AppendCards(NativePageContent, more.Cards, CreateNativeCard);
+            if (profileTab == PageTab.Videos) nativePageRenderer.AppendCards(NativePageContent, more.Cards, CreateNativeCard);
         }
-        else if (page.Kind == "library")
+        else if (page.Kind == PageKind.Library)
         {
             if (page.Shelves.LastOrDefault() is not { } shelf) return;
             shelf.Cards.AddRange(more.Cards);
@@ -1229,7 +1231,7 @@ public sealed partial class MainWindow : Window
             return false;
         activePlaylistId = ResolveCurrentPlaylistId();
         queuePageUrl = currentPage.Href;
-        activePlaylistKey = CacheKeyFor(currentSection == "player" ? playerReturnSection : currentSection, currentPage.Href ?? currentUrl);
+        activePlaylistKey = CacheKeyFor(currentSection == PageKind.Player ? playerReturnSection : currentSection, currentPage.Href ?? currentUrl);
         playlistQueueOwned = true;
         lastQueueTracks.AddRange(currentPage.Tracks.Select(track => WithActivePlaylistId(track)));
         lastQueueSignature = string.Join("|", lastQueueTracks.Select(track => track.Href + track.Title));
@@ -1275,12 +1277,13 @@ public sealed partial class MainWindow : Window
         ChannelHref = track.ChannelHref,
         Duration = track.Duration,
         IsSavedSong = track.IsSavedSong,
+        Artists = track.Artists,
     };
 
     private bool IsActivePlaylistPage()
     {
         if (!playlistQueueOwned || currentPage is null) return false;
-        var section = currentSection == "player" ? playerReturnSection : currentSection;
+        var section = currentSection == PageKind.Player ? playerReturnSection : currentSection;
         var key = CacheKeyFor(section, currentPage.Href ?? currentUrl);
         if (string.Equals(key, activePlaylistKey, StringComparison.OrdinalIgnoreCase)) return true;
         var pageId = YoutubeUrlHelper.ReadPlaylistId(currentPage.Href);
@@ -1346,11 +1349,11 @@ public sealed partial class MainWindow : Window
     {
         if (!isPlayerPageVisible)
         {
-            playerReturnSection = currentSection == "player" ? playerReturnSection : currentSection;
+            playerReturnSection = currentSection == PageKind.Player ? playerReturnSection : currentSection;
             playerReturnUrl = currentUrl;
             history.Push(new NativeRoute { Section = currentSection, Url = currentUrl });
         }
-        currentSection = "player";
+        currentSection = PageKind.Player;
         UpdateRailIcons();
         isLoginVisible = false;
         LoginChrome.Visibility = Visibility.Collapsed;
@@ -1361,6 +1364,7 @@ public sealed partial class MainWindow : Window
         VideoFrame.Visibility = Visibility.Collapsed;
         MotionHelper.Reset(PageHost);
         isPlayerPageVisible = true;
+        ShowArtists();
         lastAppliedVideoSurface = null;
         isVideoSurfaceReady = false;
         playerRevealVideoShown = false;
@@ -1524,7 +1528,7 @@ public sealed partial class MainWindow : Window
         Title = nowPlaying.Title ?? "",
         Subtitle = nowPlaying.Channel ?? "",
         ThumbnailUrl = ResolveNowPlayingThumbnail(nowPlaying),
-        Href = string.IsNullOrWhiteSpace(nowPlaying.VideoId) ? "" : "https://music.youtube.com/watch?v=" + nowPlaying.VideoId,
+        Href = string.IsNullOrWhiteSpace(nowPlaying.VideoId) ? "" : MusicUrl.Watch + nowPlaying.VideoId,
         Duration = nowPlaying.DurationSeconds > 0 ? FormatTime(nowPlaying.DurationSeconds) : "",
     };
 
@@ -1964,8 +1968,8 @@ public sealed partial class MainWindow : Window
     }
 
     private static bool IsPlaylistOrAlbumUrl(string section, string url) =>
-        string.Equals(section, "playlist", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(section, "album", StringComparison.OrdinalIgnoreCase)
+        string.Equals(section, PageKind.Playlist, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(section, PageKind.Album, StringComparison.OrdinalIgnoreCase)
         || (url ?? "").Contains("playlist", StringComparison.OrdinalIgnoreCase)
         || (url ?? "").Contains("/browse/MPR", StringComparison.OrdinalIgnoreCase);
 
@@ -2137,10 +2141,10 @@ public sealed partial class MainWindow : Window
         await LoadAccountAsync();
         if (wasOwnPage)
         {
-            await OpenNativePageAsync("profile", account.PageUrl, pushHistory: false, forceRefresh: true);
+            await OpenNativePageAsync(PageKind.Profile, account.PageUrl, pushHistory: false, forceRefresh: true);
             return;
         }
-        await OpenNativePageAsync(currentSection == "player" ? "home" : currentSection, currentSection == "player" ? "https://music.youtube.com/" : currentUrl, pushHistory: false, forceRefresh: true);
+        await OpenNativePageAsync(currentSection == PageKind.Player ? PageKind.Home : currentSection, currentSection == PageKind.Player ? MusicUrl.Home : currentUrl, pushHistory: false, forceRefresh: true);
     }
 
     private async Task TryFinishLoginAsync()
@@ -2157,7 +2161,7 @@ public sealed partial class MainWindow : Window
         NativePageScrollViewer.Visibility = Visibility.Visible;
         SetWebViewHostMode(WebViewHostMode.Hidden);
         pageCacheService.InvalidateAll();
-        await OpenNativePageAsync(currentSection == "player" ? "home" : currentSection, currentSection == "player" ? "https://music.youtube.com/" : currentUrl, pushHistory: false, forceRefresh: true);
+        await OpenNativePageAsync(currentSection == PageKind.Player ? PageKind.Home : currentSection, currentSection == PageKind.Player ? MusicUrl.Home : currentUrl, pushHistory: false, forceRefresh: true);
     }
 
     private void OnNativeShelfWheel(object sender, PointerRoutedEventArgs e) => pageScroll.ScrollByWheel(e);
@@ -2280,7 +2284,7 @@ public sealed partial class MainWindow : Window
         if (track is not null)
             await OpenCardAsync(track.Href, track.Title, track.Subtitle, track.ThumbnailUrl, fromPlaylist: true);
         else
-            await OpenCardAsync("https://music.youtube.com/watch?v=" + videoId);
+            await OpenCardAsync(MusicUrl.Watch + videoId);
         await CatchUpAsync(link, videoId, generation);
     }
 
@@ -2426,26 +2430,26 @@ public sealed partial class MainWindow : Window
     private void OnLibraryClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(OpenLibraryAsync);
     private void OnSettingsClicked(object sender, RoutedEventArgs e) => _ = LeaveLoginThenAsync(OpenSettingsAsync);
 
-    private Task OpenHomeAsync() => OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: true);
+    private Task OpenHomeAsync() => OpenNativePageAsync(PageKind.Home, MusicUrl.Home, pushHistory: true);
 
-    private Task OpenExploreAsync() => OpenNativePageAsync("explore", ExploreUrl, pushHistory: true);
+    private Task OpenExploreAsync() => OpenNativePageAsync(PageKind.Explore, ExploreUrl, pushHistory: true);
 
     private async Task OpenLibraryAsync()
     {
         if (!await EnsureLoggedInAsync()) return;
-        await OpenNativePageAsync("library", LibraryUrlForTab(libraryTab), pushHistory: true);
+        await OpenNativePageAsync(PageKind.Library, LibraryUrlForTab(libraryTab), pushHistory: true);
     }
 
     private Task OpenSettingsAsync()
     {
         SetWebViewHostMode(WebViewHostMode.Hidden);
-        if (currentSection != "settings")
+        if (currentSection != PageKind.Settings)
         {
-            settingsReturnSection = currentSection == "player" ? playerReturnSection : currentSection;
-            settingsReturnUrl = currentSection == "player" ? playerReturnUrl : currentUrl;
+            settingsReturnSection = currentSection == PageKind.Player ? playerReturnSection : currentSection;
+            settingsReturnUrl = currentSection == PageKind.Player ? playerReturnUrl : currentUrl;
             history.Push(new NativeRoute { Section = settingsReturnSection, Url = settingsReturnUrl });
         }
-        currentSection = "settings";
+        currentSection = PageKind.Settings;
         UpdateRailIcons();
         isPlayerPageVisible = false;
         NativePageScrollViewer.Visibility = Visibility.Collapsed;
@@ -2484,15 +2488,38 @@ public sealed partial class MainWindow : Window
             return;
         }
         await LoadAccountAsync();
-        profileTab = NativePageRenderer.AllTab;
+        profileTab = PageTab.All;
         await LeaveLoginThenAsync(OpenOwnPageAsync);
     }
 
-    private Task OpenOwnPageAsync() => OpenNativePageAsync("profile", account.PageUrl, pushHistory: true);
+    private Task OpenOwnPageAsync() => OpenNativePageAsync(PageKind.Profile, account.PageUrl, pushHistory: true);
 
-    private async void OnChangeChannelClicked(object sender, RoutedEventArgs e) => await ShowLoginAsync(isChangingChannel: true);
+    private void OnChangeChannelClicked(object sender, RoutedEventArgs e)
+    {
+        ConfirmFlyout.Show(ChangeChannelRailButton, "switch channel?", "you can pick another one (´• ω •`)", "switch", settingsService.Settings.Window.FontFamily, SwitchAsync,
+            keepText: "stay", placement: Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Right, isDanger: false);
 
-    private async void OnLogOutClicked(object sender, RoutedEventArgs e)
+        // The question closes at once. It does not wait for the window of the channels.
+        Task<string?> SwitchAsync()
+        {
+            _ = ShowLoginAsync(isChangingChannel: true);
+            return Task.FromResult<string?>(null);
+        }
+    }
+
+    private void OnLogOutClicked(object sender, RoutedEventArgs e)
+    {
+        ConfirmFlyout.Show(LogOutRailButton, "log out?", "you will have to log in again (´;ω;`)", "log out", settingsService.Settings.Window.FontFamily, StartLogOutAsync,
+            keepText: "stay", placement: Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Right);
+
+        Task<string?> StartLogOutAsync()
+        {
+            LogOut();
+            return Task.FromResult<string?>(null);
+        }
+    }
+
+    private async void LogOut()
     {
         if (YoutubeWebView.CoreWebView2 is not { } core) return;
         // First, so the account is not read again from the old page, and the buttons are gone at once.
@@ -2507,26 +2534,14 @@ public sealed partial class MainWindow : Window
         await LeaveLoginThenAsync(ReloadHomeAsync);
     }
 
-    private Task ReloadHomeAsync() => OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: false, forceRefresh: true);
+    private Task ReloadHomeAsync() => OpenNativePageAsync(PageKind.Home, MusicUrl.Home, pushHistory: false, forceRefresh: true);
 
-    private void RefreshMediaIdButton()
+    private void OnShareClicked(object sender, RoutedEventArgs e)
     {
-        var id = MediaIdHelper.ReadDisplayId(currentUrl, lastNowPlaying?.VideoId);
-        MediaIdText.Text = id;
-        MediaIdButton.Visibility = string.IsNullOrWhiteSpace(id) ? Visibility.Collapsed : Visibility.Visible;
+        if (lastNowPlaying?.VideoId is { Length: > 0 } videoId) ShowShareMenu(ShareButton, videoId);
+        else ShowNote(ShareButton, "play a song first");
     }
 
-    private void OnCopyRawUrlClicked(object sender, RoutedEventArgs e) => CopyMediaUrl(false);
-
-    private void OnCopyLeafUrlClicked(object sender, RoutedEventArgs e) => CopyMediaUrl(true);
-
-    private void CopyMediaUrl(bool leaf)
-    {
-        var urls = MediaIdHelper.BuildUrls(MediaIdText.Text);
-        var value = leaf ? urls.LeafUrl : urls.RawUrl;
-        if (string.IsNullOrWhiteSpace(value)) return;
-        CopyText(value);
-    }
     private async void OnCloseLoginClicked(object sender, RoutedEventArgs e) => await CloseLoginAsync();
     private async void OnBackClicked(object sender, RoutedEventArgs e)
     {
@@ -2544,11 +2559,11 @@ public sealed partial class MainWindow : Window
         }
         if (history.Count == 0)
         {
-            await OpenNativePageAsync("home", "https://music.youtube.com/", pushHistory: false);
+            await OpenNativePageAsync(PageKind.Home, MusicUrl.Home, pushHistory: false);
             return;
         }
         var previous = history.Pop();
-        if (previous.Section == "player")
+        if (previous.Section == PageKind.Player)
             await ShowPlayerPageAsync();
         else
             await OpenNativePageAsync(previous.Section, previous.Url, pushHistory: false);
@@ -2569,10 +2584,10 @@ public sealed partial class MainWindow : Window
         if (e.Key != Windows.System.VirtualKey.Enter) return;
         var query = SearchBox.Text?.Trim();
         if (string.IsNullOrWhiteSpace(query)) return;
-        searchTab = "all";
+        searchTab = PageTab.All;
         _ = LeaveLoginThenAsync(OpenSearchAsync);
 
-        Task OpenSearchAsync() => OpenNativePageAsync("search", "https://music.youtube.com/search?q=" + Uri.EscapeDataString(query), pushHistory: true);
+        Task OpenSearchAsync() => OpenNativePageAsync(PageKind.Search, MusicUrl.Search + Uri.EscapeDataString(query), pushHistory: true);
     }
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
@@ -2592,7 +2607,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnPlayerPreviewTapped(object sender, TappedRoutedEventArgs e)
+    private async void OnPlayerPreviewClicked(object sender, RoutedEventArgs e)
     {
         if (isPlayerPageVisible) await HidePlayerPageAsync();
         else await ShowPlayerPageAsync();
@@ -2662,7 +2677,6 @@ public sealed partial class MainWindow : Window
             if (nowPlaying is not null)
             {
                 lastNowPlaying = nowPlaying;
-                RefreshMediaIdButton();
             }
         }
         ApplyPlayerSurfaceMode();
@@ -2758,7 +2772,7 @@ public sealed partial class MainWindow : Window
         page.IsSubscribed = isSubscribed;
         NativePageRenderer.ShowSubscribed(button, isSubscribed);
         pageCacheService.Set(CacheKeyFor(currentSection, page.RequestedHref), page);
-        pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("artists")));
+        pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Artists)));
 
         Task SubscribeAsync() => accountActions.SetSubscribedAsync(page.ChannelId, isSubscribed);
     }
@@ -2775,7 +2789,7 @@ public sealed partial class MainWindow : Window
         catch (Exception exception) when (IsLoadFailure(exception))
         {
             ErrorLog.Write("account action", exception);
-            ShowMenu(button, [MenuNote("youtube did not accept this")]);
+            ShowNote(button, "youtube did not accept this");
             return false;
         }
         finally
@@ -2818,14 +2832,14 @@ public sealed partial class MainWindow : Window
     {
         if (sender is not Button { Tag: string tab }) return;
         libraryTab = tab;
-        await OpenNativePageAsync("library", LibraryUrlForTab(tab), pushHistory: true, forceRefresh: false);
+        await OpenNativePageAsync(PageKind.Library, LibraryUrlForTab(tab), pushHistory: true, forceRefresh: false);
     }
 
     private async void OnSearchTabClicked(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string tab }) return;
         searchTab = tab;
-        await OpenNativePageAsync("search", currentUrl, pushHistory: false);
+        await OpenNativePageAsync(PageKind.Search, currentUrl, pushHistory: false);
     }
 
     private void UpdateInnerTubeDump()
@@ -2838,14 +2852,12 @@ public sealed partial class MainWindow : Window
 
     private static string LibraryUrlForTab(string tab) => tab switch
     {
-        "songs" => "https://music.youtube.com/library/songs",
-        "albums" => "https://music.youtube.com/library/albums",
-        "artists" => "https://music.youtube.com/library/artists",
-        _ => "https://music.youtube.com/library/playlists",
+        PageTab.Songs or PageTab.Albums or PageTab.Artists => MusicUrl.Library + tab,
+        _ => MusicUrl.Library + PageTab.Playlists,
     };
 
     private string CacheKeyFor(string section, string url) =>
-        section + ":v19:" + YoutubeUrlHelper.Normalize(url) + (string.Equals(section, "search", StringComparison.OrdinalIgnoreCase) ? ":" + searchTab : "");
+        section + ":v19:" + YoutubeUrlHelper.Normalize(url) + (string.Equals(section, PageKind.Search, StringComparison.OrdinalIgnoreCase) ? ":" + searchTab : "");
 
     private static string ResolveNowPlayingThumbnail(NowPlaying nowPlaying)
     {
@@ -2865,12 +2877,12 @@ public sealed partial class MainWindow : Window
     private static bool HasContent(CatalogPage page) =>
         page.Shelves.Any(shelf => shelf.Cards.Count > 0)
         || page.Tracks.Count > 0
-        || (string.Equals(page.Kind, "profile", StringComparison.OrdinalIgnoreCase)
+        || (string.Equals(page.Kind, PageKind.Profile, StringComparison.OrdinalIgnoreCase)
             && (!string.IsNullOrWhiteSpace(page.Title) || !string.IsNullOrWhiteSpace(page.AvatarUrl) || !string.IsNullOrWhiteSpace(page.BannerUrl)));
 
     private static bool HasPlayableCards(CatalogPage page)
     {
-        if (page.Kind is not "detail" and not "library" and not "search") return true;
+        if (page.Kind is not PageKind.Detail and not PageKind.Library and not PageKind.Search) return true;
         var hrefs = page.Tracks.Select(track => track.Href).Concat(page.Shelves.SelectMany(shelf => shelf.Cards.Select(card => card.Href)));
         return hrefs.Any(href => YoutubeUrlHelper.IsWatchUrl(href) || (!string.IsNullOrWhiteSpace(href) && href.Contains("v=", StringComparison.OrdinalIgnoreCase)))
             || page.Shelves.Any(shelf => shelf.Cards.Any(card => !YoutubeUrlHelper.IsWatchUrl(card.Href) && !string.IsNullOrWhiteSpace(card.Href)));
@@ -2884,7 +2896,7 @@ public sealed partial class MainWindow : Window
         var channel = lastNowPlaying?.Channel ?? "";
         var match = currentPage?.Tracks.Concat(currentPage.Shelves.SelectMany(shelf => shelf.Cards).Select(card => new CatalogTrack { Title = card.Title, Subtitle = card.Subtitle, ChannelHref = card.ChannelHref })).FirstOrDefault(track => string.Equals(track.Subtitle, channel, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(track.ChannelHref));
         if (!string.IsNullOrWhiteSpace(match?.ChannelHref))
-            await OpenNativePageAsync("profile", match.ChannelHref, pushHistory: true);
+            await OpenNativePageAsync(PageKind.Profile, match.ChannelHref, pushHistory: true);
     }
 
     private async void OnLikeClicked(object sender, RoutedEventArgs e)
@@ -2900,7 +2912,7 @@ public sealed partial class MainWindow : Window
         songLikes[videoId] = isLiked;
         if (lastNowPlaying is { } playing) LikeIcon.BrushKey = SwitchBrushKey(IsSongLiked(playing));
         pageCacheService.InvalidatePlaylist(PlaylistService.LikedMusicId);
-        pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("songs")));
+        pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Songs)));
 
         Task LikeAsync() => accountActions.SetSongLikedAsync(videoId, isLiked);
     }
@@ -2918,12 +2930,12 @@ public sealed partial class MainWindow : Window
         if (!await TryAccountActionAsync(button, SaveAsync)) return;
         if (saving is null)
         {
-            ShowMenu(button, [MenuNote("youtube only saves songs here, not videos")]);
+            ShowNote(button, "youtube only saves songs here, not videos");
             return;
         }
         savedSongs[videoId] = isSaved;
         ShowSongSaved();
-        pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("songs")));
+        pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Songs)));
 
         async Task SaveAsync()
         {
@@ -2950,11 +2962,21 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(SaveSongButton, isSaved ? "remove from library songs" : "save to library songs");
     }
 
-    private async Task LoadSongStateAsync(string videoId)
+    // The save button and the artists both need it for a new song. They share one request.
+    private Task LoadSongStateAsync(string videoId)
+    {
+        if (songStateLoad.VideoId != videoId || songStateLoad.Load.IsCompleted) songStateLoad = (videoId, RequestSongStateAsync(videoId));
+        return songStateLoad.Load;
+    }
+
+    private async Task RequestSongStateAsync(string videoId)
     {
         try
         {
             var state = await innerTubeCatalog.LoadSongStateAsync(videoId);
+            songArtists[videoId] = state.Artists;
+            ShowArtists();
+            if (!IsLoggedIn) return;
             // A click meanwhile knows better. The player knows the likes of the playing song itself.
             if (state.IsLiked is { } isLiked && lastNowPlaying?.VideoId != videoId) songLikes.TryAdd(videoId, isLiked);
             if (savedSongs.TryAdd(videoId, state.Saving?.IsSaved == true)) ShowSongSaved();
@@ -3086,7 +3108,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (account.Name.Length > 0 && currentPage?.Kind == "home" && !isPlayerPageVisible && !isLoginVisible && SettingsOverlay.Visibility != Visibility.Visible)
+        if (account.Name.Length > 0 && currentPage?.Kind == PageKind.Home && !isPlayerPageVisible && !isLoginVisible && SettingsOverlay.Visibility != Visibility.Visible)
             await ShowCatalogPageAsync(currentPage, animate: false);
         var avatarUrl = account.AvatarUrl;
         if (avatarUrl.Length == 0) return;
@@ -3104,7 +3126,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var (page, playlists) = await innerTubeCatalog.LoadLibraryPlaylistsAsync();
-            if (session == innerTubeClient.Session && HasContent(page)) pageCacheService.Set(CacheKeyFor("library", LibraryUrlForTab("playlists")), page);
+            if (session == innerTubeClient.Session && HasContent(page)) pageCacheService.Set(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Playlists)), page);
             return playlists;
         }
         catch (Exception exception) when (IsLoadFailure(exception))
@@ -3118,7 +3140,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var cacheKey = CacheKeyFor("profile", channelUrl);
+            var cacheKey = CacheKeyFor(PageKind.Profile, channelUrl);
             if (pageCacheService.TryGet(cacheKey, out var saved, out var isStale) && !isStale && HasContent(saved)) return saved.BannerUrl;
             var page = await innerTubeCatalog.LoadPageAsync(channelUrl);
             if (HasContent(page)) pageCacheService.Set(cacheKey, page);
@@ -3146,7 +3168,7 @@ public sealed partial class MainWindow : Window
 
     private void UpdateRailIcons()
     {
-        foreach (var (icon, section) in new[] { (HomeRailIcon, "home"), (ExploreRailIcon, "explore"), (LibraryRailIcon, "library"), (SettingsRailIcon, "settings") })
+        foreach (var (icon, section) in new[] { (HomeRailIcon, PageKind.Home), (ExploreRailIcon, PageKind.Explore), (LibraryRailIcon, PageKind.Library), (SettingsRailIcon, PageKind.Settings) })
             icon.BrushKey = currentSection == section ? "LeafAccentBrush" : "LeafButtonBrush";
     }
 
@@ -3667,10 +3689,10 @@ public sealed partial class MainWindow : Window
         settingsService.Save();
         innerTubeCatalog.IsHomeShown = ShowRecommendationsToggle.IsOn;
         // It has other recommendations now.
-        pageCacheService.Invalidate(CacheKeyFor("explore", ExploreUrl));
+        pageCacheService.Invalidate(CacheKeyFor(PageKind.Explore, ExploreUrl));
     }
 
-    private const string ExploreUrl = "https://music.youtube.com/explore";
+    private const string ExploreUrl = MusicUrl.Explore;
 
     private const string HomePictureHint = "the picture at the top of home. the app keeps its own copy, so you can move or delete the file.";
 
@@ -3936,7 +3958,7 @@ public sealed partial class MainWindow : Window
         }
         ErrorLog.Write("playlist move refused, " + refusal, null);
         if (ReferenceEquals(currentPage, page) && NativePageRenderer.FindTrackButton(NativePageContent, moved) is { } button)
-            ShowMenu(button, [MenuNote(refusal.Length > 0 ? refusal.ToLowerInvariant() : "youtube did not save this order")]);
+            ShowNote(button, refusal.Length > 0 ? refusal.ToLowerInvariant() : "youtube did not save this order");
     }
 
     private static CatalogTrack? NextInPlaylist(CatalogPage page, CatalogTrack track) =>
@@ -4002,7 +4024,7 @@ public sealed partial class MainWindow : Window
     {
         if (sender is not Button button) return;
         MotionHelper.HoverLift(button, true);
-        Canvas.SetZIndex(button, 20);
+        // Do not put it above the others with Canvas.SetZIndex. The picture then flashes the first time, and the cards do not touch anyway.
         if (FindPlaylistStack(button) is Grid enteredStack)
             MotionHelper.OpenPlaylistStack(enteredStack, true);
         if (button.Tag is HomeShelfRenderer.HomeCardVisual visual)
@@ -4012,7 +4034,6 @@ public sealed partial class MainWindow : Window
     {
         if (sender is not Button button) return;
         MotionHelper.HoverLift(button, false);
-        Canvas.SetZIndex(button, 0);
         if (FindPlaylistStack(button) is Grid exitedStack)
             MotionHelper.OpenPlaylistStack(exitedStack, false);
         if (button.Tag is HomeShelfRenderer.HomeCardVisual visual)
@@ -4089,10 +4110,13 @@ public sealed partial class MainWindow : Window
         path.Data = new Microsoft.UI.Xaml.Media.PathGeometry { Figures = { figure } };
     }
 
+    private void OnCardOpenChanged() => UpdateVideoCornerOverlay(ContentHost.XamlRoot?.RasterizationScale ?? 1.0);
+
     private void UpdateVideoCornerOverlay(double scale)
     {
         // The overlay is a window of its own, so the droplet cannot cut it. The rounded video stands in for it meanwhile.
-        if (isPlayerRevealAnimating || !ShouldShowWebViewSurface() || VideoFrame.Visibility != Visibility.Visible)
+        // It would also lie on top of an open menu. The border below the video looks the same.
+        if (CardFlyout.IsAnyOpen || isPlayerRevealAnimating || !ShouldShowWebViewSurface() || VideoFrame.Visibility != Visibility.Visible)
         {
             videoCornerOverlay.Hide();
             return;
@@ -4135,7 +4159,7 @@ public sealed partial class MainWindow : Window
 
     private void AttachRailMotion()
     {
-        foreach (var button in new[] { HomeRailButton, ExploreRailButton, LibraryRailButton, AccountRailButton, SettingsRailButton, ChangeChannelRailButton, LogOutRailButton, UpdateButton })
+        foreach (var button in new[] { HomeRailButton, ExploreRailButton, LibraryRailButton, AccountRailButton, SettingsRailButton, ChangeChannelRailButton, LogOutRailButton, UpdateButton, PlayerPreviewButton })
             MotionHelper.LiftOnHover(button, railCleanup);
     }
 

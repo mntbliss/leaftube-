@@ -22,8 +22,8 @@ internal sealed class InnerTubeClient
             Timeout = TimeSpan.FromSeconds(20),
         };
         http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:88.0) Gecko/20100101 Firefox/88.0");
-        http.DefaultRequestHeaders.TryAddWithoutValidation("Origin", "https://music.youtube.com");
-        http.DefaultRequestHeaders.Referrer = new Uri("https://music.youtube.com/");
+        http.DefaultRequestHeaders.TryAddWithoutValidation("Origin", MusicUrl.Site);
+        http.DefaultRequestHeaders.Referrer = new Uri(MusicUrl.Home);
     }
 
     // The browser that is signed in, and the account it uses.
@@ -50,12 +50,12 @@ internal sealed class InnerTubeClient
             },
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://music.youtube.com/youtubei/v1/" + endpoint + "?prettyPrint=false")
+        using var request = new HttpRequestMessage(HttpMethod.Post, MusicUrl.Site + "/youtubei/v1/" + endpoint + "?prettyPrint=false")
         {
             Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
         };
         // Read for every request, because Google replaces some of them every few minutes.
-        var cookies = Browser is null ? [] : await Browser.CookieManager.GetCookiesAsync("https://music.youtube.com");
+        var cookies = Browser is null ? [] : await Browser.CookieManager.GetCookiesAsync(MusicUrl.Site);
         if (cookies.Count > 0)
             request.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", cookies.Select(cookie => cookie.Name + "=" + cookie.Value)));
         var sapisid = (cookies.FirstOrDefault(cookie => cookie.Name == "SAPISID") ?? cookies.FirstOrDefault(cookie => cookie.Name == "__Secure-3PAPISID"))?.Value;
@@ -104,7 +104,7 @@ internal sealed class InnerTubeClient
     private static string BuildSapisidHash(string sapisid)
     {
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
-        var hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(timestamp + " " + sapisid + " https://music.youtube.com"))).ToLowerInvariant();
+        var hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(timestamp + " " + sapisid + " " + MusicUrl.Site))).ToLowerInvariant();
         return "SAPISIDHASH " + timestamp + "_" + hash;
     }
 }

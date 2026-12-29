@@ -12,8 +12,9 @@ internal sealed class NativePageActions
     public RoutedEventHandler? SubscribeHandler { get; init; }
     public RoutedEventHandler? ProfileTabHandler { get; init; }
     public RoutedEventHandler? PlaylistDeleteHandler { get; init; }
+    public RoutedEventHandler? PlaylistLinkHandler { get; init; }
     public Action<Button, CatalogTrack>? PlaylistDragBinder { get; init; }
-    public string ProfileTab { get; init; } = NativePageRenderer.AllTab;
+    public string ProfileTab { get; init; } = PageTab.All;
     public string? HomeGreeting { get; init; }
     // A file that home shows instead of the channel banner. Empty shows the banner.
     public string OwnHomePicture { get; init; } = "";
@@ -32,10 +33,8 @@ internal sealed class NativePageActions
 internal sealed class NativePageRenderer
 {
     private const int ChannelPictureWidth = 1920;
-    public const string AllTab = "all";
-    public const string VideosTab = "videos";
     // Two of them are on each side of the avatar.
-    private static readonly string[] ProfileTabs = [AllTab, VideosTab, "playlists", "albums"];
+    private static readonly string[] ProfileTabs = [PageTab.All, PageTab.Videos, PageTab.Playlists, PageTab.Albums];
     private const double ProfileTabWidth = 92;
     private const double ProfileTabHeight = 34;
     private const double ProfileTabSpacing = 8;
@@ -113,8 +112,8 @@ internal sealed class NativePageRenderer
         Action<string> copy)
     {
         ClearPage(host);
-        if (section == "library") host.Children.Add(CreateLibraryTabs(libraryTab, getBrush, libraryTabHandler));
-        if (section == "search") host.Children.Add(CreateSearchTabs(new CatalogPage(), searchTab, getBrush, searchTabHandler));
+        if (section == PageKind.Library) host.Children.Add(CreateLibraryTabs(libraryTab, getBrush, libraryTabHandler));
+        if (section == PageKind.Search) host.Children.Add(CreateSearchTabs(new CatalogPage(), searchTab, getBrush, searchTabHandler));
         host.Children.Add(PageMessage.CreateFailure(text, report, getBrush, retry, copy, pageCleanup));
     }
 
@@ -127,14 +126,14 @@ internal sealed class NativePageRenderer
         RoutedEventHandler trackClickHandler,
         PointerEventHandler shelfWheelHandler,
         RoutedEventHandler libraryTabHandler,
-        string searchTab = "all",
+        string searchTab = PageTab.All,
         RoutedEventHandler? searchTabHandler = null,
         NativePageActions? actions = null,
         bool animate = true)
     {
         RenderPage(host, page, libraryTab, getBrush, createCard, trackClickHandler, shelfWheelHandler, libraryTabHandler, searchTab, searchTabHandler, actions, animate);
         shelfRenderer.IsOnPicture = false;
-        if (page.Kind is "library" or "search" or "detail" && page.Tracks.Count == 0 && page.Shelves.All(shelf => shelf.Cards.Count == 0))
+        if (page.Kind is PageKind.Library or PageKind.Search or PageKind.Detail && page.Tracks.Count == 0 && page.Shelves.All(shelf => shelf.Cards.Count == 0))
             host.Children.Add(PageMessage.CreateEmpty(actions?.EmptyText ?? "", getBrush));
     }
 
@@ -153,26 +152,26 @@ internal sealed class NativePageRenderer
         bool animate)
     {
         ClearPage(host);
-        var isProfile = page.Kind == "profile" || YoutubeUrlHelper.SectionForUrl(page.Href ?? "") == "profile";
+        var isProfile = page.Kind == PageKind.Profile || YoutubeUrlHelper.SectionForUrl(page.Href ?? "") == PageKind.Profile;
         var bannerUrl = "";
         // Artists have no separate banner. Their picture is one.
         if (isProfile) bannerUrl = page.BannerUrl.Length > 0 ? page.BannerUrl : page.ThumbnailUrl;
-        else if (page.Kind == "home" && actions is { HomePictureOpacity: > 0 })
+        else if (page.Kind == PageKind.Home && actions is { HomePictureOpacity: > 0 })
             bannerUrl = actions.OwnHomePicture.Length > 0 ? actions.OwnHomePicture : actions.HomeGreeting is not null ? page.BannerUrl : "";
         if (bannerUrl.Length > 0 && !isProfile)
         {
             shelfRenderer.IsOnPicture = true;
             getBrush = ForPicture(getBrush);
         }
-        if (page.Kind == "home" && actions is not null && (actions.HomeGreeting is not null || bannerUrl.Length > 0))
+        if (page.Kind == PageKind.Home && actions is not null && (actions.HomeGreeting is not null || bannerUrl.Length > 0))
         {
             // Without an account there is no greeting, but the user's own picture still shows.
             var header = actions.HomeGreeting is null ? new Grid() : CreateHomeHeader(page, actions, getBrush, createCard, shelfWheelHandler);
             host.Children.Add(WithBanner(host, bannerUrl, actions.HomePictureOpacity, header));
         }
-        if (page.Kind == "library")
+        if (page.Kind == PageKind.Library)
             host.Children.Add(CreateLibraryTabs(libraryTab, getBrush, libraryTabHandler));
-        if (page.Kind == "search")
+        if (page.Kind == PageKind.Search)
             host.Children.Add(CreateSearchTabs(page, searchTab, getBrush, searchTabHandler));
 
         if (isProfile)
@@ -187,17 +186,17 @@ internal sealed class NativePageRenderer
             host.Children.Add(header);
             var body = new StackPanel { Spacing = host.Spacing };
             profile = new ProfileView(body, page, getBrush, textBrush, createCard, shelfWheelHandler, picture is not null, actions?.EmptyText ?? "");
-            DrawProfileBody(actions?.ProfileTab ?? AllTab);
+            DrawProfileBody(actions?.ProfileTab ?? PageTab.All);
             host.Children.Add(body);
             return;
         }
 
-        if (page.Kind == "home" && actions is { ShowRecommendations: false }) return;
+        if (page.Kind == PageKind.Home && actions is { ShowRecommendations: false }) return;
 
-        if (page.Kind is "detail" or "player")
+        if (page.Kind is PageKind.Detail or PageKind.Player)
             host.Children.Add(CreateDetailHeader(page, getBrush, actions));
 
-        if (page.Kind == "search")
+        if (page.Kind == PageKind.Search)
         {
             foreach (var shelf in page.Shelves)
             {
@@ -218,7 +217,7 @@ internal sealed class NativePageRenderer
             host.Children.Add(CreateCubeGrid(ToCards(page.Tracks), createCard));
         }
 
-        if (page.Kind == "library")
+        if (page.Kind == PageKind.Library)
         {
             foreach (var shelf in page.Shelves)
             {
@@ -231,7 +230,7 @@ internal sealed class NativePageRenderer
             return;
         }
 
-        if (page.Shelves.Count > 0 && (page.Kind is not "detail" || page.Tracks.Count == 0))
+        if (page.Shelves.Count > 0 && (page.Kind is not PageKind.Detail || page.Tracks.Count == 0))
         {
             var shelvesHost = new StackPanel { Spacing = HomeShelfRenderer.TitleSpacing };
             shelfRenderer.Render(
@@ -288,12 +287,12 @@ internal sealed class NativePageRenderer
         PointerEventHandler shelfWheelHandler,
         string profileTab)
     {
-        var showPlaylists = string.Equals(profileTab, "playlists", StringComparison.OrdinalIgnoreCase);
+        var showPlaylists = string.Equals(profileTab, PageTab.Playlists, StringComparison.OrdinalIgnoreCase);
         if (showPlaylists)
         {
             var playlistShelves = page.Shelves.Where(IsPlaylistShelf).ToList();
             var playlistCards = page.Shelves.SelectMany(shelf => shelf.Cards).Where(card =>
-                string.Equals(card.MediaKind, "playlist", StringComparison.OrdinalIgnoreCase)
+                string.Equals(card.MediaKind, CardKind.Playlist, StringComparison.OrdinalIgnoreCase)
                 || (card.Href ?? "").Contains("playlist", StringComparison.OrdinalIgnoreCase)).ToList();
             if (playlistShelves.Count > 0)
             {
@@ -308,7 +307,7 @@ internal sealed class NativePageRenderer
             return;
         }
 
-        if (profileTab == "albums")
+        if (profileTab == PageTab.Albums)
         {
             var albumShelves = page.Shelves.Where(IsAlbumShelf).ToList();
             if (albumShelves.Count == 0) return;
@@ -320,7 +319,7 @@ internal sealed class NativePageRenderer
 
         // Without the list from youtube.com, the few videos that YouTube Music shows are better than none.
         var videos = page.Uploads.Count > 0 ? page.Uploads : page.Shelves.Where(IsVideoShelf).SelectMany(shelf => shelf.Cards).ToList();
-        if (profileTab == VideosTab)
+        if (profileTab == PageTab.Videos)
         {
             if (videos.Count == 0) return;
             var grid = CreateCubeGrid(videos, createCard);
@@ -350,7 +349,7 @@ internal sealed class NativePageRenderer
         else if (page.Tracks.Count == 0)
         {
             var leftover = page.Shelves.SelectMany(shelf => shelf.Cards).Where(card =>
-                card.MediaKind is not ("playlist" or "album")).ToList();
+                card.MediaKind is not (CardKind.Playlist or CardKind.Album)).ToList();
             if (leftover.Count > 0)
                 host.Children.Add(CreateCubeGrid(leftover, createCard));
         }
@@ -377,13 +376,13 @@ internal sealed class NativePageRenderer
 
     // Also singles and EPs.
     private static bool IsAlbumShelf(HomeShelf shelf) =>
-        shelf.Cards.Count > 0 && !IsPlaylistShelf(shelf) && shelf.Cards.All(card => HomeShelfRenderer.ResolveMediaKind(card) == "album");
+        shelf.Cards.Count > 0 && !IsPlaylistShelf(shelf) && shelf.Cards.All(card => HomeShelfRenderer.ResolveMediaKind(card) == CardKind.Album);
 
     private static bool IsPlaylistShelf(HomeShelf shelf)
     {
         if ((shelf.Title ?? "").Contains("playlist", StringComparison.OrdinalIgnoreCase)) return true;
         return shelf.Cards.Count > 0 && shelf.Cards.All(card =>
-            string.Equals(card.MediaKind, "playlist", StringComparison.OrdinalIgnoreCase)
+            string.Equals(card.MediaKind, CardKind.Playlist, StringComparison.OrdinalIgnoreCase)
             || (card.Href ?? "").Contains("playlist", StringComparison.OrdinalIgnoreCase)
             || (card.Href ?? "").Contains("/browse/VL", StringComparison.OrdinalIgnoreCase));
     }
@@ -527,18 +526,18 @@ internal sealed class NativePageRenderer
 
     private UIElement CreateSearchTabs(CatalogPage page, string searchTab, Func<string, Brush> getBrush, RoutedEventHandler? searchTabHandler)
     {
-        var titles = new List<string> { "all" };
+        var titles = new List<string> { PageTab.All };
         foreach (var tab in page.Tabs)
         {
             if (!string.IsNullOrWhiteSpace(tab.Title) && !titles.Contains(tab.Title, StringComparer.OrdinalIgnoreCase))
                 titles.Add(tab.Title);
         }
         if (titles.Count == 1)
-            titles.AddRange(["songs", "videos", "albums", "artists", "playlists", "profiles"]);
+            titles.AddRange([PageTab.Songs, PageTab.Videos, PageTab.Albums, PageTab.Artists, PageTab.Playlists, "profiles"]);
 
-        var selected = string.IsNullOrWhiteSpace(searchTab) ? "all" : searchTab;
+        var selected = string.IsNullOrWhiteSpace(searchTab) ? PageTab.All : searchTab;
         var selectedFromPage = page.Tabs.FirstOrDefault(tab => tab.Selected)?.Title;
-        if (!string.IsNullOrWhiteSpace(selectedFromPage) && string.Equals(selected, "all", StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(selectedFromPage) && string.Equals(selected, PageTab.All, StringComparison.OrdinalIgnoreCase))
             selected = selectedFromPage;
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -580,7 +579,7 @@ internal sealed class NativePageRenderer
     private StackPanel CreateLibraryTabs(string libraryTab, Func<string, Brush> getBrush, RoutedEventHandler libraryTabHandler)
     {
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
-        foreach (var tab in new[] { "playlists", "songs", "albums", "artists" })
+        foreach (var tab in new[] { PageTab.Playlists, PageTab.Songs, PageTab.Albums, PageTab.Artists })
         {
             var button = new Button
             {
@@ -701,7 +700,7 @@ internal sealed class NativePageRenderer
         if (actions?.SubscribeHandler is not null)
             avatarHost.Children.Add(CreateFollowBadge(page.IsSubscribed, getBrush, actions.SubscribeHandler));
         var about = CreateProfileAbout(page, avatarSize);
-        var openTab = actions?.ProfileTab ?? AllTab;
+        var openTab = actions?.ProfileTab ?? PageTab.All;
         var tabs = CreateProfileTabs(openTab, avatarSize, getBrush, actions?.ProfileTabHandler);
         tabs.VerticalAlignment = VerticalAlignment.Top;
 
@@ -983,39 +982,16 @@ internal sealed class NativePageRenderer
             TextWrapping = TextWrapping.Wrap,
         });
 
-        if (HomeShelfRenderer.IsStackedPage(page) && !page.IsOwnPlaylist)
+        if (!isLikedMusic && HomeShelfRenderer.IsStackedPage(page))
         {
-            var actionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
-            var save = new Button
-            {
-                Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-                Width = 38,
-                Height = 38,
-                Content = new leaftube.LeafIcon
-                {
-                    Icon = "bookmark",
-                    IconSize = 18,
-                    BrushKey = page.IsSaved ? "LeafAccentBrush" : "LeafButtonInactiveBrush",
-                },
-            };
-            ToolTipService.SetToolTip(save, page.IsSaved ? "saved" : "save");
-            if (actions?.PlaylistSaveHandler is not null)
-                pageCleanup.Click(save, actions.PlaylistSaveHandler);
-            actionsRow.Children.Add(save);
+            // The hover color of the first button starts left of the text, so its icon is in line with it.
+            var actionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(-10, 4, 0, 0) };
+            if (!page.IsOwnPlaylist)
+                actionsRow.Children.Add(CreateHeaderButton("bookmark", page.IsSaved ? "LeafAccentBrush" : "LeafButtonInactiveBrush", page.IsSaved ? "saved" : "save", actions?.PlaylistSaveHandler));
+            actionsRow.Children.Add(CreateHeaderButton("link", "LeafButtonBrush", "share", actions?.PlaylistLinkHandler));
+            if (page.IsOwnPlaylist)
+                actionsRow.Children.Add(CreateHeaderButton("close", "LeafDangerBrush", "delete playlist", actions?.PlaylistDeleteHandler));
             text.Children.Add(actionsRow);
-        }
-        else if (page.IsOwnPlaylist && !isLikedMusic && actions?.PlaylistDeleteHandler is { } deleteHandler)
-        {
-            var delete = new Button
-            {
-                Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(-10, 4, 0, 0),
-                Content = new leaftube.LeafIcon { Icon = "close", IconSize = 14, BrushKey = "LeafDangerBrush" },
-            };
-            ToolTipService.SetToolTip(delete, "delete playlist");
-            pageCleanup.Click(delete, deleteHandler);
-            text.Children.Add(delete);
         }
 
         var header = new Grid { ColumnSpacing = 18, Margin = new Thickness(0, 4, 12, 18) };
@@ -1026,6 +1002,18 @@ internal sealed class NativePageRenderer
         header.Children.Add(text);
         MotionHelper.DropIn(header, 20);
         return header;
+    }
+
+    private Button CreateHeaderButton(string icon, string brushKey, string tooltip, RoutedEventHandler? clicked)
+    {
+        var button = new Button
+        {
+            Style = (Style)Application.Current.Resources["LeafIconButtonStyle"],
+            Content = new leaftube.LeafIcon { Icon = icon, IconSize = icon == "close" ? 14 : 18, BrushKey = brushKey },
+        };
+        ToolTipService.SetToolTip(button, tooltip);
+        if (clicked is not null) pageCleanup.Click(button, clicked);
+        return button;
     }
 
     private static void OnStackEntered(object sender, PointerRoutedEventArgs e) => MotionHelper.OpenPlaylistStack((Grid)sender, true);

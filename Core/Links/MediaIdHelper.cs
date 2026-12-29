@@ -4,20 +4,14 @@ namespace leaftube.Core.Links;
 
 internal static class MediaIdHelper
 {
-    public static string ReadDisplayId(string? pageUrl, string? videoId)
-    {
-        var pageId = ReadIdFromUrl(pageUrl);
-        if (!string.IsNullOrWhiteSpace(pageId))
-            return pageId;
-        return string.IsNullOrWhiteSpace(videoId) ? "" : videoId.Trim();
-    }
+    private const int VideoIdLength = 11;
 
     public static string ReadIdFromUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return "";
         try
         {
-            var uri = url.Contains("://", StringComparison.Ordinal) ? new Uri(url) : new Uri(new Uri("https://music.youtube.com"), url);
+            var uri = url.Contains("://", StringComparison.Ordinal) ? new Uri(url) : new Uri(new Uri(MusicUrl.Site), url);
             var videoId = YoutubeUrlHelper.GetQueryValue(uri.Query, "v");
             if (!string.IsNullOrWhiteSpace(videoId)) return videoId;
             var listId = YoutubeUrlHelper.GetQueryValue(uri.Query, "list");
@@ -68,13 +62,15 @@ internal static class MediaIdHelper
         if (!Regex.IsMatch(id, "^[a-zA-Z0-9_-]{4,}$")) return ("", "");
 
         if (IsPlaylistId(id))
-            return ($"https://music.youtube.com/playlist?list={id}", $"leaf:///playlist/{id}");
+            return (MusicUrl.Playlist + id, $"leaf:///playlist/{id}");
 
-        return ($"https://music.youtube.com/watch?v={id}", $"leaf:///{id}");
+        return (MusicUrl.Watch + id, $"leaf:///{id}");
     }
 
     public static bool IsPlaylistId(string id)
     {
+        // Some videos start with the same letters, but their ids are shorter.
+        if (id.Length <= VideoIdLength) return false;
         return id.StartsWith("PL", StringComparison.OrdinalIgnoreCase)
             || id.StartsWith("OL", StringComparison.OrdinalIgnoreCase)
             || id.StartsWith("RD", StringComparison.OrdinalIgnoreCase)

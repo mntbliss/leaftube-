@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         UnsubscribeTimers();
         UnsubscribeWindow();
         nativePageRenderer.Close(NativePageContent);
-        foreach (var cleanup in new[] { railCleanup, queueCleanup, pluginListCleanup, lookListsCleanup, acrylicListCleanup, handleListCleanup })
+        foreach (var cleanup in new[] { railCleanup, queueCleanup, pluginListCleanup, lookListsCleanup, acrylicListCleanup, handleListCleanup, artistCleanup })
             cleanup.Run();
         pageScroll.Dispose();
         queueScroll.Dispose();
@@ -57,6 +57,7 @@ public sealed partial class MainWindow
         NativePageScrollViewer.ViewChanged -= OnPageViewChanged;
         NativePageContent.ContextRequested -= OnCardContextRequested;
         QueueHost.ContextRequested -= OnCardContextRequested;
+        CardFlyout.OpenChanged -= OnCardOpenChanged;
         YoutubeWebView.Loaded -= OnWebViewLoaded;
         ContentHost.SizeChanged -= OnVideoAreaSizeChanged;
         VideoFrame.SizeChanged -= OnVideoAreaSizeChanged;

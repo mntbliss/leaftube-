@@ -5,7 +5,7 @@ namespace leaftube.Core.Catalog;
 internal sealed class PlaylistOption(string id, string title, bool hasSong)
 {
     public string Id { get; } = id;
-    public string Title { get; } = title;
+    public string Title { get; set; } = title;
     public event Action? HasSongChanged;
 
     public bool HasSong
@@ -62,6 +62,10 @@ internal sealed class PlaylistService(InnerTubeClient client)
     public Task<PlaylistEdit> SetAsync(string playlistId, string videoId, bool include) => EditAsync(playlistId, include
         ? new() { ["action"] = "ACTION_ADD_VIDEO", ["addedVideoId"] = videoId }
         : new() { ["action"] = "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", ["removedVideoId"] = videoId });
+
+    // The answer is a refusal, or null.
+    public async Task<string?> RenameAsync(string playlistId, string title) =>
+        (await EditAsync(playlistId, new() { ["action"] = "ACTION_SET_PLAYLIST_NAME", ["playlistName"] = title })).Refusal;
 
     // Puts a song in front of another one. Without the other one it goes to the end. The answer is a refusal, or null.
     public async Task<string?> MoveAsync(string playlistId, string setVideoId, string beforeSetVideoId)

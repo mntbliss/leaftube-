@@ -94,7 +94,7 @@ public sealed class DiscordRichPresenceSettings
 
 public sealed class YoutubeMusicSettings
 {
-    public string Url { get; set; } = "https://music.youtube.com";
+    public string Url { get; set; } = MusicUrl.Site;
     public bool IsVideosInsteadOfPicture { get; set; } = true;
     public bool IsAutoplayEnabled { get; set; } = true;
     public RepeatMode RepeatMode { get; set; } = RepeatMode.Off;
@@ -133,10 +133,6 @@ public sealed class HomeShelf
 
 public sealed class HomeCard
 {
-    // Two cards in the library do something instead of opening a page.
-    public const string ShuffleKind = "shuffle";
-    public const string NewPlaylistKind = "new-playlist";
-
     public string Title { get; set; } = "";
     public string Subtitle { get; set; } = "";
     public string ThumbnailUrl { get; set; } = "";

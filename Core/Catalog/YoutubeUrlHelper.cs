@@ -28,7 +28,7 @@ internal static class YoutubeUrlHelper
         {
             var uri = url.Contains("://", StringComparison.Ordinal)
                 ? new Uri(url)
-                : new Uri(new Uri("https://music.youtube.com"), url);
+                : new Uri(new Uri(MusicUrl.Site), url);
             var path = uri.AbsolutePath;
             while (path.Contains("/browse/browse/", StringComparison.OrdinalIgnoreCase))
                 path = path.Replace("/browse/browse/", "/browse/", StringComparison.OrdinalIgnoreCase);
@@ -80,7 +80,7 @@ internal static class YoutubeUrlHelper
         if (string.IsNullOrWhiteSpace(href)) return "";
         try
         {
-            var uri = href.Contains("://", StringComparison.Ordinal) ? new Uri(href) : new Uri(new Uri("https://music.youtube.com"), href);
+            var uri = href.Contains("://", StringComparison.Ordinal) ? new Uri(href) : new Uri(new Uri(MusicUrl.Site), href);
             return GetQueryValue(uri.Query, "v");
         }
         catch
@@ -94,7 +94,7 @@ internal static class YoutubeUrlHelper
         if (string.IsNullOrWhiteSpace(href)) return "";
         try
         {
-            var uri = href.Contains("://", StringComparison.Ordinal) ? new Uri(href) : new Uri(new Uri("https://music.youtube.com"), href);
+            var uri = href.Contains("://", StringComparison.Ordinal) ? new Uri(href) : new Uri(new Uri(MusicUrl.Site), href);
             var list = GetQueryValue(uri.Query, "list");
             if (!string.IsNullOrWhiteSpace(list)) return list;
             var path = uri.AbsolutePath;
@@ -120,16 +120,16 @@ internal static class YoutubeUrlHelper
     public static string SharedListUrl(string link)
     {
         var album = GetQueryValue(new Uri(link).Query, "album");
-        if (!string.IsNullOrEmpty(album)) return "https://music.youtube.com/browse/" + album;
+        if (!string.IsNullOrEmpty(album)) return MusicUrl.Browse + album;
         var playlistId = ReadPlaylistId(link);
-        return playlistId.Length > 0 ? CanonicalizeHref("https://music.youtube.com/playlist?list=" + playlistId) : "";
+        return playlistId.Length > 0 ? CanonicalizeHref(MusicUrl.Playlist + playlistId) : "";
     }
 
     // The song's address for friends, with the page it is played from.
     public static string ShareUrl(string videoId, string listUrl)
     {
         if (videoId.Length == 0) return "";
-        var url = "https://music.youtube.com/watch?v=" + videoId;
+        var url = MusicUrl.Watch + videoId;
         var album = listUrl.IndexOf("/browse/MPRE", StringComparison.Ordinal);
         return album < 0 ? WithPlaylistId(url, ReadPlaylistId(listUrl)) : url + "&album=" + listUrl[(album + "/browse/".Length)..].Split('?', '/')[0];
     }
@@ -172,7 +172,7 @@ internal static class YoutubeUrlHelper
             var actual = new Uri(actualUrl);
             var requested = new Uri(requestedUrl, UriKind.RelativeOrAbsolute);
             if (!requested.IsAbsoluteUri)
-                requested = new Uri(new Uri("https://music.youtube.com"), requestedUrl);
+                requested = new Uri(new Uri(MusicUrl.Site), requestedUrl);
 
             var actualPath = NormalizePath(actual.AbsolutePath);
             var requestedPath = NormalizePath(requested.AbsolutePath);
@@ -251,11 +251,11 @@ internal static class YoutubeUrlHelper
     public static bool PageMatchesRequest(string? pageKind, string? pageHref, string requestedUrl)
     {
         var requestedSection = SectionForUrl(requestedUrl);
-        var expectedKind = requestedSection == "player" ? "player" : requestedSection;
+        var expectedKind = requestedSection;
         if (!string.IsNullOrWhiteSpace(pageKind)
             && !string.Equals(pageKind, expectedKind, StringComparison.OrdinalIgnoreCase)
-            && !(expectedKind == "profile" && pageKind is "detail" or "profile")
-            && !(expectedKind == "detail" && pageKind is "detail" or "profile" or "album" or "playlist"))
+            && !(expectedKind == PageKind.Profile && pageKind is PageKind.Detail or PageKind.Profile)
+            && !(expectedKind == PageKind.Detail && pageKind is PageKind.Detail or PageKind.Profile or PageKind.Album or PageKind.Playlist))
             return false;
         if (!string.IsNullOrWhiteSpace(pageHref))
             return UrlMatchesRequest(pageHref, requestedUrl);
@@ -270,17 +270,17 @@ internal static class YoutubeUrlHelper
             var path = new Uri(canonical).AbsolutePath.TrimEnd('/').ToLowerInvariant();
             while (path.Contains("/browse/browse/"))
                 path = path.Replace("/browse/browse/", "/browse/");
-            if (path is "" or "/") return "home";
-            if (path.StartsWith("/explore")) return "explore";
-            if (path.StartsWith("/library")) return "library";
-            if (path.StartsWith("/search")) return "search";
-            if (path.StartsWith("/watch")) return "player";
-            if (path.StartsWith("/channel") || path.StartsWith("/profile") || path.StartsWith("/browse/uc")) return "profile";
-            return "detail";
+            if (path is "" or "/") return PageKind.Home;
+            if (path.StartsWith("/explore")) return PageKind.Explore;
+            if (path.StartsWith("/library")) return PageKind.Library;
+            if (path.StartsWith("/search")) return PageKind.Search;
+            if (path.StartsWith("/watch")) return PageKind.Player;
+            if (path.StartsWith("/channel") || path.StartsWith("/profile") || path.StartsWith("/browse/uc")) return PageKind.Profile;
+            return PageKind.Detail;
         }
         catch
         {
-            return "detail";
+            return PageKind.Detail;
         }
     }
 

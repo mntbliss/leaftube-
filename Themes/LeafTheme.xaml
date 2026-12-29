@@ -5,8 +5,10 @@
     xmlns:local="using:leaftube">
 
     <!-- Colors come from the theme.css of the chosen theme. See UI/Theming/ThemeTokens.cs. -->
-    <!-- The same in every theme: log out. -->
-    <SolidColorBrush x:Key="LeafDangerBrush" Color="#CF4B55" />
+    <!-- Red text and icons, like log out. ThemeService makes the red darker or lighter, so it can be read in every theme. -->
+    <SolidColorBrush x:Key="LeafDangerBrush" />
+    <!-- Behind white text, the same in every theme. -->
+    <SolidColorBrush x:Key="LeafDangerFillBrush" Color="#C23F4A" />
     <SolidColorBrush x:Key="LeafBackgroundBrush" />
     <!-- The window background and its side and player bars. With acrylic they let the blur through. -->
     <SolidColorBrush x:Key="LeafPageBrush" />
@@ -178,6 +180,8 @@
     <SolidColorBrush x:Key="ScrollBarTrackStrokeDisabled" Color="Transparent" />
 
     <CornerRadius x:Key="LeafVideoCornerRadius">28</CornerRadius>
+    <!-- Every button of the app. -->
+    <CornerRadius x:Key="LeafButtonCornerRadius">12</CornerRadius>
 
     <Style x:Key="LeafMenuPresenterStyle" TargetType="MenuFlyoutPresenter">
         <Setter Property="Background" Value="{ThemeResource LeafSurfaceBrush}" />
@@ -193,6 +197,14 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="14" />
         <Setter Property="Padding" Value="14" />
+    </Style>
+
+    <Style x:Key="LeafCardMenuPresenterStyle" TargetType="FlyoutPresenter">
+        <Setter Property="Background" Value="{ThemeResource LeafSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource LeafBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Padding" Value="5" />
     </Style>
 
     <Style x:Key="LeafToggleSwitchStyle" TargetType="ToggleSwitch">
@@ -275,7 +287,7 @@
         <Setter Property="Width" Value="38" />
         <Setter Property="Height" Value="38" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="CornerRadius" Value="{StaticResource LeafButtonCornerRadius}" />
         <Setter Property="UseSystemFocusVisuals" Value="False" />
         <Setter Property="AllowFocusOnInteraction" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
@@ -308,7 +320,7 @@
                             CornerRadius="{TemplateBinding CornerRadius}"
                             Opacity="0" />
                         <ContentPresenter
-                            HorizontalAlignment="Center"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                             VerticalAlignment="Center"
                             Foreground="{TemplateBinding Foreground}" />
                     </Grid>
@@ -319,9 +331,9 @@
 
     <!-- A small card in one color. -->
     <Style x:Key="LeafFilledButtonStyle" TargetType="Button">
-        <Setter Property="Height" Value="30" />
+        <Setter Property="Height" Value="38" />
         <Setter Property="Padding" Value="16,0" />
-        <Setter Property="CornerRadius" Value="15" />
+        <Setter Property="CornerRadius" Value="{StaticResource LeafButtonCornerRadius}" />
         <Setter Property="UseSystemFocusVisuals" Value="False" />
         <Setter Property="AllowFocusOnInteraction" Value="False" />
         <Setter Property="IsTabStop" Value="False" />

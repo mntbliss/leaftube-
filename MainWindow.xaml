@@ -48,35 +48,15 @@
                         Style="{StaticResource LeafSearchBoxStyle}"
                         KeyDown="OnSearchKeyDown"
                         TextChanged="OnSearchTextChanged" />
-                    <local:LeafIcon Icon="search" IconSize="15" BrushKey="LeafButtonInactiveBrush" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" />
+                    <local:LeafIcon Icon="search" IconSize="15" BrushKey="TextControlPlaceholderForeground" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" />
                 </Grid>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" Margin="0,0,8,0">
-                <Button
-                    x:Name="MediaIdButton"
-                    Style="{StaticResource LeafGhostButtonStyle}"
-                    Height="28"
-                    Opacity="0.38"
-                    Visibility="Collapsed"
-                    VerticalAlignment="Center"
-                    ToolTipService.ToolTip="copy">
-                    <TextBlock
-                        x:Name="MediaIdText"
-                        FontSize="12"
-                        Foreground="{ThemeResource LeafTextBrush}"
-                        VerticalAlignment="Center" />
-                    <Button.Flyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem Text="raw url" Click="OnCopyRawUrlClicked" />
-                            <MenuFlyoutItem Text="leaf url" Click="OnCopyLeafUrlClicked" />
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
                 <Border
                     x:Name="UpdateProgress"
                     Height="30"
                     Padding="14,0"
-                    CornerRadius="15"
+                    CornerRadius="{StaticResource LeafButtonCornerRadius}"
                     Background="{ThemeResource LeafSurfaceBrush}"
                     BorderBrush="{ThemeResource LeafAccentBrush}"
                     BorderThickness="1"
@@ -98,6 +78,7 @@
                     Style="{StaticResource LeafFilledButtonStyle}"
                     Background="{ThemeResource LeafAccentBrush}"
                     Content="update"
+                    Height="30"
                     FontSize="13"
                     FontWeight="SemiBold"
                     Visibility="Collapsed"
@@ -107,7 +88,7 @@
                     x:Name="ThemeButton"
                     Style="{StaticResource LeafIconButtonStyle}"
                     AutomationProperties.Name="theme">
-                    <Ellipse Width="16" Height="16" Fill="{ThemeResource LeafAccentBrush}" />
+                    <local:LeafIcon Icon="brush" IconSize="18" BrushKey="LeafAccentBrush" />
                 </Button>
             </StackPanel>
         </Grid>
@@ -248,12 +229,13 @@
                                 <StackPanel Spacing="6" Margin="0,0,0,10">
                                     <TextBlock x:Name="PlayerPageTitle" Text="" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource LeafTextBrush}" TextWrapping="Wrap" />
                                     <TextBlock x:Name="PlayerPageChannel" Text="" Foreground="{ThemeResource LeafMutedTextBrush}" TextWrapping="Wrap" Tapped="OnPlayerChannelTapped" />
+                                    <Grid x:Name="ArtistHost" Margin="-4,0,0,0" />
                                 </StackPanel>
                                 <Border
                                     Grid.Row="1"
                                     x:Name="AutoplayToggle"
                                     Height="38"
-                                    CornerRadius="19"
+                                    CornerRadius="{StaticResource LeafButtonCornerRadius}"
                                     Background="{ThemeResource LeafSurfaceBrush}"
                                     BorderBrush="{ThemeResource LeafBorderBrush}"
                                     BorderThickness="1"
@@ -573,23 +555,45 @@
                     <ColumnDefinition Width="180" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel
-                    Orientation="Horizontal"
-                    Spacing="10"
-                    VerticalAlignment="Center"
-                    Background="Transparent"
-                    Tapped="OnPlayerPreviewTapped">
-                    <Grid x:Name="PlayerArtHost" Width="60" Height="60">
-                        <Border x:Name="PlayerArtBack" CornerRadius="16" Background="{ThemeResource LeafDeepBrush}" />
-                        <Border x:Name="PlayerArtFront" CornerRadius="16" Background="{ThemeResource LeafDeepBrush}" />
-                    </Grid>
-                    <StackPanel VerticalAlignment="Center" Width="170">
-                        <TextBlock x:Name="PlayerTitle" Text="" Foreground="{ThemeResource LeafTextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="PlayerChannel" Text="" Foreground="{ThemeResource LeafMutedTextBrush}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                <Button
+                    x:Name="PlayerPreviewButton"
+                    Style="{StaticResource LeafIconButtonStyle}"
+                    Width="254"
+                    Height="70"
+                    Margin="-6,0,0,0"
+                    CornerRadius="20"
+                    HorizontalAlignment="Left"
+                    HorizontalContentAlignment="Left"
+                    AutomationProperties.Name="player"
+                    ToolTipService.ToolTip="open or close the player"
+                    Click="OnPlayerPreviewClicked">
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="5,0">
+                        <Grid x:Name="PlayerArtHost" Width="60" Height="60">
+                            <Border x:Name="PlayerArtBack" CornerRadius="16" Background="{ThemeResource LeafDeepBrush}" />
+                            <Border x:Name="PlayerArtFront" CornerRadius="16" Background="{ThemeResource LeafDeepBrush}" />
+                        </Grid>
+                        <StackPanel VerticalAlignment="Center" Width="170">
+                            <TextBlock x:Name="PlayerTitle" Text="" Foreground="{ThemeResource LeafTextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="PlayerChannel" Text="" Foreground="{ThemeResource LeafMutedTextBrush}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
+                </Button>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <Grid Grid.Column="1" VerticalAlignment="Center" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Button x:Name="ShareButton" Grid.Column="1" Style="{StaticResource LeafIconButtonStyle}" Height="34" Click="OnShareClicked" ToolTipService.ToolTip="share song">
+                        <local:LeafIcon Icon="link" IconSize="16" />
+                    </Button>
+                    <Button x:Name="LoopButton" Grid.Row="1" Grid.Column="1" Style="{StaticResource LeafIconButtonStyle}" Height="34" Click="OnLoopClicked">
+                        <local:LeafIcon x:Name="LoopIcon" Icon="no-repeat" IconSize="18" />
+                    </Button>
                     <!-- The sides are equally wide, so play stays in the middle. -->
                     <Grid ColumnSpacing="18">
                         <Grid.ColumnDefinitions>
@@ -623,12 +627,9 @@
                             <Button x:Name="QualityButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnQualityClicked" ToolTipService.ToolTip="video quality">
                                 <local:LeafIcon Icon="quality" IconSize="16" />
                             </Button>
-                            <Button x:Name="LoopButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnLoopClicked">
-                                <local:LeafIcon x:Name="LoopIcon" Icon="no-repeat" IconSize="18" />
-                            </Button>
                         </StackPanel>
                     </Grid>
-                    <Grid>
+                    <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="42" />
                             <ColumnDefinition Width="*" />
@@ -658,7 +659,7 @@
                         </Grid>
                         <TextBlock x:Name="DurationText" Grid.Column="2" Text="0:00" Foreground="{ThemeResource LeafMutedTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" />
                     </Grid>
-                </StackPanel>
+                </Grid>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
                     <Button x:Name="MuteButton" Style="{StaticResource LeafIconButtonStyle}" Click="OnMuteClicked">

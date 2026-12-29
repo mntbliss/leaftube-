@@ -11,7 +11,7 @@ public static class RemoteImageHelper
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-        client.DefaultRequestHeaders.Referrer = new Uri("https://music.youtube.com/");
+        client.DefaultRequestHeaders.Referrer = new Uri(MusicUrl.Home);
         return client;
     }
 

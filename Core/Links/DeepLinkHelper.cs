@@ -114,13 +114,13 @@ public static class DeepLinkHelper
         if (Regex.IsMatch(rawTargetText, @"^[a-zA-Z]+://")) return null;
 
         var trackAlias = Regex.Match(rawTargetText, @"^/?track/([a-zA-Z0-9_-]{8,})$", RegexOptions.IgnoreCase);
-        if (trackAlias.Success) return $"https://music.youtube.com/watch?v={trackAlias.Groups[1].Value}";
+        if (trackAlias.Success) return MusicUrl.Watch + trackAlias.Groups[1].Value;
 
         var playlistAlias = Regex.Match(rawTargetText, @"^/?playlist/([a-zA-Z0-9_-]{8,})$", RegexOptions.IgnoreCase);
-        if (playlistAlias.Success) return $"https://music.youtube.com/playlist?list={playlistAlias.Groups[1].Value}";
+        if (playlistAlias.Success) return MusicUrl.Playlist + playlistAlias.Groups[1].Value;
 
         var videoAlias = Regex.Match(rawTargetText, "^/?([a-zA-Z0-9_-]{8,})$");
-        if (videoAlias.Success) return $"https://music.youtube.com/watch?v={videoAlias.Groups[1].Value}";
+        if (videoAlias.Success) return MusicUrl.Watch + videoAlias.Groups[1].Value;
 
         var normalizedTargetText = rawTargetText.StartsWith('/') ? rawTargetText[1..] : rawTargetText;
         var parts = normalizedTargetText.Split('?', 2);
@@ -137,14 +137,14 @@ public static class DeepLinkHelper
         {
             var playlistIdentifier = query.GetValueOrDefault("list", "").Trim();
             if (!Regex.IsMatch(playlistIdentifier, "^[a-zA-Z0-9_-]{8,}$")) return null;
-            return "https://music.youtube.com/playlist?list=" + Uri.EscapeDataString(playlistIdentifier);
+            return MusicUrl.Playlist + Uri.EscapeDataString(playlistIdentifier);
         }
 
         if (routeName == "browse")
         {
             var browseIdentifier = query.GetValueOrDefault("browseId", "").Trim();
             if (!Regex.IsMatch(browseIdentifier, "^[a-zA-Z0-9_-]{4,}$")) return null;
-            return "https://music.youtube.com/browse/" + Uri.EscapeDataString(browseIdentifier);
+            return MusicUrl.Browse + Uri.EscapeDataString(browseIdentifier);
         }
 
         return null;

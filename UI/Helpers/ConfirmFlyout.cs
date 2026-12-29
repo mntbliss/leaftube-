@@ -4,24 +4,18 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace leaftube.UI.Helpers;
 
-// Asks next to an element before something is deleted.
+// Asks next to an element before something that is hard to undo.
 internal static class ConfirmFlyout
 {
     // The action returns what went wrong, or null when it worked and the question can close.
-    public static void Show(FrameworkElement target, string question, string note, string confirmText, string? fontFamily, Func<Task<string?>> action)
+    public static void Show(FrameworkElement target, string question, string note, string confirmText, string? fontFamily, Func<Task<string?>> action,
+        string keepText = "keep it", FlyoutPlacementMode placement = FlyoutPlacementMode.Bottom, bool isDanger = true)
     {
         var noteText = new TextBlock { Text = note, FontSize = 12, Foreground = ThemeService.GetBrush("LeafMutedTextBrush"), TextWrapping = TextWrapping.Wrap };
-        var keep = new Button { Content = "keep it", Style = (Style)Application.Current.Resources["LeafIconButtonStyle"], Width = 88 };
-        var confirm = new Button
-        {
-            Content = confirmText,
-            Style = (Style)Application.Current.Resources["LeafFilledButtonStyle"],
-            Background = ThemeService.GetBrush("LeafDangerBrush"),
-            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White),
-        };
+        var keep = new Button { Content = keepText, Style = (Style)Application.Current.Resources["LeafIconButtonStyle"], Width = CardFlyout.ButtonWidth };
+        var confirm = CardFlyout.CreateMainButton(confirmText, isDanger);
         var flyout = new Flyout
         {
-            Placement = FlyoutPlacementMode.Bottom,
             FlyoutPresenterStyle = (Style)Application.Current.Resources["LeafFlyoutPresenterStyle"],
             Content = new StackPanel
             {
@@ -39,7 +33,7 @@ internal static class ConfirmFlyout
         confirm.Click += OnConfirmClicked;
         flyout.Closed += OnClosed;
         FontHelper.Apply(flyout.Content, fontFamily);
-        flyout.ShowAt(target);
+        CardFlyout.Show(flyout, target, placement);
 
         void OnKeepClicked(object sender, RoutedEventArgs e) => flyout.Hide();
 

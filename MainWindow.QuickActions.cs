@@ -10,6 +10,7 @@ namespace leaftube;
 // The pages listen once for all their cards, and a menu is only made when it is opened.
 public sealed partial class MainWindow
 {
+    private const string LinkCopiedText = "link copied (´• ω •`)";
     private const string DeleteQuestionNote = "this can't be undone (´;ω;`)";
 
     // YouTube only lists the own playlists together with a video. For a playlist it does not matter which one.
@@ -28,8 +29,8 @@ public sealed partial class MainWindow
                 break;
             case HomeShelfRenderer.HomeCardVisual { Card: var card }:
                 var kind = HomeShelfRenderer.ResolveMediaKind(card);
-                if (kind is "song" or "video") await ShowSongActionsAsync(button, position, TrackFor(card));
-                else if (kind is "playlist" or "album") await ShowListActionsAsync(button, position, card, isAlbum: kind == "album");
+                if (kind is CardKind.Song or CardKind.Video) await ShowSongActionsAsync(button, position, TrackFor(card));
+                else if (kind is CardKind.Playlist or CardKind.Album) await ShowListActionsAsync(button, position, card, isAlbum: kind == CardKind.Album);
                 break;
         }
     }
@@ -56,73 +57,101 @@ public sealed partial class MainWindow
         if (videoId.Length == 0) return;
         if (!IsLoggedIn)
         {
-            ShowMenu(button, [MenuNote("log in to like and save songs")], position: position);
+            ShowNote(button, "log in to like and save songs", position);
             return;
         }
         // Only the first time this asks YouTube.
         var options = await TryReadPlaylistOptionsAsync(videoId);
-        var cleanup = new EventCleanup();
-        var isOpen = true;
+        var menu = new CardMenu();
         var isLiked = false;
         var isSaved = false;
-        var like = new MenuFlyoutItem();
-        var save = new MenuFlyoutItem();
+        var like = new CardMenuIcon("like");
+        var save = new CardMenuIcon("bookmark");
+        like.Clicked = OnLikeClicked;
+        save.Clicked = OnSaveClicked;
         ShowStates();
-        like.Click += OnLikeClicked;
-        save.Click += OnSaveClicked;
-        cleanup.Add(Close);
+        menu.AddIcons(like, save, CreateLinkIcon(menu, button, videoId));
+        menu.AddDivider();
+        AddPlaylists(menu, options, videoId, song, button);
+        foreach (var option in options ?? []) _ = FindSongInPlaylistAsync(option, videoId);
 
-        var playlists = new MenuFlyoutSubItem { Text = "add to playlist" };
-        if (options is null) playlists.Items.Add(MenuNote("could not load your playlists"));
-        else if (options.Count == 0) playlists.Items.Add(MenuNote("you have no playlists yet"));
-        else
-        {
-            foreach (var option in options)
-            {
-                playlists.Items.Add(CreatePlaylistItem(option, videoId, song, button, cleanup));
-                _ = FindSongInPlaylistAsync(option, videoId);
-            }
-        }
-
-        List<MenuFlyoutItemBase> items = [like, save, playlists];
         // Only the songs of the open playlist have a place in it. The ones YouTube suggests below them do not.
         if (currentPage is { IsOwnPlaylist: true } page && song.SetVideoId.Length > 0 && page.Tracks.Contains(song) && !IsInsideQueue(button))
         {
             var playlistId = YoutubeUrlHelper.ReadPlaylistId(page.Href);
             var option = options?.Find(option => option.Id == playlistId) ?? new PlaylistOption(playlistId, page.Title, hasSong: true);
-            var remove = CreateDangerItem("remove from this playlist");
-            remove.Click += OnRemoveClicked;
-            cleanup.Add(StopRemove);
-            items.Add(new MenuFlyoutSeparator());
-            items.Add(remove);
+            menu.AddDivider();
+            menu.AddRow("remove from this playlist", OnRemoveClicked, "LeafDangerBrush");
 
-            async void OnRemoveClicked(object sender, RoutedEventArgs e) => await SetInPlaylistAsync(option, videoId, song, include: false, button);
-            void StopRemove() => remove.Click -= OnRemoveClicked;
+            async void OnRemoveClicked() => await SetInPlaylistAsync(option, videoId, song, include: false, button);
         }
-        ShowMenu(button, items, cleanup, position);
+        menu.Show(button, position, settingsService.Settings.Window.FontFamily);
         if (KnownLike(videoId) is null || !savedSongs.ContainsKey(videoId))
         {
             await LoadSongStateAsync(videoId);
-            if (isOpen) ShowStates();
+            ShowStates();
         }
 
         void ShowStates()
         {
             isLiked = KnownLike(videoId) == true;
             isSaved = savedSongs.TryGetValue(videoId, out var isKnownSaved) ? isKnownSaved : song.IsSavedSong == true;
-            like.Text = isLiked ? "unlike" : "like";
-            save.Text = isSaved ? "remove from library songs" : "save to library songs";
+            like.Show(isLiked ? "unlike" : "like", SwitchBrushKey(isLiked));
+            save.Show(isSaved ? "remove from library songs" : "save to library songs", SwitchBrushKey(isSaved));
         }
 
-        async void OnLikeClicked(object sender, RoutedEventArgs e) => await SetSongLikedAsync(button, videoId, !isLiked);
-        async void OnSaveClicked(object sender, RoutedEventArgs e) => await SetSongSavedAsync(button, videoId, !isSaved);
-
-        void Close()
+        async void OnLikeClicked(object sender, RoutedEventArgs e)
         {
-            isOpen = false;
-            like.Click -= OnLikeClicked;
-            save.Click -= OnSaveClicked;
+            await SetSongLikedAsync(button, videoId, !isLiked);
+            ShowStates();
         }
+
+        async void OnSaveClicked(object sender, RoutedEventArgs e)
+        {
+            await SetSongSavedAsync(button, videoId, !isSaved);
+            ShowStates();
+        }
+    }
+
+    private CardMenuIcon CreateLinkIcon(CardMenu menu, Button button, string id, string note = "")
+    {
+        var link = new CardMenuIcon("link") { Clicked = OnClicked };
+        link.Show("share", "LeafButtonBrush");
+        return link;
+
+        void OnClicked(object sender, RoutedEventArgs e)
+        {
+            menu.Hide();
+            ShowShareMenu(button, id, note);
+        }
+    }
+
+    // Every share icon opens this. It takes the id of a song or playlist, or a link.
+    private void ShowShareMenu(Button button, string id, string note = "")
+    {
+        if (!button.IsLoaded) return;
+        var (youtubeUrl, leafUrl) = MediaIdHelper.BuildUrls(id);
+        var menu = new CardMenu();
+        if (note.Length > 0) menu.AddNote(note);
+        menu.AddRow("copy youtube link", OnYoutubeClicked);
+        if (leafUrl.Length > 0) menu.AddRow("copy leaftube link", OnLeafClicked);
+        menu.Show(button, position: null, settingsService.Settings.Window.FontFamily);
+
+        void OnYoutubeClicked() => Copy(youtubeUrl);
+        void OnLeafClicked() => Copy(leafUrl);
+        void Copy(string url)
+        {
+            CopyText(url);
+            if (button.IsLoaded) ShowNote(button, LinkCopiedText);
+        }
+    }
+
+    private void OnPlaylistLinkClicked(object sender, RoutedEventArgs e)
+    {
+        if (currentPage is not { } page) return;
+        var playlistId = page.PlaylistId.Length > 0 ? page.PlaylistId : YoutubeUrlHelper.ReadPlaylistId(page.Href);
+        if (playlistId.Length == 0) return;
+        ShowShareMenu((Button)sender, playlistId, page.Privacy == PlaylistPrivacy.Private ? "this playlist is private, so the link only opens for you" : "");
     }
 
     private bool? KnownLike(string videoId)
@@ -137,68 +166,115 @@ public sealed partial class MainWindow
         if (playlistId == PlaylistService.LikedMusicId) return;
         if (!IsLoggedIn)
         {
-            ShowMenu(button, [MenuNote("log in to save playlists")], position: position);
+            ShowNote(button, "log in to save playlists", position);
             return;
         }
-        var cleanup = new EventCleanup();
         if (isAlbum || IsAlbumId(playlistId))
         {
-            ShowAlbumActions(button, position, card, cleanup);
+            await ShowAlbumActionsAsync(button, position, card);
             return;
         }
         if (await TryReadPlaylistOptionsAsync(lastNowPlaying?.VideoId is { Length: > 0 } videoId ? videoId : AnyVideoId) is not { } options)
         {
-            ShowMenu(button, [MenuNote("could not load your playlists")], position: position);
+            ShowNote(button, "could not load your playlists", position);
             return;
         }
-        var isOwn = options.Exists(option => option.Id == playlistId);
-        var isSaved = savedLibrary.Playlists.Exists(saved => YoutubeUrlHelper.ReadPlaylistId(saved.Href) == playlistId);
-        var item = isOwn ? CreateDangerItem("delete (be careful! (´;ω;`))") : new MenuFlyoutItem { Text = isSaved ? "remove from library" : "save to library" };
-        item.Click += OnClicked;
-        cleanup.Add(Unsubscribe);
-        ShowMenu(button, [item], cleanup, position);
-
-        async void OnClicked(object sender, RoutedEventArgs e)
+        var menu = new CardMenu();
+        if (options.Exists(option => option.Id == playlistId))
         {
-            if (isOwn) AskToDeletePlaylist(button, playlistId, card.Title);
-            else if (await SetListSavedAsync(button, playlistId, card, !isSaved)) await RedrawPlaylistsAsync();
+            menu.AddIcons(CreateLinkIcon(menu, button, playlistId, "a private playlist only opens for you"));
+            menu.AddDivider();
+            menu.AddRow("rename playlist", OnRenameClicked);
+            menu.AddDivider();
+            menu.AddRow("delete (be careful! (´;ω;`))", OnDeleteClicked, "LeafDangerBrush");
         }
+        else
+        {
+            var isSaved = savedLibrary.Playlists.Exists(saved => YoutubeUrlHelper.ReadPlaylistId(saved.Href) == playlistId);
+            var save = new CardMenuIcon("bookmark") { Clicked = OnSaveClicked };
+            save.Show(isSaved ? "remove from library" : "save to library", SwitchBrushKey(isSaved));
+            menu.AddIcons(save, CreateLinkIcon(menu, button, playlistId));
 
-        void Unsubscribe() => item.Click -= OnClicked;
+            async void OnSaveClicked(object sender, RoutedEventArgs e)
+            {
+                // The page is drawn again without this card, so the menu cannot stay.
+                menu.Hide();
+                if (await SetListSavedAsync(button, playlistId, card, !isSaved)) await RedrawPlaylistsAsync();
+            }
+        }
+        menu.Show(button, position, settingsService.Settings.Window.FontFamily);
+
+        void OnRenameClicked() => ShowRenameFlyout(button, playlistId, card.Title);
+        void OnDeleteClicked() => AskToDeletePlaylist(button, playlistId, card.Title);
+    }
+
+    private void ShowRenameFlyout(Button button, string playlistId, string oldTitle)
+    {
+        if (!button.IsLoaded) return;
+        NameFlyout.Show(button, oldTitle, "rename", [], settingsService.Settings.Window.FontFamily, RenameAsync);
+
+        async Task<string?> RenameAsync(string title, string choice)
+        {
+            if (title == oldTitle) return null;
+            try
+            {
+                if (await playlistService.RenameAsync(playlistId, title) is not null) return "youtube did not rename it";
+            }
+            catch (Exception exception) when (IsLoadFailure(exception))
+            {
+                ErrorLog.Write("rename playlist", exception);
+                return "youtube did not rename it";
+            }
+            await RememberNameAsync(playlistId, title);
+            return null;
+        }
+    }
+
+    // Changes the name everywhere the app remembers it, so nothing is loaded again.
+    private async Task RememberNameAsync(string playlistId, string title)
+    {
+        savedLibrary.RenamePlaylist(playlistId, title);
+        foreach (var option in playlistOptions.Where(option => option.Id == playlistId)) option.Title = title;
+        pageCacheService.Change(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Playlists)), RenameCards);
+        pageCacheService.ChangePlaylist(playlistId, RenamePage);
+        if (currentPage is { } page) RenameCards(page);
+        await RedrawPlaylistsAsync();
+
+        void RenamePage(CatalogPage page) => page.Title = title;
+        void RenameCards(CatalogPage page)
+        {
+            foreach (var card in page.Shelves.SelectMany(shelf => shelf.Cards).Where(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == playlistId))
+                card.Title = title;
+        }
     }
 
     // Whether an album is saved, and the id that saves it, are only on its page.
-    private async void ShowAlbumActions(Button button, Point? position, HomeCard card, EventCleanup cleanup)
+    private async Task ShowAlbumActionsAsync(Button button, Point? position, HomeCard card)
     {
-        var isOpen = true;
         CatalogPage? page = null;
-        var save = new MenuFlyoutItem { Text = "save to library", IsEnabled = false };
-        save.Click += OnClicked;
-        cleanup.Add(Close);
-        ShowMenu(button, [save], cleanup, position);
+        var menu = new CardMenu();
+        var save = new CardMenuIcon("bookmark");
+        save.Clicked = OnSaveClicked;
+        save.Show("save to library", "LeafButtonInactiveBrush", isEnabled: false);
+        menu.AddIcons(save, CreateLinkIcon(menu, button, YoutubeUrlHelper.CanonicalizeHref(card.Href)));
+        menu.Show(button, position, settingsService.Settings.Window.FontFamily);
         page = await LoadListPageAsync(card.Href);
-        if (!isOpen) return;
-        if (page is null)
-        {
-            save.Text = "could not load this album";
-            return;
-        }
-        save.Text = page.IsSaved ? "remove from library" : "save to library";
-        save.IsEnabled = true;
+        ShowState();
 
-        async void OnClicked(object sender, RoutedEventArgs e)
+        void ShowState()
         {
-            if (page is null) return;
-            var isSaved = !page.IsSaved;
-            if (!await SetListSavedAsync(button, page.PlaylistId, card, isSaved)) return;
-            page.IsSaved = page.IsLiked = isSaved;
-            pageCacheService.Set(CacheKeyFor(YoutubeUrlHelper.SectionForUrl(page.RequestedHref), page.RequestedHref), page);
+            if (page is null) save.Show("could not load this album", "LeafButtonInactiveBrush", isEnabled: false);
+            else save.Show(page.IsSaved ? "remove from library" : "save to library", SwitchBrushKey(page.IsSaved));
         }
 
-        void Close()
+        async void OnSaveClicked(object sender, RoutedEventArgs e)
         {
-            isOpen = false;
-            save.Click -= OnClicked;
+            if (page is not { } album) return;
+            var isSaved = !album.IsSaved;
+            if (!await SetListSavedAsync(button, album.PlaylistId, card, isSaved)) return;
+            album.IsSaved = album.IsLiked = isSaved;
+            pageCacheService.Set(CacheKeyFor(YoutubeUrlHelper.SectionForUrl(album.RequestedHref), album.RequestedHref), album);
+            ShowState();
         }
     }
 
@@ -231,11 +307,11 @@ public sealed partial class MainWindow
         if (playlistId.Length == 0 || !await TryAccountActionAsync(button, SaveAsync)) return false;
         if (IsAlbumId(playlistId))
         {
-            pageCacheService.Invalidate(CacheKeyFor("library", LibraryUrlForTab("albums")));
+            pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Albums)));
             return true;
         }
         pageCacheService.ChangePlaylist(playlistId, SetSaved);
-        if (isSaved) AddLibraryPlaylist(new HomeCard { Title = card.Title, Subtitle = card.Subtitle, ThumbnailUrl = card.ThumbnailUrl, Href = PlaylistUrl(playlistId), MediaKind = "playlist" });
+        if (isSaved) AddLibraryPlaylist(new HomeCard { Title = card.Title, Subtitle = card.Subtitle, ThumbnailUrl = card.ThumbnailUrl, Href = PlaylistUrl(playlistId), MediaKind = CardKind.Playlist });
         else RemoveLibraryPlaylist(playlistId);
         return true;
 
@@ -245,7 +321,7 @@ public sealed partial class MainWindow
 
     // Home and the library show the playlists of the account.
     private Task RedrawPlaylistsAsync() =>
-        currentSection == "home" || currentSection == "library" && libraryTab == "playlists" ? RedrawPageAsync() : Task.CompletedTask;
+        currentSection == PageKind.Home || currentSection == PageKind.Library && libraryTab == PageTab.Playlists ? RedrawPageAsync() : Task.CompletedTask;
 
     private void OnPlaylistDeleteClicked(object sender, RoutedEventArgs e)
     {
@@ -282,7 +358,7 @@ public sealed partial class MainWindow
         UpdatePlaylistIcon();
         RemoveLibraryPlaylist(playlistId);
         pageCacheService.InvalidatePlaylist(playlistId);
-        if (account.PageUrl.Length > 0) pageCacheService.Invalidate(CacheKeyFor("profile", account.PageUrl));
+        if (account.PageUrl.Length > 0) pageCacheService.Invalidate(CacheKeyFor(PageKind.Profile, account.PageUrl));
 
         // The back button must not lead to it anymore.
         var routes = history.Where(route => YoutubeUrlHelper.ReadPlaylistId(route.Url) != playlistId).Reverse().ToList();
@@ -295,17 +371,7 @@ public sealed partial class MainWindow
             return;
         }
         if (isPlayerPageVisible) return;
-        libraryTab = "playlists";
-        await OpenNativePageAsync("library", LibraryUrlForTab(libraryTab), pushHistory: false);
-    }
-
-    // Stays red under the mouse too.
-    private MenuFlyoutItem CreateDangerItem(string text)
-    {
-        var red = GetThemeBrush("LeafDangerBrush");
-        var item = new MenuFlyoutItem { Text = text, Foreground = red };
-        item.Resources["MenuFlyoutItemForegroundPointerOver"] = red;
-        item.Resources["MenuFlyoutItemForegroundPressed"] = red;
-        return item;
+        libraryTab = PageTab.Playlists;
+        await OpenNativePageAsync(PageKind.Library, LibraryUrlForTab(libraryTab), pushHistory: false);
     }
 }

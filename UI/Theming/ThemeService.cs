@@ -15,6 +15,12 @@ internal static partial class ThemeService
     private const byte BadgeAlpha = 210;
     private const byte AcrylicPanelAlpha = 120;
 
+    private const double DangerContrast = 3;
+    // Further than this it would not look red anymore.
+    private const double MostDangerTint = 0.7;
+    private static readonly Windows.UI.Color DangerRed = Windows.UI.Color.FromArgb(255, 235, 70, 84);
+    private static readonly Windows.UI.Color DeepRed = Windows.UI.Color.FromArgb(255, 140, 0, 24);
+
     private static ResourceDictionary? brushes;
 
     public static ThemeChoice Current { get; private set; } = new(ThemeCatalog.LightId, ThemeCatalog.LightId, ThemeCatalog.LightId, "");
@@ -49,6 +55,8 @@ internal static partial class ThemeService
         var panelAlpha = WindowOpacity is { } opacity ? (byte)Math.Round(opacity * 255) : AcrylicPanelAlpha;
         GetBrush("LeafPageBrush").Color = IsAcrylic ? Microsoft.UI.Colors.Transparent : GetColor("LeafBackgroundBrush");
         GetBrush("LeafPanelBrush").Color = IsAcrylic ? GetColor("LeafSurfaceBrush", panelAlpha) : GetColor("LeafSurfaceBrush");
+
+        GetBrush("LeafDangerBrush").Color = ReadableRed(GetColor("LeafSurfaceBrush"));
 
         OverlayFade.GradientStops[0].Color = GetColor("LeafOverlayBrush", alpha: 0);
         OverlayFade.GradientStops[1].Color = GetColor("LeafOverlayBrush", FadeEndAlpha);
@@ -88,6 +96,33 @@ internal static partial class ThemeService
         static double Light(Brush brush) => brush is SolidColorBrush { Color: var color } ? color.R * 0.299 + color.G * 0.587 + color.B * 0.114 : 0;
         return Math.Abs(Light(first) - Light(background)) >= Math.Abs(Light(second) - Light(background)) ? first : second;
     }
+
+    // Goes from red to a deep red on a light surface and to white on a dark one, until it stands out enough.
+    internal static Windows.UI.Color ReadableRed(Windows.UI.Color surface)
+    {
+        var surfaceLight = Luminance(surface);
+        var end = (surfaceLight + 0.05) / 0.05 > 1.05 / (surfaceLight + 0.05) ? DeepRed : Microsoft.UI.Colors.White;
+        var color = DangerRed;
+        for (var tint = 0.05; tint <= MostDangerTint && Contrast(Luminance(color), surfaceLight) < DangerContrast; tint += 0.05)
+            color = Windows.UI.Color.FromArgb(255, Mix(DangerRed.R, end.R, tint), Mix(DangerRed.G, end.G, tint), Mix(DangerRed.B, end.B, tint));
+        return color;
+
+        static byte Mix(byte from, byte to, double tint) => (byte)Math.Round(from + (to - from) * tint);
+    }
+
+    // How bright a color looks, from 0 to 1, as the web standard for readable text defines it.
+    private static double Luminance(Windows.UI.Color color)
+    {
+        return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+
+        static double Linear(byte channel)
+        {
+            var value = channel / 255d;
+            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+    }
+
+    private static double Contrast(double first, double second) => (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
 
     public static SolidColorBrush GetBrush(string key)
     {

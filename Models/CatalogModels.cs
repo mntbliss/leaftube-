@@ -20,6 +20,8 @@ public sealed class CatalogPage
     public string ChannelId { get; set; } = "";
     // A playlist of the signed-in account. It cannot be saved, because it is always in the library.
     public bool IsOwnPlaylist { get; set; }
+    // An id of PlaylistPrivacy. Only known for own playlists.
+    public string Privacy { get; set; } = "";
     // Asks YouTube for the next part of a long list, on a channel page for more uploads. Empty when there is no more.
     public string NextToken { get; set; } = "";
     public bool IsSaved { get; set; }
@@ -36,7 +38,7 @@ public sealed record SongSaving(bool IsSaved, string AddToken, string RemoveToke
 
 // How the signed-in account has a song. IsLiked is null when YouTube did not say it.
 // Saving is null when YouTube does not offer to save it, like for most ordinary videos.
-public sealed record SongState(bool? IsLiked, SongSaving? Saving);
+public sealed record SongState(bool? IsLiked, SongSaving? Saving, List<ArtistLink> Artists);
 
 // The next part of a long playlist or library page.
 public sealed record CatalogMore(List<HomeCard> Cards, List<CatalogTrack> Tracks, string NextToken);
@@ -59,10 +61,15 @@ public sealed class CatalogTrack
     public string SetVideoId { get; set; } = "";
     // Whether it is in the library's songs. Null when YouTube did not say it.
     public bool? IsSavedSong { get; set; }
+    // Only known for songs of the queue.
+    public List<ArtistLink> Artists { get; set; } = [];
 }
+
+// One artist of a song. The channel is empty when YouTube has no page for it.
+public sealed record ArtistLink(string Name, string ChannelId);
 
 public sealed class NativeRoute
 {
-    public string Section { get; set; } = "home";
-    public string Url { get; set; } = "https://music.youtube.com/";
+    public string Section { get; set; } = PageKind.Home;
+    public string Url { get; set; } = MusicUrl.Home;
 }

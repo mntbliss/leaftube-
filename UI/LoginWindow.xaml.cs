@@ -67,7 +67,7 @@ public sealed partial class LoginWindow : Window
         args.Cancel = true;
         // YouTube is done but went to its own home page.
         if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri) && uri.Host == "www.youtube.com" && uri.AbsolutePath == "/")
-            sender.Navigate("https://music.youtube.com/");
+            sender.Navigate(MusicUrl.Home);
     }
 
     private void OnSourceChanged(CoreWebView2 sender, CoreWebView2SourceChangedEventArgs args)

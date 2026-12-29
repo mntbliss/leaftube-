@@ -117,15 +117,15 @@ internal sealed class HomeShelfRenderer
         MotionHelper.PrepareHoverCaption(titleOverlay, fadeOverlay);
 
         var mediaKind = ResolveMediaKind(card);
-        var isStacked = mediaKind is "playlist" or "album";
+        var isStacked = mediaKind is CardKind.Playlist or CardKind.Album;
         var cover = new Grid { Width = 156, Height = 156 };
         cover.Children.Add(fadeOverlay);
         cover.Children.Add(titleOverlay);
-        if (mediaKind is "song" or "video" or "playlist" or "album")
+        if (mediaKind is CardKind.Song or CardKind.Video or CardKind.Playlist or CardKind.Album)
         {
             cover.Children.Add(CreateMediaBadge(mediaKind));
         }
-        if (mediaKind == HomeCard.ShuffleKind)
+        if (mediaKind == CardKind.Shuffle)
             cover.Children.Add(CreateCoverIcon("shuffle"));
         var isLikedMusic = IsLikedMusic(card.Href);
         if (isLikedMusic) cover.Children.Add(CreateCoverIcon("like"));
@@ -170,7 +170,7 @@ internal sealed class HomeShelfRenderer
         };
 
         UIElement content = cardVisual;
-        if (author is not null && card.MediaKind is "song" or "video")
+        if (author is not null && card.MediaKind is CardKind.Song or CardKind.Video)
         {
             var labeled = new StackPanel { Width = cardWidth, Spacing = 4 };
             labeled.Children.Add(cardVisual);
@@ -398,11 +398,11 @@ internal sealed class HomeShelfRenderer
             return card.MediaKind;
         var href = card.Href ?? "";
         if (href.Contains("playlist", StringComparison.OrdinalIgnoreCase) || href.Contains("/browse/VL", StringComparison.OrdinalIgnoreCase))
-            return "playlist";
+            return CardKind.Playlist;
         if (href.Contains("/browse/MPRE", StringComparison.OrdinalIgnoreCase))
-            return "album";
+            return CardKind.Album;
         if (href.Contains("watch?v=", StringComparison.OrdinalIgnoreCase))
-            return "song";
+            return CardKind.Song;
         return "";
     }
 
@@ -423,7 +423,7 @@ internal sealed class HomeShelfRenderer
     public static bool IsAlbumPage(CatalogPage page)
     {
         return YoutubeUrlHelper.IsAlbumUrl(page.Href)
-            || string.Equals(page.Kind, "album", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(page.Kind, PageKind.Album, StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool IsStackedPage(CatalogPage page)
@@ -459,9 +459,9 @@ internal sealed class HomeShelfRenderer
     {
         var glyph = mediaKind switch
         {
-            "video" => "\uE714",
-            "playlist" => "\uE81E",
-            "album" => "\uE93C",
+            CardKind.Video => "\uE714",
+            CardKind.Playlist => "\uE81E",
+            CardKind.Album => "\uE93C",
             _ => "\uE8D6",
         };
         return new Border

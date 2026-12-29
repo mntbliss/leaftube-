@@ -13,11 +13,11 @@ internal sealed class InnerTubeCatalogService
     // Every channel has a playlist with all its uploads. Its id is the one of the channel with another start.
     private const string UploadsPrefix = "VLUU";
 
-    private const string HomeUrl = "https://music.youtube.com/";
+    private const string HomeUrl = MusicUrl.Home;
     // Explore uses the home page that was loaded for home when it is not older than this.
     private static readonly TimeSpan KeepHomeFor = TimeSpan.FromMinutes(20);
 
-    private const string LibraryPlaylistsUrl = "https://music.youtube.com/library/playlists";
+    private const string LibraryPlaylistsUrl = MusicUrl.Library + PageTab.Playlists;
     private const int MaxLibraryParts = 20;
     private const int MaxPlaylistParts = 50;
 
@@ -34,7 +34,7 @@ internal sealed class InnerTubeCatalogService
     public bool IsHomeShown { get; set; } = true;
 
     // A page that is already on its way is not asked for again, unless it has to be newer than that.
-    public async Task<CatalogPage> LoadPageAsync(string url, string searchTab = "all", bool isNewRequest = false)
+    public async Task<CatalogPage> LoadPageAsync(string url, string searchTab = PageTab.All, bool isNewRequest = false)
     {
         url = YoutubeUrlHelper.CanonicalizeHref(url);
         var key = (client.Session, url, searchTab);
@@ -53,9 +53,9 @@ internal sealed class InnerTubeCatalogService
 
     private async Task<CatalogPage> RequestPageAsync(string url, string searchTab)
     {
-        if (url == AccountInfo.PageWithoutChannel) return new CatalogPage { Kind = "profile", Href = url, RequestedHref = url };
+        if (url == AccountInfo.PageWithoutChannel) return new CatalogPage { Kind = PageKind.Profile, Href = url, RequestedHref = url };
         var section = YoutubeUrlHelper.SectionForUrl(url);
-        if (section == "search")
+        if (section == PageKind.Search)
         {
             var query = ReadQuery(url);
             var body = new Dictionary<string, object?> { ["query"] = query };
@@ -68,15 +68,15 @@ internal sealed class InnerTubeCatalogService
         }
 
         var browseId = BrowseIdFor(url);
-        var isChannel = section == "profile" && browseId.StartsWith("UC", StringComparison.Ordinal);
+        var isChannel = section == PageKind.Profile && browseId.StartsWith("UC", StringComparison.Ordinal);
         var session = client.Session;
-        var recommendations = section == "explore" && session.IsLoggedIn ? LoadRecommendationsAsync() : null;
+        var recommendations = section == PageKind.Explore && session.IsLoggedIn ? LoadRecommendationsAsync() : null;
         var publicChannel = isChannel ? LoadPublicAsync(browseId) : Task.FromResult<JsonDocument?>(null);
         var publicUploads = isChannel ? LoadPublicAsync(UploadsPrefix + browseId["UC".Length..]) : Task.FromResult<JsonDocument?>(null);
         using var browse = await client.PostAsync("browse", new Dictionary<string, object?> { ["browseId"] = browseId });
         var browsePage = InnerTubeParser.ParseBrowse(browse, url);
         browsePage.RequestedHref = url;
-        if (section == "home") lastHome = (session, browsePage, InnerTubeParser.ParseHomeToken(browse), DateTime.UtcNow);
+        if (section == PageKind.Home) lastHome = (session, browsePage, InnerTubeParser.ParseHomeToken(browse), DateTime.UtcNow);
         // YouTube makes its explore page for a country, not for an account. What it recommends to the account goes first.
         if (recommendations is not null) browsePage.Shelves = [.. await recommendations, .. browsePage.Shelves];
         using var channel = await publicChannel;
@@ -150,6 +150,13 @@ internal sealed class InnerTubeCatalogService
         return InnerTubeParser.ParseSongState(document, videoId);
     }
 
+    // Empty when the channel has none.
+    public async Task<string> LoadChannelPictureAsync(string channelId)
+    {
+        using var document = await client.PostAsync("browse", new Dictionary<string, object?> { ["browseId"] = channelId });
+        return InnerTubeParser.ParseBrowse(document, MusicUrl.Browse + channelId).AvatarUrl;
+    }
+
     public async Task<CatalogMore> LoadMoreAsync(string token)
     {
         using var document = await client.PostAsync("browse", new Dictionary<string, object?> { ["continuation"] = token });
@@ -175,14 +182,14 @@ internal sealed class InnerTubeCatalogService
             cards.AddRange(more.Cards);
             token = more.NextToken;
         }
-        return (page, cards.Where(card => card.MediaKind == "playlist").DistinctBy(card => card.Href)
+        return (page, cards.Where(card => card.MediaKind == CardKind.Playlist).DistinctBy(card => card.Href)
             .OrderByDescending(card => YoutubeUrlHelper.ReadPlaylistId(card.Href) == PlaylistService.LikedMusicId).ToList());
     }
 
     // The songs of a whole playlist. Songs that YouTube only suggests for it have no place in it, so they are left out.
     public async Task<HashSet<string>> LoadPlaylistVideoIdsAsync(string playlistId)
     {
-        var page = await LoadPageAsync("https://music.youtube.com/playlist?list=" + playlistId);
+        var page = await LoadPageAsync(MusicUrl.Playlist + playlistId);
         var tracks = page.Tracks.ToList();
         var token = page.NextToken;
         for (var part = 0; part < MaxPlaylistParts && token.Length > 0; part++)
@@ -228,10 +235,10 @@ internal sealed class InnerTubeCatalogService
 
     private static string SearchParams(string tab) => tab.ToLowerInvariant() switch
     {
-        "songs" => "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D",
-        "videos" => "EgWKAQIQAUICCAFqDBAOEAoQAxAEEAkQBQ%3D%3D",
-        "albums" => "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D",
-        "artists" => "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D",
+        PageTab.Songs => "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D",
+        PageTab.Videos => "EgWKAQIQAUICCAFqDBAOEAoQAxAEEAkQBQ%3D%3D",
+        PageTab.Albums => "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D",
+        PageTab.Artists => "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D",
         _ => "",
     };
 }

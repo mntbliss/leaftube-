@@ -7,7 +7,7 @@ internal static class InnerTubeParser
 {
     public static CatalogPage ParseSearch(JsonDocument document, string url, string tab)
     {
-        var page = NewPage("search", url);
+        var page = NewPage(PageKind.Search, url);
         page.Title = ReadQuery(url);
         var sections = SearchSections(document.RootElement);
         foreach (var section in sections)
@@ -31,11 +31,11 @@ internal static class InnerTubeParser
 
         page.Tabs =
         [
-            new CatalogTab { Title = "all", Selected = string.Equals(tab, "all", StringComparison.OrdinalIgnoreCase) },
-            new CatalogTab { Title = "songs", Selected = string.Equals(tab, "songs", StringComparison.OrdinalIgnoreCase) },
-            new CatalogTab { Title = "videos", Selected = string.Equals(tab, "videos", StringComparison.OrdinalIgnoreCase) },
-            new CatalogTab { Title = "albums", Selected = string.Equals(tab, "albums", StringComparison.OrdinalIgnoreCase) },
-            new CatalogTab { Title = "artists", Selected = string.Equals(tab, "artists", StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = PageTab.All, Selected = string.Equals(tab, PageTab.All, StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = PageTab.Songs, Selected = string.Equals(tab, PageTab.Songs, StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = PageTab.Videos, Selected = string.Equals(tab, PageTab.Videos, StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = PageTab.Albums, Selected = string.Equals(tab, PageTab.Albums, StringComparison.OrdinalIgnoreCase) },
+            new CatalogTab { Title = PageTab.Artists, Selected = string.Equals(tab, PageTab.Artists, StringComparison.OrdinalIgnoreCase) },
         ];
         return page;
     }
@@ -43,10 +43,10 @@ internal static class InnerTubeParser
     public static CatalogPage ParseBrowse(JsonDocument document, string url)
     {
         var section = YoutubeUrlHelper.SectionForUrl(url);
-        var kind = section is "home" or "explore" or "library" or "profile" ? section : "detail";
+        var kind = section is PageKind.Home or PageKind.Explore or PageKind.Library or PageKind.Profile ? section : PageKind.Detail;
         var page = NewPage(kind, url);
         ReadHeader(document.RootElement, page);
-        if (page.Kind == "profile") ReadChannelStats(document.RootElement, page);
+        if (page.Kind == PageKind.Profile) ReadChannelStats(document.RootElement, page);
 
         foreach (var node in Walk(document.RootElement))
         {
@@ -59,7 +59,7 @@ internal static class InnerTubeParser
                 var title = ReadText(shelf, "title");
                 var cards = ReadCards(shelf);
                 if (page.NextToken.Length == 0) page.NextToken = ReadNextToken(shelf);
-                if (kind == "detail")
+                if (kind == PageKind.Detail)
                 {
                     page.Tracks.AddRange(ToTracks(cards));
                 }
@@ -73,9 +73,9 @@ internal static class InnerTubeParser
             }
         }
         // Only these pages show everything. On the others a shelf is a short preview.
-        if (kind is not ("detail" or "library")) page.NextToken = "";
+        if (kind is not (PageKind.Detail or PageKind.Library)) page.NextToken = "";
 
-        if (page.Tracks.Count == 0 && kind == "detail")
+        if (page.Tracks.Count == 0 && kind == PageKind.Detail)
         {
             page.Tracks.AddRange(ToTracks(page.Shelves.SelectMany(shelf => shelf.Cards)));
         }
@@ -124,9 +124,9 @@ internal static class InnerTubeParser
                 Title = title,
                 Subtitle = string.Join(" • ", details.Where(detail => detail.Length > 0)),
                 ThumbnailUrl = "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg",
-                Href = "https://music.youtube.com/watch?v=" + videoId,
+                Href = MusicUrl.Watch + videoId,
                 VideoId = videoId,
-                MediaKind = "video",
+                MediaKind = CardKind.Video,
             });
         }
         return new CatalogMore(cards, [], nextToken);
@@ -185,9 +185,10 @@ internal static class InnerTubeParser
                 Title = title,
                 Subtitle = ReadText(renderer, "shortBylineText"),
                 ThumbnailUrl = ReadThumb(renderer),
-                Href = "https://music.youtube.com/watch?v=" + videoId,
+                Href = MusicUrl.Watch + videoId,
                 Duration = ReadText(renderer, "lengthText"),
                 IsSavedSong = ReadSaving(renderer)?.IsSaved,
+                Artists = ReadArtists(renderer),
             });
         }
         return tracks;
@@ -198,9 +199,25 @@ internal static class InnerTubeParser
         foreach (var node in Walk(document.RootElement))
         {
             if (TryPath(node, out var song, "playlistPanelVideoRenderer") && ReadString(song, "videoId") == videoId)
-                return new SongState(ReadLike(song), ReadSaving(song));
+                return new SongState(ReadLike(song), ReadSaving(song), ReadArtists(song));
         }
-        return new SongState(null, null);
+        return new SongState(null, null, []);
+    }
+
+    // The line below a song is like "Luis Fonsi & Daddy Yankee • 9.2B views". The artists are what comes before the first dot.
+    private static List<ArtistLink> ReadArtists(JsonElement song)
+    {
+        var artists = new List<ArtistLink>();
+        if (!TryPath(song, out var runs, "longBylineText", "runs") || runs.ValueKind != JsonValueKind.Array) return artists;
+        foreach (var run in runs.EnumerateArray())
+        {
+            var text = ReadString(run, "text").Trim();
+            if (text == "•") break;
+            if (text is "" or "&" or "," or "and") continue;
+            var id = ReadString(run, "navigationEndpoint", "browseEndpoint", "browseId");
+            artists.Add(new ArtistLink(text, id.StartsWith("UC", StringComparison.Ordinal) ? id : ""));
+        }
+        return artists;
     }
 
     // The menu says what a click on its like would send, which is the opposite of how it is now.
@@ -373,6 +390,7 @@ internal static class InnerTubeParser
         {
             if (node.ValueKind != JsonValueKind.Object) continue;
             if (node.TryGetProperty("musicEditablePlaylistDetailHeaderRenderer", out _)) page.IsOwnPlaylist = true;
+            if (TryPath(node, out var edit, "musicPlaylistEditHeaderRenderer")) page.Privacy = ReadString(edit, "privacy");
             JsonElement header;
             if (node.TryGetProperty("musicResponsiveHeaderRenderer", out header)
                 || node.TryGetProperty("musicDetailHeaderRenderer", out header)
@@ -543,28 +561,28 @@ internal static class InnerTubeParser
 
     private static string ShelfTitleFor(HomeCard card) => card.MediaKind switch
     {
-        "song" => "songs",
-        "video" => "videos",
-        "album" => "albums",
-        "artist" => "artists",
-        "playlist" => "playlists",
+        CardKind.Song => PageTab.Songs,
+        CardKind.Video => PageTab.Videos,
+        CardKind.Album => PageTab.Albums,
+        "artist" => PageTab.Artists,
+        CardKind.Playlist => PageTab.Playlists,
         _ => "results",
     };
 
     private static string? MediaKindForTab(string tab) => tab.ToLowerInvariant() switch
     {
-        "songs" => "song",
-        "videos" => "video",
-        "albums" => "album",
-        "artists" => "artist",
+        PageTab.Songs => CardKind.Song,
+        PageTab.Videos => CardKind.Video,
+        PageTab.Albums => CardKind.Album,
+        PageTab.Artists => "artist",
         _ => null,
     };
 
     // These library cards have no page. Every request asks for English, so their names are always the same.
     private static string? ActionKindFor(string title) => title switch
     {
-        "Shuffle all" => HomeCard.ShuffleKind,
-        "New playlist" => HomeCard.NewPlaylistKind,
+        "Shuffle all" => CardKind.Shuffle,
+        "New playlist" => CardKind.NewPlaylist,
         _ => null,
     };
 
@@ -572,30 +590,30 @@ internal static class InnerTubeParser
     {
         if (!string.IsNullOrWhiteSpace(browseId))
         {
-            if (browseId.StartsWith("MPRE", StringComparison.OrdinalIgnoreCase)) return "album";
+            if (browseId.StartsWith("MPRE", StringComparison.OrdinalIgnoreCase)) return CardKind.Album;
             if (browseId.StartsWith("UC", StringComparison.OrdinalIgnoreCase) || browseId.StartsWith("MPLA", StringComparison.OrdinalIgnoreCase)) return "artist";
-            if (browseId.StartsWith("VL", StringComparison.OrdinalIgnoreCase) || browseId.StartsWith("RD", StringComparison.OrdinalIgnoreCase)) return "playlist";
+            if (browseId.StartsWith("VL", StringComparison.OrdinalIgnoreCase) || browseId.StartsWith("RD", StringComparison.OrdinalIgnoreCase)) return CardKind.Playlist;
         }
-        if (subtitle.StartsWith("Song", StringComparison.OrdinalIgnoreCase)) return "song";
-        if (subtitle.StartsWith("Video", StringComparison.OrdinalIgnoreCase)) return "video";
-        if (subtitle.StartsWith("Album", StringComparison.OrdinalIgnoreCase) || subtitle.StartsWith("Single", StringComparison.OrdinalIgnoreCase) || subtitle.StartsWith("EP", StringComparison.OrdinalIgnoreCase)) return "album";
+        if (subtitle.StartsWith("Song", StringComparison.OrdinalIgnoreCase)) return CardKind.Song;
+        if (subtitle.StartsWith("Video", StringComparison.OrdinalIgnoreCase)) return CardKind.Video;
+        if (subtitle.StartsWith("Album", StringComparison.OrdinalIgnoreCase) || subtitle.StartsWith("Single", StringComparison.OrdinalIgnoreCase) || subtitle.StartsWith("EP", StringComparison.OrdinalIgnoreCase)) return CardKind.Album;
         if (subtitle.StartsWith("Artist", StringComparison.OrdinalIgnoreCase)) return "artist";
-        if (subtitle.StartsWith("Playlist", StringComparison.OrdinalIgnoreCase)) return "playlist";
-        return string.IsNullOrWhiteSpace(videoId) ? "" : "song";
+        if (subtitle.StartsWith("Playlist", StringComparison.OrdinalIgnoreCase)) return CardKind.Playlist;
+        return string.IsNullOrWhiteSpace(videoId) ? "" : CardKind.Song;
     }
 
     private static string HrefFor(string videoId, string browseId, string playlistId)
     {
         if (!string.IsNullOrWhiteSpace(videoId))
         {
-            var href = "https://music.youtube.com/watch?v=" + videoId;
+            var href = MusicUrl.Watch + videoId;
             if (!string.IsNullOrWhiteSpace(playlistId)) href += "&list=" + playlistId;
             return href;
         }
         if (string.IsNullOrWhiteSpace(browseId)) return "";
         if (browseId.StartsWith("VL", StringComparison.OrdinalIgnoreCase))
-            return "https://music.youtube.com/playlist?list=" + browseId[2..];
-        return "https://music.youtube.com/browse/" + browseId;
+            return MusicUrl.Playlist + browseId[2..];
+        return MusicUrl.Browse + browseId;
     }
 
     private static string ChannelHref(JsonElement item)
@@ -605,7 +623,7 @@ internal static class InnerTubeParser
             if (node.ValueKind != JsonValueKind.Object) continue;
             var browseId = ReadString(node, "navigationEndpoint", "browseEndpoint", "browseId");
             if (browseId.StartsWith("UC", StringComparison.OrdinalIgnoreCase))
-                return "https://music.youtube.com/browse/" + browseId;
+                return MusicUrl.Browse + browseId;
         }
         return "";
     }
