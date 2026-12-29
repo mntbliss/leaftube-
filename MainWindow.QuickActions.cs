@@ -86,11 +86,9 @@ public sealed partial class MainWindow
             async void OnRemoveClicked() => await SetInPlaylistAsync(option, videoId, song, include: false, button);
         }
         menu.Show(button, position, settingsService.Settings.Window.FontFamily);
-        if (KnownLike(videoId) is null || !savedSongs.ContainsKey(videoId))
-        {
-            await LoadSongStateAsync(videoId);
-            ShowStates();
-        }
+        // It can be changed on a phone meanwhile.
+        await LoadSongStateAsync(videoId);
+        ShowStates();
 
         void ShowStates()
         {
@@ -102,13 +100,17 @@ public sealed partial class MainWindow
 
         async void OnLikeClicked(object sender, RoutedEventArgs e)
         {
-            await SetSongLikedAsync(button, videoId, !isLiked);
+            var change = SetSongLikedAsync(button, videoId, !isLiked, song);
+            ShowStates();
+            await change;
             ShowStates();
         }
 
         async void OnSaveClicked(object sender, RoutedEventArgs e)
         {
-            await SetSongSavedAsync(button, videoId, !isSaved);
+            var change = SetSongSavedAsync(button, videoId, !isSaved, song);
+            ShowStates();
+            await change;
             ShowStates();
         }
     }
@@ -199,7 +201,11 @@ public sealed partial class MainWindow
             {
                 // The page is drawn again without this card, so the menu cannot stay.
                 menu.Hide();
-                if (await SetListSavedAsync(button, playlistId, card, !isSaved)) await RedrawPlaylistsAsync();
+                if (await SetListSavedAsync(button, playlistId, card, !isSaved, ShowNothing)) await RedrawPlaylistsAsync();
+            }
+
+            void ShowNothing(bool isOn)
+            {
             }
         }
         menu.Show(button, position, settingsService.Settings.Window.FontFamily);
@@ -270,11 +276,15 @@ public sealed partial class MainWindow
         async void OnSaveClicked(object sender, RoutedEventArgs e)
         {
             if (page is not { } album) return;
-            var isSaved = !album.IsSaved;
-            if (!await SetListSavedAsync(button, album.PlaylistId, card, isSaved)) return;
-            album.IsSaved = album.IsLiked = isSaved;
-            pageCacheService.Set(CacheKeyFor(YoutubeUrlHelper.SectionForUrl(album.RequestedHref), album.RequestedHref), album);
+            if (await SetListSavedAsync(button, album.PlaylistId, card, !album.IsSaved, Show))
+                pageCacheService.Set(CacheKeyFor(YoutubeUrlHelper.SectionForUrl(album.RequestedHref), album.RequestedHref), album);
             ShowState();
+
+            void Show(bool isSaved)
+            {
+                album.IsSaved = album.IsLiked = isSaved;
+                ShowState();
+            }
         }
     }
 
@@ -302,21 +312,26 @@ public sealed partial class MainWindow
     private static bool IsAlbumId(string playlistId) => playlistId.StartsWith("OLAK5uy_", StringComparison.Ordinal);
 
     // For YouTube a saved playlist and a saved album are the same. The app shows them in different tabs of the library.
-    private async Task<bool> SetListSavedAsync(Button button, string playlistId, HomeCard card, bool isSaved)
+    private async Task<bool> SetListSavedAsync(Button button, string playlistId, HomeCard card, bool isSaved, Action<bool> show)
     {
-        if (playlistId.Length == 0 || !await TryAccountActionAsync(button, SaveAsync)) return false;
-        if (IsAlbumId(playlistId))
-        {
-            pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Albums)));
-            return true;
-        }
-        pageCacheService.ChangePlaylist(playlistId, SetSaved);
-        if (isSaved) AddLibraryPlaylist(new HomeCard { Title = card.Title, Subtitle = card.Subtitle, ThumbnailUrl = card.ThumbnailUrl, Href = PlaylistUrl(playlistId), MediaKind = CardKind.Playlist });
-        else RemoveLibraryPlaylist(playlistId);
-        return true;
+        return playlistId.Length > 0 && await SwitchAsync(button, "save " + playlistId, isSaved, show, SaveAsync);
 
-        Task SaveAsync() => accountActions.SetPlaylistSavedAsync(playlistId, isSaved);
-        void SetSaved(CatalogPage page) => page.IsSaved = page.IsLiked = isSaved;
+        async Task<string?> SaveAsync(bool isOn)
+        {
+            await accountActions.SetPlaylistSavedAsync(playlistId, isOn);
+            if (IsAlbumId(playlistId)) pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Albums)));
+            else RememberSaved(isOn);
+            return null;
+        }
+
+        void RememberSaved(bool isOn)
+        {
+            pageCacheService.ChangePlaylist(playlistId, SetSaved);
+            if (isOn) AddLibraryPlaylist(new HomeCard { Title = card.Title, Subtitle = card.Subtitle, ThumbnailUrl = card.ThumbnailUrl, Href = PlaylistUrl(playlistId), MediaKind = CardKind.Playlist });
+            else RemoveLibraryPlaylist(playlistId);
+
+            void SetSaved(CatalogPage page) => page.IsSaved = page.IsLiked = isOn;
+        }
     }
 
     // Home and the library show the playlists of the account.

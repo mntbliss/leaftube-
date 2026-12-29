@@ -199,7 +199,7 @@ internal static class InnerTubeParser
         foreach (var node in Walk(document.RootElement))
         {
             if (TryPath(node, out var song, "playlistPanelVideoRenderer") && ReadString(song, "videoId") == videoId)
-                return new SongState(ReadLike(song), ReadSaving(song), ReadArtists(song));
+                return new SongState(ReadLikeButton(document, videoId) ?? ReadLike(song), ReadSaving(song), ReadArtists(song));
         }
         return new SongState(null, null, []);
     }
@@ -220,6 +220,18 @@ internal static class InnerTubeParser
         return artists;
     }
 
+    // The like button of the player says it directly.
+    private static bool? ReadLikeButton(JsonDocument document, string videoId)
+    {
+        foreach (var node in Walk(document.RootElement))
+        {
+            if (!TryPath(node, out var button, "likeButtonRenderer") || ReadString(button, "target", "videoId") != videoId) continue;
+            var status = ReadString(button, "likeStatus");
+            if (status.Length > 0) return status == "LIKE";
+        }
+        return null;
+    }
+
     // The menu says what a click on its like would send, which is the opposite of how it is now.
     private static bool? ReadLike(JsonElement song)
     {
@@ -228,7 +240,7 @@ internal static class InnerTubeParser
         {
             if (!TryPath(item, out var toggle, "toggleMenuServiceItemRenderer")) continue;
             var next = ReadString(toggle, "defaultServiceEndpoint", "likeEndpoint", "status");
-            if (next is "LIKE" or "INDIFFERENT") return next == "INDIFFERENT";
+            if (next is "LIKE" or "INDIFFERENT") return next == "INDIFFERENT" || IsTrue(toggle, "isToggled");
         }
         return null;
     }
@@ -241,7 +253,7 @@ internal static class InnerTubeParser
         {
             if (!TryPath(item, out var toggle, "toggleMenuServiceItemRenderer")) continue;
             // The menu also has a like and a pin, which look the same except for the icon.
-            bool? isSaved = ReadString(toggle, "defaultIcon", "iconType") switch
+            bool? isRemoving = ReadString(toggle, "defaultIcon", "iconType") switch
             {
                 "LIBRARY_ADD" or "BOOKMARK_BORDER" => false,
                 "LIBRARY_REMOVE" or "LIBRARY_SAVED" or "BOOKMARK" => true,
@@ -249,8 +261,9 @@ internal static class InnerTubeParser
             };
             var token = ReadString(toggle, "defaultServiceEndpoint", "feedbackEndpoint", "feedbackToken");
             var otherToken = ReadString(toggle, "toggledServiceEndpoint", "feedbackEndpoint", "feedbackToken");
-            if (isSaved is null || token.Length == 0 || otherToken.Length == 0) continue;
-            return isSaved.Value ? new SongSaving(true, otherToken, token) : new SongSaving(false, token, otherToken);
+            if (isRemoving is null || token.Length == 0 || otherToken.Length == 0) continue;
+            // A saved song can still have the icon for saving. Then only the toggle tells that it is saved.
+            return isRemoving.Value ? new SongSaving(true, otherToken, token) : new SongSaving(IsTrue(toggle, "isToggled"), token, otherToken);
         }
         return null;
     }

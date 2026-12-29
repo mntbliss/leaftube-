@@ -32,11 +32,6 @@ public sealed partial class MainWindow : Window
     private AccountInfo account = AccountInfo.None;
     private bool isAccountRequested;
     private readonly SavedLibrary savedLibrary = new(AppFolder.PathOf("library.json"));
-    // Songs liked or unliked here. The YouTube page does not notice, and would keep telling the old state.
-    private readonly Dictionary<string, bool> songLikes = [];
-    private readonly Dictionary<string, bool> savedSongs = [];
-    private string savedSongVideoId = "";
-    private (string VideoId, Task Load) songStateLoad = ("", Task.CompletedTask);
     private string loadingUrl = "";
     private bool isQueueShuffled;
     private bool isAccountPageReloading;
@@ -2755,47 +2750,62 @@ public sealed partial class MainWindow : Window
 
     private async Task ToggleSavedAsync(Button button)
     {
-        if (currentPage is not { } page || !await EnsureLoggedInAsync()) return;
+        if (currentPage is not { } page || !IsLoggedIn && !await EnsureLoggedInAsync()) return;
         var playlistId = page.PlaylistId.Length > 0 ? page.PlaylistId : YoutubeUrlHelper.ReadPlaylistId(page.Href);
-        var isSaved = !page.IsSaved;
         var card = new HomeCard { Title = page.Title, Subtitle = page.Subtitle, ThumbnailUrl = page.ThumbnailUrl };
-        if (!await SetListSavedAsync(button, playlistId, card, isSaved)) return;
-        page.IsSaved = page.IsLiked = isSaved;
-        NativePageRenderer.ShowSaved(button, isSaved);
-        pageCacheService.Set(CacheKeyFor(currentSection, page.RequestedHref), page);
+        // Another page can be open when the answer comes.
+        var cacheKey = CacheKeyFor(currentSection, page.RequestedHref);
+        if (await SetListSavedAsync(button, playlistId, card, !page.IsSaved, Show)) pageCacheService.Set(cacheKey, page);
+
+        void Show(bool isSaved)
+        {
+            page.IsSaved = page.IsLiked = isSaved;
+            NativePageRenderer.ShowSaved(button, isSaved);
+        }
     }
 
     private async void OnProfileSubscribeClicked(object sender, RoutedEventArgs e)
     {
-        if (currentPage is not { } page || sender is not Button button || !await EnsureLoggedInAsync()) return;
-        var isSubscribed = !page.IsSubscribed;
-        if (page.ChannelId.Length == 0 || !await TryAccountActionAsync(button, SubscribeAsync)) return;
-        page.IsSubscribed = isSubscribed;
-        NativePageRenderer.ShowSubscribed(button, isSubscribed);
-        pageCacheService.Set(CacheKeyFor(currentSection, page.RequestedHref), page);
+        if (currentPage is not { } page || sender is not Button button || !IsLoggedIn && !await EnsureLoggedInAsync()) return;
+        if (page.ChannelId.Length == 0) return;
+        var cacheKey = CacheKeyFor(currentSection, page.RequestedHref);
+        if (!await SwitchAsync(button, "subscribe " + page.ChannelId, !page.IsSubscribed, Show, SubscribeAsync)) return;
+        pageCacheService.Set(cacheKey, page);
         pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Artists)));
 
-        Task SubscribeAsync() => accountActions.SetSubscribedAsync(page.ChannelId, isSubscribed);
+        void Show(bool isSubscribed)
+        {
+            page.IsSubscribed = isSubscribed;
+            NativePageRenderer.ShowSubscribed(button, isSubscribed);
+        }
+
+        async Task<string?> SubscribeAsync(bool isSubscribed)
+        {
+            await accountActions.SetSubscribedAsync(page.ChannelId, isSubscribed);
+            return null;
+        }
     }
 
-    // Says so at the button when YouTube did not accept it. The button is off meanwhile, so a double click does not undo it.
-    private async Task<bool> TryAccountActionAsync(Button button, Func<Task> action)
+    // Shows the new state at once. When YouTube does not accept it, shows the old one again and says so at the button.
+    // The button must stay on meanwhile. Otherwise it does not notice that the mouse leaves, and keeps its hover color.
+    private async Task<bool> SwitchAsync(Button button, string key, bool isOn, Action<bool> show, Func<bool, Task<string?>> sendAsync)
     {
-        button.IsHitTestVisible = false;
-        try
+        var refusal = await accountSwitches.SetAsync(key, isOn, show, TrySendAsync);
+        if (refusal is null) return true;
+        if (button.IsLoaded) ShowNote(button, refusal);
+        return false;
+
+        async Task<string?> TrySendAsync(bool isSent)
         {
-            await action();
-            return true;
-        }
-        catch (Exception exception) when (IsLoadFailure(exception))
-        {
-            ErrorLog.Write("account action", exception);
-            ShowNote(button, "youtube did not accept this");
-            return false;
-        }
-        finally
-        {
-            button.IsHitTestVisible = true;
+            try
+            {
+                return await sendAsync(isSent);
+            }
+            catch (Exception exception) when (IsLoadFailure(exception))
+            {
+                ErrorLog.Write("account action", exception);
+                return "youtube did not accept this";
+            }
         }
     }
 
@@ -2858,7 +2868,7 @@ public sealed partial class MainWindow : Window
     };
 
     private string CacheKeyFor(string section, string url) =>
-        section + ":v19:" + YoutubeUrlHelper.Normalize(url) + (string.Equals(section, PageKind.Search, StringComparison.OrdinalIgnoreCase) ? ":" + searchTab : "");
+        section + ":v20:" + YoutubeUrlHelper.Normalize(url) + (string.Equals(section, PageKind.Search, StringComparison.OrdinalIgnoreCase) ? ":" + searchTab : "");
 
     private static string ResolveNowPlayingThumbnail(NowPlaying nowPlaying)
     {
@@ -2899,96 +2909,6 @@ public sealed partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(match?.ChannelHref))
             await OpenNativePageAsync(PageKind.Profile, match.ChannelHref, pushHistory: true);
     }
-
-    private async void OnLikeClicked(object sender, RoutedEventArgs e)
-    {
-        if (!await EnsureLoggedInAsync()) return;
-        if (lastNowPlaying is not { VideoId.Length: > 0 } song) return;
-        await SetSongLikedAsync(LikeButton, song.VideoId, !IsSongLiked(song));
-    }
-
-    private async Task SetSongLikedAsync(Button button, string videoId, bool isLiked)
-    {
-        if (!await TryAccountActionAsync(button, LikeAsync)) return;
-        songLikes[videoId] = isLiked;
-        if (lastNowPlaying is { } playing) LikeIcon.BrushKey = SwitchBrushKey(IsSongLiked(playing));
-        pageCacheService.InvalidatePlaylist(PlaylistService.LikedMusicId);
-        pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Songs)));
-
-        Task LikeAsync() => accountActions.SetSongLikedAsync(videoId, isLiked);
-    }
-
-    private async void OnSaveSongClicked(object sender, RoutedEventArgs e)
-    {
-        if (!await EnsureLoggedInAsync()) return;
-        if (lastNowPlaying is not { VideoId.Length: > 0 } song) return;
-        await SetSongSavedAsync(SaveSongButton, song.VideoId, !savedSongs.GetValueOrDefault(song.VideoId));
-    }
-
-    private async Task SetSongSavedAsync(Button button, string videoId, bool isSaved)
-    {
-        SongSaving? saving = null;
-        if (!await TryAccountActionAsync(button, SaveAsync)) return;
-        if (saving is null)
-        {
-            ShowNote(button, "youtube only saves songs here, not videos");
-            return;
-        }
-        savedSongs[videoId] = isSaved;
-        ShowSongSaved();
-        pageCacheService.Invalidate(CacheKeyFor(PageKind.Library, LibraryUrlForTab(PageTab.Songs)));
-
-        async Task SaveAsync()
-        {
-            // Read again for every click, because the keys do not work forever.
-            saving = (await innerTubeCatalog.LoadSongStateAsync(videoId)).Saving;
-            // It can be changed already, for example on a phone.
-            if (saving is not null && saving.IsSaved != isSaved) await accountActions.SendSongSavingAsync(isSaved ? saving.AddToken : saving.RemoveToken);
-        }
-    }
-
-    private void ShowSongSaved()
-    {
-        var videoId = lastNowPlaying?.VideoId ?? "";
-        if (IsLoggedIn && videoId.Length > 0 && videoId != savedSongVideoId)
-        {
-            savedSongVideoId = videoId;
-            // The queue and most pages already came with the answer.
-            var known = lastQueueTracks.Concat(currentPage?.Tracks ?? []).FirstOrDefault(track => track.IsSavedSong is not null && YoutubeUrlHelper.ReadVideoId(track.Href) == videoId);
-            if (known is not null) savedSongs.TryAdd(videoId, known.IsSavedSong == true);
-            if (!savedSongs.ContainsKey(videoId)) _ = LoadSongStateAsync(videoId);
-        }
-        var isSaved = savedSongs.GetValueOrDefault(videoId);
-        SaveSongIcon.BrushKey = SwitchBrushKey(isSaved);
-        ToolTipService.SetToolTip(SaveSongButton, isSaved ? "remove from library songs" : "save to library songs");
-    }
-
-    // The save button and the artists both need it for a new song. They share one request.
-    private Task LoadSongStateAsync(string videoId)
-    {
-        if (songStateLoad.VideoId != videoId || songStateLoad.Load.IsCompleted) songStateLoad = (videoId, RequestSongStateAsync(videoId));
-        return songStateLoad.Load;
-    }
-
-    private async Task RequestSongStateAsync(string videoId)
-    {
-        try
-        {
-            var state = await innerTubeCatalog.LoadSongStateAsync(videoId);
-            songArtists[videoId] = state.Artists;
-            ShowArtists();
-            if (!IsLoggedIn) return;
-            // A click meanwhile knows better. The player knows the likes of the playing song itself.
-            if (state.IsLiked is { } isLiked && lastNowPlaying?.VideoId != videoId) songLikes.TryAdd(videoId, isLiked);
-            if (savedSongs.TryAdd(videoId, state.Saving?.IsSaved == true)) ShowSongSaved();
-        }
-        catch (Exception exception) when (IsLoadFailure(exception))
-        {
-            ErrorLog.Write("saved song", exception);
-        }
-    }
-
-    private bool IsSongLiked(NowPlaying song) => songLikes.TryGetValue(song.VideoId ?? "", out var isLiked) ? isLiked : song.IsLiked;
 
     private static string SwitchBrushKey(bool isOn) => isOn ? "LeafAccentBrush" : "LeafButtonInactiveBrush";
 
@@ -3160,7 +3080,8 @@ public sealed partial class MainWindow : Window
         savedLibrary.Clear();
         songLikes.Clear();
         savedSongs.Clear();
-        savedSongVideoId = "";
+        songChanges.Clear();
+        shownSongVideoId = "";
         playlistSongs.Clear();
         isAccountRequested = false;
         AccountAvatar.Visibility = Visibility.Collapsed;
@@ -4111,7 +4032,11 @@ public sealed partial class MainWindow : Window
         path.Data = new Microsoft.UI.Xaml.Media.PathGeometry { Figures = { figure } };
     }
 
-    private void OnCardOpenChanged() => UpdateVideoCornerOverlay(ContentHost.XamlRoot?.RasterizationScale ?? 1.0);
+    private void OnCardOpenChanged()
+    {
+        UpdateVideoCornerOverlay(ContentHost.XamlRoot?.RasterizationScale ?? 1.0);
+        RedrawWaitingSongList();
+    }
 
     private void UpdateVideoCornerOverlay(double scale)
     {

@@ -21,6 +21,21 @@ internal static class WindowChromeHelper
         _ = DwmSetWindowAttribute(hwnd, 34, ref borderColor, sizeof(int));
     }
 
+    // For a small window with its own round shape. Without a title bar Windows still keeps a frame of 3px around it, which is white while the window is active.
+    public static void RemoveFrame(Window window)
+    {
+        var hwnd = WindowInterop.GetHwnd(window);
+        SetWindowLongPtr(hwnd, StyleIndex, (IntPtr)((long)GetWindowLongPtr(hwnd, StyleIndex) & ~FrameStyles));
+        SetWindowLongPtr(hwnd, ExtendedStyleIndex, (IntPtr)((long)GetWindowLongPtr(hwnd, ExtendedStyleIndex) & ~ExtendedFrameStyles));
+        var noFrame = DwmFrameDisabled;
+        _ = DwmSetWindowAttribute(hwnd, DwmFramePolicy, ref noFrame, sizeof(int));
+        var square = DwmCornerSquare;
+        _ = DwmSetWindowAttribute(hwnd, DwmCornerPreference, ref square, sizeof(int));
+        var noBorder = DwmBorderNone;
+        _ = DwmSetWindowAttribute(hwnd, DwmBorderColor, ref noBorder, sizeof(int));
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
+    }
+
     // WinUI places the page 1px below the top of the window, which shows as a line above the title bar.
     // This moves every placement of the page back to the very top.
     public static void RemoveTopGap(Window window)
@@ -79,6 +94,17 @@ internal static class WindowChromeHelper
         public uint Flags;
     }
 
+    private const int StyleIndex = -16;
+    private const int ExtendedStyleIndex = -20;
+    // The title bar, the thin line and the edge for resizing.
+    private const long FrameStyles = 0x00C00000 | 0x00040000;
+    // The raised and the sunken edges.
+    private const long ExtendedFrameStyles = 0x00000001 | 0x00000100 | 0x00000200 | 0x00020000;
+    private const int DwmFramePolicy = 2;
+    private const int DwmFrameDisabled = 1;
+    private const int DwmCornerPreference = 33;
+    private const int DwmCornerSquare = 1;
+    private const int DwmBorderNone = unchecked((int)0xFFFFFFFE);
     private const int DwmUseImmersiveDarkMode = 20;
     private const int DwmBorderColor = 34;
     private const int DwmCaptionColor = 35;
@@ -99,6 +125,12 @@ internal static class WindowChromeHelper
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);

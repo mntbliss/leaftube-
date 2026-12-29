@@ -601,13 +601,22 @@ internal sealed class NativePageRenderer
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = ProfileTabSpacing };
         for (var index = 0; index < ProfileTabs.Length; index++)
         {
-            if (index == ProfileTabs.Length / 2 && middleGap > 0) tabs.Children.Add(new Border { Width = middleGap });
+            if (index == ProfileTabs.Length / 2) tabs.Children.Add(new Border { Width = middleGap });
             var tab = CreateProfileTab(ProfileTabs[index], profileTabHandler);
             ShowProfileTab(tab, ProfileTabs[index] == openTab, getBrush);
             profileTabs.Add(tab);
             tabs.Children.Add(tab);
         }
         return tabs;
+    }
+
+    // 0 leaves the gap in the middle, 1 closes it.
+    private static void MoveTabsTogether(StackPanel tabs, double middleGap, double part)
+    {
+        var distance = (middleGap + ProfileTabSpacing) / 2 * part;
+        var middle = tabs.Children.Count / 2;
+        for (var index = 0; index < tabs.Children.Count; index++)
+            if (tabs.Children[index].RenderTransform is TranslateTransform move) move.X = Math.Sign(middle - index) * distance;
     }
 
     private Border CreateProfileTab(string tab, RoutedEventHandler? clickHandler)
@@ -630,6 +639,7 @@ internal sealed class NativePageRenderer
             Height = ProfileTabHeight,
             CornerRadius = new CornerRadius(radius),
             BorderThickness = new Thickness(line),
+            RenderTransform = new TranslateTransform(),
             Tag = tab,
             Child = button,
         };
@@ -740,9 +750,18 @@ internal sealed class NativePageRenderer
         body.Children.Add(top);
         if (actions?.Overlay is { } overlay)
         {
-            var floatingTabs = CreateProfileTabs(openTab, 0, getBrush, actions.ProfileTabHandler);
+            var floatingTabs = CreateProfileTabs(openTab, avatarSize, getBrush, actions.ProfileTabHandler);
             FontHelper.Apply(floatingTabs, actions.FontFamily);
-            FloatingBar.Attach(overlay, tabs, floatingTabs, pageCleanup);
+            // The tabs come together after the avatar between them has left the page.
+            const double avatarGone = (avatarSize + ProfileTabHeight) / 2;
+            const double joinLength = 150;
+            FloatingBar.Attach(overlay, tabs, floatingTabs, avatarGone, avatarGone + joinLength, ShowJoined, pageCleanup);
+
+            void ShowJoined(double part)
+            {
+                MoveTabsTogether(tabs, avatarSize, part);
+                MoveTabsTogether(floatingTabs, avatarSize, part);
+            }
         }
         if (animate) MotionHelper.DropIn(body, 20);
         return body;
