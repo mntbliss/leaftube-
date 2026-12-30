@@ -255,7 +255,17 @@ internal static class MotionHelper
         ellipse.Radius = startRadius;
         visual.Clip = compositor.CreateGeometricClip(ellipse);
 
-        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+        // The new page is drawn first. Otherwise the first part of the opening passes before anything is on the screen.
+        if (expand)
+        {
+            element.UpdateLayout();
+            await Task.Delay(FrameMs);
+        }
+
+        // Opening starts softly, so it is seen growing from nothing.
+        var easing = expand
+            ? compositor.CreateCubicBezierEasingFunction(new Vector2(0.25f, 0.1f), new Vector2(0.25f, 1f))
+            : compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
         var radius = compositor.CreateVector2KeyFrameAnimation();
         radius.InsertKeyFrame(0f, startRadius);
         radius.InsertKeyFrame(1f, expand ? new Vector2(maxRadius, maxRadius) : Vector2.Zero, easing);

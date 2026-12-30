@@ -120,6 +120,8 @@ public sealed partial class MainWindow : Window
     private string activePlaylistKey = "";
     private int playerSceneGeneration;
     private Task songStart = Task.CompletedTask;
+    private bool isVideoStillShown;
+    private const int VideoStillTimeoutMs = 300;
     private AcrylicBackdrop? acrylicBackdrop;
     private readonly UpdateService updateService = new();
     private readonly ThemeFileWatcher themeFileWatcher;
@@ -1339,6 +1341,7 @@ public sealed partial class MainWindow : Window
         videoCornerOverlay.Hide();
         try
         {
+            await ShowVideoStillAsync();
             await MotionHelper.RevealCircleAsync(ContentHost, expand: false);
             // The rail still works during the animation. If another page was opened with it, that page stays.
             if (generation == pageLoadGeneration && section == currentSection)
@@ -1350,13 +1353,51 @@ public sealed partial class MainWindow : Window
         }
         try
         {
+            if (isPlayerPageVisible) await ShowVideoStillAsync();
             await MotionHelper.RevealCircleAsync(ContentHost, expand: true);
         }
         finally
         {
             isPlayerRevealAnimating = false;
+            _ = HideVideoStillAsync();
             ContentHost.IsHitTestVisible = true;
         }
+    }
+
+    // Windows cuts the web view with straight edges only. A solid page covers the rest of it, but acrylic is see-through,
+    // so the droplet would look square. A picture of the video is cut round like everything else.
+    private async Task ShowVideoStillAsync()
+    {
+        if (!ThemeService.IsAcrylic || !isPlayerPageVisible || !isPlayerVideoShown || WebViewHost.Opacity == 0) return;
+        try
+        {
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await YoutubeWebView.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream)
+                .AsTask().WaitAsync(TimeSpan.FromMilliseconds(VideoStillTimeoutMs));
+            stream.Seek(0);
+            var still = new BitmapImage();
+            await still.SetSourceAsync(stream);
+            VideoFrame.Background = new ImageBrush { ImageSource = still, Stretch = Stretch.UniformToFill };
+            await Task.Delay(MotionHelper.FrameMs);
+        }
+        catch (Exception exception)
+        {
+            // The frame then shows its own color during the droplet.
+            ErrorLog.Write("video still", exception);
+        }
+        isVideoStillShown = true;
+        WebViewHost.Opacity = 0;
+        videoCornerOverlay.Hide();
+    }
+
+    private async Task HideVideoStillAsync()
+    {
+        if (!isVideoStillShown) return;
+        isVideoStillShown = false;
+        ShowPlayerVideoIfReady();
+        // The video is on the screen again before the picture below it goes away.
+        await Task.Delay(MotionHelper.FadeMs);
+        if (!isVideoStillShown) VideoFrame.Background = GetThemeBrush("LeafDeepBrush");
     }
 
     private async Task SwitchToPlayerPageAsync(Task? playTask)
@@ -1923,7 +1964,7 @@ public sealed partial class MainWindow : Window
         && settingsService.Settings.YoutubeMusic.IsVideosInsteadOfPicture
         && lastNowPlaying?.IsVideo == true;
 
-    private bool ShouldShowWebViewSurface() => isLoginVisible || (isPlayerPageVisible && (!isPlayerRevealAnimating || isPlayerVideoShown) && !isThemeRevealAnimating && ((IsVideoSurfaceActive() && isVideoSurfaceReady) || isSwappingPlayerVideo || !playerVideoFadeOut.IsCompleted));
+    private bool ShouldShowWebViewSurface() => isLoginVisible || (isPlayerPageVisible && !isVideoStillShown && (!isPlayerRevealAnimating || isPlayerVideoShown) && !isThemeRevealAnimating && ((IsVideoSurfaceActive() && isVideoSurfaceReady) || isSwappingPlayerVideo || !playerVideoFadeOut.IsCompleted));
 
     private void LayoutPlayerVideoFrame()
     {
@@ -2246,7 +2287,7 @@ public sealed partial class MainWindow : Window
             WebViewHost.HorizontalAlignment = HorizontalAlignment.Left;
             WebViewHost.VerticalAlignment = VerticalAlignment.Top;
             // The video reaches a little under the border, so rounding never leaves a gap between them.
-            const double overlap = 2;
+            var overlap = ThemeService.IsAcrylic ? 0 : 2;
             var inset = Math.Max(0, VideoFrame.BorderThickness.Left - overlap);
             WebViewHost.Margin = new Thickness(point.X + inset, point.Y + inset, 0, 0);
             WebViewHost.Width = Math.Max(16, VideoFrame.ActualWidth - inset * 2);
@@ -2408,6 +2449,7 @@ public sealed partial class MainWindow : Window
 
     private void ApplyAcrylic()
     {
+        ApplyVideoThemeCorners();
         // Behind the page while the droplet closes. With acrylic the blur is shown there.
         ThemeRevealHost.Background = ThemeService.IsAcrylic ? null : GetThemeBrush("LeafThemeBlendBrush");
         if (!ThemeService.IsAcrylic)
@@ -2454,6 +2496,7 @@ public sealed partial class MainWindow : Window
         if (isThemeRevealAnimating) return;
         isThemeRevealAnimating = true;
         videoCornerOverlay.Hide();
+        await ShowVideoStillAsync();
         ChildWindowHelper.SetWebViewWindowsVisible(WindowInterop.GetHwnd(this), false);
         try
         {
@@ -2474,6 +2517,7 @@ public sealed partial class MainWindow : Window
         finally
         {
             isThemeRevealAnimating = false;
+            _ = HideVideoStillAsync();
             ShowPlayerVideoIfReady();
             if (ShouldShowWebViewSurface())
                 ShowVideoWindows();
@@ -4125,7 +4169,11 @@ public sealed partial class MainWindow : Window
         playlistLocallyReordered = true;
     }
 
-    private double VideoCornerRadius() => ThemeService.VideoCornerRadius;
+    // The corners of the web view stay square below the border. A solid page hides them, but with acrylic only the border can.
+    // The square corner reaches 0.29 of the radius into the round one, and that has to fit into the border.
+    private double VideoCornerRadius() => ThemeService.IsAcrylic
+        ? Math.Min(ThemeService.VideoCornerRadius, Math.Floor(VideoFrame.BorderThickness.Left / (1 - Math.Sqrt(0.5))))
+        : ThemeService.VideoCornerRadius;
 
     private void ApplyVideoThemeCorners()
     {
