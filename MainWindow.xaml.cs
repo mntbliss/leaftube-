@@ -2868,7 +2868,7 @@ public sealed partial class MainWindow : Window
     };
 
     private string CacheKeyFor(string section, string url) =>
-        section + ":v20:" + YoutubeUrlHelper.Normalize(url) + (string.Equals(section, PageKind.Search, StringComparison.OrdinalIgnoreCase) ? ":" + searchTab : "");
+        section + ":v21:" + YoutubeUrlHelper.Normalize(url) + (string.Equals(section, PageKind.Search, StringComparison.OrdinalIgnoreCase) ? ":" + searchTab : "");
 
     private static string ResolveNowPlayingThumbnail(NowPlaying nowPlaying)
     {
@@ -3062,7 +3062,8 @@ public sealed partial class MainWindow : Window
         try
         {
             var cacheKey = CacheKeyFor(PageKind.Profile, channelUrl);
-            if (pageCacheService.TryGet(cacheKey, out var saved, out var isStale) && !isStale && HasContent(saved)) return saved.BannerUrl;
+            // It hardly ever changes, so an old copy is good enough. Opening the channel gets a new one.
+            if (pageCacheService.TryGet(cacheKey, out var saved, out _) && HasContent(saved)) return saved.BannerUrl;
             var page = await innerTubeCatalog.LoadPageAsync(channelUrl);
             if (HasContent(page)) pageCacheService.Set(cacheKey, page);
             return page.BannerUrl;

@@ -20,6 +20,7 @@ public sealed class WebViewInjectionService
         IsVideoModeWanted = isVideosInsteadOfPicture;
         var core = webView.CoreWebView2;
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("ad-response.js"));
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("regular-videos.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("session.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("fullscreen-blocker.js"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(ReadInjection("still-listening.js"));

@@ -81,15 +81,15 @@ internal sealed class InnerTubeClient
         return JsonDocument.Parse(json);
     }
 
-    // A page of youtube.com. It is public, so nothing about the signed-in account is sent.
-    public async Task<JsonDocument> BrowsePublicAsync(string field, string value, CancellationToken cancellation = default)
+    // Something from youtube.com. It is public, so nothing about the signed-in account is sent.
+    public async Task<JsonDocument> PostPublicAsync(string endpoint, string field, string value, CancellationToken cancellation = default)
     {
         var body = new Dictionary<string, object?>
         {
             [field] = value,
             ["context"] = new { client = new { clientName = "WEB", clientVersion = "2." + DateTime.UtcNow.ToString("yyyyMMdd") + ".01.00", hl = "en", gl = "US" } },
         };
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://www.youtube.com/youtubei/v1/" + endpoint + "?prettyPrint=false")
         {
             Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
         };

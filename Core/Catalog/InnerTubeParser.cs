@@ -1,10 +1,15 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace leaftube.Core.Catalog;
 
 internal static class InnerTubeParser
 {
+    // One search brings up to 60 Shorts. More than this would hide the normal videos.
+    private const int MaxShorts = 10;
+    private const string TopResult = "top result";
+
     public static CatalogPage ParseSearch(JsonDocument document, string url, string tab)
     {
         var page = NewPage(PageKind.Search, url);
@@ -16,7 +21,7 @@ internal static class InnerTubeParser
             {
                 var card = ReadCardShelf(cardShelf);
                 if (card is not null)
-                    page.Shelves.Add(new HomeShelf { Title = "top result", Cards = [card] });
+                    page.Shelves.Add(new HomeShelf { Title = TopResult, Cards = [card] });
             }
 
             foreach (var item in SectionItems(section))
@@ -110,26 +115,92 @@ internal static class InnerTubeParser
         {
             if (TryPath(node, out var more, "continuationItemViewModel"))
                 nextToken = Walk(more).Select(inner => ReadString(inner, "continuationCommand", "token")).FirstOrDefault(token => token.Length > 0) ?? "";
-            if (!TryPath(node, out var video, "lockupViewModel") || ReadString(video, "contentType") != "LOCKUP_CONTENT_TYPE_VIDEO") continue;
-            var videoId = ReadString(video, "contentId");
-            var title = ReadString(video, "metadata", "lockupMetadataViewModel", "title", "content");
-            if (videoId.Length == 0 || title.Length == 0) continue;
-            string[] details =
-            [
-                ReadString(video, "metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows", "0", "metadataParts", "0", "text", "content"),
-                ReadString(video, "metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows", "1", "metadataParts", "0", "text", "content"),
-            ];
-            cards.Add(new HomeCard
-            {
-                Title = title,
-                Subtitle = string.Join(" • ", details.Where(detail => detail.Length > 0)),
-                ThumbnailUrl = "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg",
-                Href = MusicUrl.Watch + videoId,
-                VideoId = videoId,
-                MediaKind = CardKind.Video,
-            });
+            if (ReadUpload(node) is { } card) cards.Add(card);
         }
         return new CatalogMore(cards, [], nextToken);
+    }
+
+    // YouTube Music finds only music. The search of youtube.com also finds all other videos and Shorts, and fits better, so it goes first.
+    public static void AddPublicVideos(JsonDocument document, CatalogPage page, int limit)
+    {
+        var cards = new List<HomeCard>();
+        var shortCount = 0;
+        foreach (var node in Walk(document.RootElement))
+        {
+            var card = ReadVideo(node) ?? ReadUpload(node);
+            if (card is null && shortCount < MaxShorts && ReadShort(node) is { } found)
+            {
+                card = found;
+                shortCount++;
+            }
+            if (card is not null && !cards.Exists(existing => existing.VideoId == card.VideoId)) cards.Add(card);
+            if (cards.Count == limit) break;
+        }
+        if (cards.Count == 0) return;
+
+        var shelf = page.Shelves.Find(existing => existing.Title == PageTab.Videos);
+        if (shelf is null) page.Shelves.Add(shelf = new HomeShelf { Title = PageTab.Videos });
+        shelf.Cards = [.. cards, .. shelf.Cards.Where(card => !cards.Exists(existing => existing.VideoId == card.VideoId))];
+        page.Tracks.AddRange(ToTracks(cards));
+    }
+
+    // For a video that is not music, YouTube Music puts something else at the top. The first video goes there when only it has all words of the search.
+    public static void FixTopResult(CatalogPage page, string query)
+    {
+        var words = ReadWords(query);
+        var video = page.Shelves.Find(shelf => shelf.Title == PageTab.Videos)?.Cards.FirstOrDefault();
+        if (words.Count == 0 || video is null || !HasWords(video)) return;
+        var top = page.Shelves.Find(shelf => shelf.Title == TopResult);
+        if (top is null) page.Shelves.Insert(0, new HomeShelf { Title = TopResult, Cards = [video] });
+        else if (!top.Cards.Exists(HasWords)) top.Cards = [video];
+
+        bool HasWords(HomeCard card) => words.IsSubsetOf(ReadWords(card.Title + " " + card.Subtitle));
+    }
+
+    // "Don't" and "dont" are the same word.
+    private static HashSet<string> ReadWords(string text) =>
+        Regex.Matches(text.Replace("'", "").Replace("’", "").ToLowerInvariant(), @"\w+").Select(match => match.Value).ToHashSet();
+
+    private static HomeCard? ReadUpload(JsonElement node)
+    {
+        if (!TryPath(node, out var video, "lockupViewModel") || ReadString(video, "contentType") != "LOCKUP_CONTENT_TYPE_VIDEO") return null;
+        return PublicCard(
+            ReadString(video, "contentId"),
+            ReadString(video, "metadata", "lockupMetadataViewModel", "title", "content"),
+            ReadString(video, "metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows", "0", "metadataParts", "0", "text", "content"),
+            ReadString(video, "metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows", "1", "metadataParts", "0", "text", "content"));
+    }
+
+    private static HomeCard? ReadVideo(JsonElement node)
+    {
+        if (!TryPath(node, out var video, "videoRenderer")) return null;
+        var card = PublicCard(ReadString(video, "videoId"), ReadText(video, "title"), ReadText(video, "ownerText"), ReadText(video, "shortViewCountText"), ReadText(video, "lengthText"));
+        var channelId = ReadString(video, "ownerText", "runs", "0", "navigationEndpoint", "browseEndpoint", "browseId");
+        if (card is not null && channelId.Length > 0) card.ChannelHref = MusicUrl.Browse + channelId;
+        return card;
+    }
+
+    private static HomeCard? ReadShort(JsonElement node)
+    {
+        if (!TryPath(node, out var video, "shortsLockupViewModel")) return null;
+        return PublicCard(
+            ReadString(video, "onTap", "innertubeCommand", "reelWatchEndpoint", "videoId"),
+            ReadString(video, "overlayMetadata", "primaryText", "content"),
+            ReadString(video, "overlayMetadata", "secondRow", "metadataParts", "0", "text", "content"));
+    }
+
+    private static HomeCard? PublicCard(string videoId, string title, params string[] details)
+    {
+        if (videoId.Length == 0 || title.Length == 0) return null;
+        return new HomeCard
+        {
+            Title = title,
+            Subtitle = string.Join(" • ", details.Where(detail => detail.Length > 0)),
+            ThumbnailUrl = "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg",
+            Href = MusicUrl.Watch + videoId,
+            VideoId = videoId,
+            MediaKind = CardKind.Video,
+        };
     }
 
     // YouTube has two ways to say that a list goes on: an extra last item, or a value next to the items.

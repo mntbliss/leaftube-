@@ -7,8 +7,11 @@ internal sealed class InnerTubeCatalogService
     // Without a radio playlist id, "next" returns only the requested song.
     private const string RadioPlaylistPrefix = "RDAMVM";
 
-    // A channel page does not wait longer than this for what comes from youtube.com.
+    // A page does not wait longer than this for what comes from youtube.com.
     private static readonly TimeSpan PublicTimeout = TimeSpan.FromSeconds(3);
+
+    // The tab "all" also has songs and albums, so it shows only the best videos of youtube.com.
+    private const int VideosNextToSongs = 10;
 
     // Every channel has a playlist with all its uploads. Its id is the one of the channel with another start.
     private const string UploadsPrefix = "VLUU";
@@ -61,8 +64,12 @@ internal sealed class InnerTubeCatalogService
             var body = new Dictionary<string, object?> { ["query"] = query };
             var filter = SearchParams(searchTab);
             if (!string.IsNullOrWhiteSpace(filter)) body["params"] = filter;
+            var publicVideos = searchTab is PageTab.All or PageTab.Videos ? LoadPublicAsync("search", "query", query) : Task.FromResult<JsonDocument?>(null);
             using var document = await client.PostAsync("search", body);
             var page = InnerTubeParser.ParseSearch(document, url, searchTab);
+            using var videos = await publicVideos;
+            if (videos is not null) InnerTubeParser.AddPublicVideos(videos, page, searchTab == PageTab.All ? VideosNextToSongs : int.MaxValue);
+            if (searchTab == PageTab.All) InnerTubeParser.FixTopResult(page, query);
             page.RequestedHref = url;
             return page;
         }
@@ -71,8 +78,8 @@ internal sealed class InnerTubeCatalogService
         var isChannel = section == PageKind.Profile && browseId.StartsWith("UC", StringComparison.Ordinal);
         var session = client.Session;
         var recommendations = section == PageKind.Explore && session.IsLoggedIn ? LoadRecommendationsAsync() : null;
-        var publicChannel = isChannel ? LoadPublicAsync(browseId) : Task.FromResult<JsonDocument?>(null);
-        var publicUploads = isChannel ? LoadPublicAsync(UploadsPrefix + browseId["UC".Length..]) : Task.FromResult<JsonDocument?>(null);
+        var publicChannel = isChannel ? LoadPublicAsync("browse", "browseId", browseId) : Task.FromResult<JsonDocument?>(null);
+        var publicUploads = isChannel ? LoadPublicAsync("browse", "browseId", UploadsPrefix + browseId["UC".Length..]) : Task.FromResult<JsonDocument?>(null);
         using var browse = await client.PostAsync("browse", new Dictionary<string, object?> { ["browseId"] = browseId });
         var browsePage = InnerTubeParser.ParseBrowse(browse, url);
         browsePage.RequestedHref = url;
@@ -118,16 +125,16 @@ internal sealed class InnerTubeCatalogService
     }
 
     // Only adds to the page, so the page opens without it when this fails.
-    private async Task<JsonDocument?> LoadPublicAsync(string browseId)
+    private async Task<JsonDocument?> LoadPublicAsync(string endpoint, string field, string value)
     {
         try
         {
             using var timeout = new CancellationTokenSource(PublicTimeout);
-            return await client.BrowsePublicAsync("browseId", browseId, timeout.Token);
+            return await client.PostPublicAsync(endpoint, field, value, timeout.Token);
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or JsonException)
         {
-            ErrorLog.Write("youtube.com " + browseId, exception);
+            ErrorLog.Write("youtube.com " + endpoint + " " + value, exception);
             return null;
         }
     }
@@ -165,7 +172,7 @@ internal sealed class InnerTubeCatalogService
 
     public async Task<CatalogMore> LoadMoreUploadsAsync(string token)
     {
-        using var document = await client.BrowsePublicAsync("continuation", token);
+        using var document = await client.PostPublicAsync("browse", "continuation", token);
         return InnerTubeParser.ParseUploads(document);
     }
 
