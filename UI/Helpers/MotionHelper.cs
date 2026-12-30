@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace leaftube.UI.Helpers;
 
@@ -181,6 +182,68 @@ internal static class MotionHelper
     {
         SlideCaptionLayer(fade, entered);
         SlideCaptionLayer(title, entered);
+    }
+
+    public const int FadeMs = 180;
+    public const int ResizeMs = 240;
+    // Long enough for a change to be on the screen.
+    public const int FrameMs = 40;
+
+    public static void Fade(UIElement element, double opacity)
+    {
+        element.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(FadeMs) };
+        element.Opacity = opacity;
+    }
+
+    // At once, also when it is fading.
+    public static void SetOpacity(UIElement element, double opacity)
+    {
+        element.OpacityTransition = null;
+        element.Opacity = opacity;
+    }
+
+    // From now on the element fades every time it is shown or hidden.
+    public static void FadeOnVisibility(UIElement element)
+    {
+        var compositor = ElementCompositionPreview.GetElementVisual(element).Compositor;
+        ElementCompositionPreview.SetImplicitShowAnimation(element, CreateFade(0f, 1f));
+        ElementCompositionPreview.SetImplicitHideAnimation(element, CreateFade(1f, 0f));
+
+        ScalarKeyFrameAnimation CreateFade(float from, float to)
+        {
+            var fade = compositor.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0f, from);
+            fade.InsertKeyFrame(1f, to);
+            fade.Duration = TimeSpan.FromMilliseconds(FadeMs);
+            fade.Target = "Opacity";
+            return fade;
+        }
+    }
+
+    // The element has its new size already, and grows or shrinks into it from the old one.
+    public static void ResizeFrom(FrameworkElement element, double width, double height)
+    {
+        var story = new Storyboard();
+        Add("Width", width, element.Width);
+        Add("Height", height, element.Height);
+        story.Begin();
+
+        void Add(string property, double from, double to)
+        {
+            var animation = new DoubleAnimation
+            {
+                From = from,
+                To = to,
+                // A little shorter than the wait for it.
+                Duration = TimeSpan.FromMilliseconds(ResizeMs - 40),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+                EnableDependentAnimation = true,
+                FillBehavior = FillBehavior.Stop,
+            };
+            Storyboard.SetTarget(animation, element);
+            Storyboard.SetTargetProperty(animation, property);
+            story.Children.Add(animation);
+        }
     }
 
     public static void CoverDropOut(UIElement element) => MoveOut(element, new Vector3(0, 28, 0));

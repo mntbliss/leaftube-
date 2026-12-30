@@ -39,6 +39,10 @@ try {
     dotnet vpk pack --packId $packageId --packTitle leaftube --packAuthors mntbliss --packVersion $Version --runtime win-x64 --packDir $appFolder --mainExe leaftube.exe --icon Assets\AppIcon.ico --outputDir $releaseFolder
     Assert-Success 'pack'
 
+    # The app shows this number when it is started from a build folder and not installed.
+    $project = Join-Path $root 'leaftube.csproj'
+    [IO.File]::WriteAllText($project, ([IO.File]::ReadAllText($project) -replace '<Version>[^<]*</Version>', "<Version>$Version</Version>"))
+
     # Files of the earlier version are already on GitHub.
     Get-ChildItem $releaseFolder -Filter *.nupkg | Where-Object { $_.Name -notlike "*-$Version-*" } | Remove-Item
     Get-ChildItem $releaseFolder | Select-Object Name, @{ Name = 'MB'; Expression = { [math]::Round($_.Length / 1MB, 1) } }

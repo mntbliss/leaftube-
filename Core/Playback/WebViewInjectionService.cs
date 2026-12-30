@@ -55,6 +55,10 @@ public sealed class WebViewInjectionService
         }
     }
 
+    public async Task TintVideoAsync(WebView2 webView, string cssColor, bool isTinted, int durationMs) =>
+        await webView.ExecuteScriptAsync("typeof window.__leafTintVideo === 'function' && window.__leafTintVideo("
+            + $"'{cssColor}', {(isTinted ? "true" : "false")}, {durationMs})");
+
     public async Task SetVideoModeAsync(WebView2 webView, bool wantVideo)
     {
         IsVideoModeWanted = wantVideo;

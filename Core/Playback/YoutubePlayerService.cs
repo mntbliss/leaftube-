@@ -323,6 +323,16 @@ public sealed class YoutubePlayerService
     public async Task<bool> IsReadyAsync() =>
         await ExecuteJsonAsync<bool>("typeof document.getElementById('movie_player')?.loadVideoById === 'function' && typeof window.__leafPlayVideo === 'function'");
 
+    // Null until this song plays.
+    public async Task<bool?> HasPictureAsync(string videoId) => await ExecuteJsonAsync<bool?>($$"""
+        (() => {
+          const api = document.querySelector('ytmusic-player-bar')?.playerApi_ || document.getElementById('movie_player');
+          const video = document.querySelector('#movie_player video');
+          const isPlaying = api?.getVideoData?.()?.video_id === {{JsonSerializer.Serialize(videoId)}} && [1, 2].includes(api.getPlayerState());
+          return isPlaying && video?.readyState >= 2 ? video.videoWidth > 0 : null;
+        })()
+        """);
+
     public async Task<string> ReadCurrentVideoIdAsync()
     {
         const string script = """

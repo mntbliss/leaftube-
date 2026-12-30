@@ -143,6 +143,27 @@
         return videoFillsViewport(video)
     }
 
+    // Fades the video into one color, or out of it. The app cannot make the web view see-through itself:
+    // what is behind its own window would shine through, and that is white.
+    window.__leafTintVideo = function (color, isTinted, durationMs) {
+        const id = 'leaf-video-tint'
+        let tint = document.getElementById(id)
+        if (!tint) {
+            if (!isTinted) return
+            tint = document.createElement('div')
+            tint.id = id
+            tint.style.cssText = 'position:fixed;inset:0;opacity:0;visibility:visible;pointer-events:none;z-index:2147483647'
+        }
+        // The last element is above the player. Moving it again would restart the fade.
+        if (document.documentElement.lastElementChild !== tint) document.documentElement.appendChild(tint)
+        tint.style.background = color
+        tint.style.transition = 'none'
+        tint.style.opacity = getComputedStyle(tint).opacity
+        tint.getBoundingClientRect()
+        tint.style.transition = 'opacity ' + durationMs + 'ms ease'
+        tint.style.opacity = isTinted ? '1' : '0'
+    }
+
     window.__leafPinVideoSurface = pinVideoSurface
     window.__leafClearVideoSurface = function () {
         window.__leafVideoSurfaceWanted = false
@@ -150,6 +171,8 @@
         if (style) style.remove()
         const hidden = document.getElementById('leaf-hidden-player-style')
         if (hidden) hidden.remove()
+        const tint = document.getElementById('leaf-video-tint')
+        if (tint) tint.remove()
         restorePlayerHome()
     }
 

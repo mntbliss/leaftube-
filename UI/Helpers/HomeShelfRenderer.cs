@@ -11,6 +11,7 @@ internal sealed class HomeShelfRenderer
     private const double CardDistance = 20;
     private const double CardMargin = 6;
     public const double CardArtSize = 156;
+    public const int QueueCubeSize = 108;
     public const double CardSpacing = CardDistance - CardMargin * 2;
     // Between cards and a title only the card has a margin.
     public const double TitleSpacing = CardDistance - CardMargin;
@@ -365,31 +366,39 @@ internal sealed class HomeShelfRenderer
         EventCleanup cleanup)
     {
         var (titleOverlay, fadeOverlay) = CreateCaption(track.Title, fontSize: 11, margin: 8, fadeHeight: 46, cornerRadius: 16);
-        var cover = new Grid { Width = 108, Height = 108 };
+        var cover = new Grid { Width = QueueCubeSize, Height = QueueCubeSize };
         cover.Children.Add(fadeOverlay);
         cover.Children.Add(titleOverlay);
         var frame = new Border
         {
-            Width = 108,
-            Height = 108,
+            Width = QueueCubeSize,
+            Height = QueueCubeSize,
             CornerRadius = new CornerRadius(16),
             Background = getBrush("LeafSurfaceBrush"),
+            // The border of the playing song lies on the cover, so the cover keeps its size.
+            BorderThickness = new Thickness(2),
+            BackgroundSizing = BackgroundSizing.OuterBorderEdge,
             Child = cover,
         };
-        _ = LoadArtIntoBorderAsync(frame, track.ThumbnailUrl, track.Href);
         var button = new Button
         {
             Style = (Style)Application.Current.Resources["LeafCardButtonStyle"],
             Content = frame,
             Tag = track,
             Margin = new Thickness(4),
-            Width = 108,
-            Height = 108,
+            Width = QueueCubeSize,
+            Height = QueueCubeSize,
         };
         ToolTipService.SetToolTip(button, track.Title);
         cleanup.Click(button, clickHandler);
         MotionHelper.LiftOnHover(button, cleanup);
         return button;
+    }
+
+    public static void RenameQueueCube(Button cube, string title)
+    {
+        if (cube.Content is Border { Child: Grid cover } && cover.Children.OfType<TextBlock>().FirstOrDefault() is { } caption) caption.Text = title;
+        ToolTipService.SetToolTip(cube, title);
     }
 
     public static string ResolveMediaKind(HomeCard card)
@@ -537,8 +546,7 @@ internal sealed class HomeShelfRenderer
         }
 
         // The small image is already as big as a card. On screens with a larger scale it is not.
-        var scale = App.MainWindowInstance?.Content?.XamlRoot?.RasterizationScale ?? 1;
-        if (loaded && size != ImageCache.FullSize && size * scale <= ImageFallbackHelper.LowResHeight) return true;
+        if (loaded && size != ImageCache.FullSize && size * ImageCache.ScreenScale <= ImageFallbackHelper.LowResHeight) return true;
 
         foreach (var highUrl in ImageFallbackHelper.HighResUrls(thumbnailUrl, href))
         {
@@ -562,8 +570,10 @@ internal sealed class HomeShelfRenderer
         return loaded;
     }
 
-    private static void SetArt(Border frame, Microsoft.UI.Xaml.Media.Imaging.BitmapImage bitmap)
+    private static void SetArt(Border frame, Microsoft.UI.Xaml.Media.Imaging.BitmapSource bitmap)
     {
+        // A new brush makes the cover flash, even with the same picture.
+        if (frame.Background is ImageBrush shown && ReferenceEquals(shown.ImageSource, bitmap)) return;
         frame.Background = new ImageBrush
         {
             ImageSource = bitmap,

@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
 namespace leaftube.Core.Catalog;
@@ -43,6 +45,27 @@ public static class RemoteImageHelper
         // Without this a small card would keep the whole picture in memory. Covers are never taller than wide.
         if (height > 0) bitmap.DecodePixelHeight = height;
         await bitmap.SetSourceAsync(stream);
+        return bitmap;
+    }
+
+    // Windows unpacks a BitmapImage again when its card is redrawn, and the card is empty until that is done.
+    // These pixels are always ready, so the card never flashes. They need more memory, so this is only for small covers.
+    public static async Task<BitmapSource> DecodePixelsAsync(byte[] bytes, int height)
+    {
+        using var stream = new MemoryStream(bytes);
+        var decoder = await BitmapDecoder.CreateAsync(stream.AsRandomAccessStream());
+        var shrink = Math.Min(1, (double)height / decoder.PixelHeight);
+        var transform = new BitmapTransform
+        {
+            ScaledWidth = (uint)Math.Max(1, Math.Round(decoder.PixelWidth * shrink)),
+            ScaledHeight = (uint)Math.Max(1, Math.Round(decoder.PixelHeight * shrink)),
+            InterpolationMode = BitmapInterpolationMode.Fant,
+        };
+        var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
+            ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.ColorManageToSRgb);
+        var bitmap = new WriteableBitmap((int)transform.ScaledWidth, (int)transform.ScaledHeight);
+        using (var pixels = bitmap.PixelBuffer.AsStream()) pixels.Write(data.DetachPixelData());
+        bitmap.Invalidate();
         return bitmap;
     }
 }

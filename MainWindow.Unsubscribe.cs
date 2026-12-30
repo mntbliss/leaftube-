@@ -13,7 +13,7 @@ public sealed partial class MainWindow
 
     // Each list in the settings and the queue is made again on its own, so each has its own.
     private readonly EventCleanup railCleanup = new();
-    private readonly EventCleanup queueCleanup = new();
+    private readonly List<QueueCube> queueCubes = [];
     private readonly EventCleanup pluginListCleanup = new();
     private readonly EventCleanup lookListsCleanup = new();
     private readonly EventCleanup acrylicListCleanup = new();
@@ -24,8 +24,9 @@ public sealed partial class MainWindow
         UnsubscribeTimers();
         UnsubscribeWindow();
         nativePageRenderer.Close(NativePageContent);
-        foreach (var cleanup in new[] { railCleanup, queueCleanup, pluginListCleanup, lookListsCleanup, acrylicListCleanup, handleListCleanup, artistCleanup })
+        foreach (var cleanup in new[] { railCleanup, pluginListCleanup, lookListsCleanup, acrylicListCleanup, handleListCleanup, artistCleanup })
             cleanup.Run();
+        foreach (var cube in queueCubes) cube.Close();
         pageScroll.Dispose();
         queueScroll.Dispose();
         settingsScroll.Dispose();

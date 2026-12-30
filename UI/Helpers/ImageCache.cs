@@ -6,10 +6,12 @@ namespace leaftube.UI.Helpers;
 // Keeps the covers used last. Older ones are dropped, and are freed once nothing on screen shows them.
 internal static class ImageCache
 {
-    // For covers of any size. Small covers are kept in one of the two sizes below.
+    // For covers of any size. Small covers are kept in one of the sizes below.
     public const int FullSize = 0;
 
     private const int IconSize = 64;
+    // The songs next to the player. These covers are kept as pixels, see RemoteImageHelper.DecodePixelsAsync.
+    private const int QueueSize = 110;
     private const int CardSize = 180;
     private const long MaxBytes = 96L * 1024 * 1024;
     private const int BytesPerPixel = 4;
@@ -17,24 +19,28 @@ internal static class ImageCache
 
     private static readonly Dictionary<string, LinkedListNode<Entry>> memory = new(StringComparer.OrdinalIgnoreCase);
     private static readonly LinkedList<Entry> newestFirst = [];
-    private static readonly Dictionary<string, Task<BitmapImage?>> inflight = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, Task<BitmapSource?>> inflight = new(StringComparer.OrdinalIgnoreCase);
     private static long usedBytes;
 
     // The size to load for a cover shown this big. An unknown size (NaN) loads the whole image.
     public static int SizeFor(double shownSize) => shownSize switch
     {
         <= IconSize => IconSize,
+        <= QueueSize => QueueSize,
         <= CardSize => CardSize,
         _ => FullSize,
     };
 
-    public static Task<BitmapImage?> GetAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size) =>
+    // 1.5 when Windows shows everything at 150%.
+    public static double ScreenScale => App.MainWindowInstance?.Content?.XamlRoot?.RasterizationScale ?? 1;
+
+    public static Task<BitmapSource?> GetAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size) =>
         GetAsync(imageUrl, dispatcherQueue, size, allowFallbacks: true);
 
-    public static Task<BitmapImage?> GetExactAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size) =>
+    public static Task<BitmapSource?> GetExactAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size) =>
         GetAsync(imageUrl, dispatcherQueue, size, allowFallbacks: false);
 
-    private static async Task<BitmapImage?> GetAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size, bool allowFallbacks)
+    private static async Task<BitmapSource?> GetAsync(string? imageUrl, DispatcherQueue dispatcherQueue, int size, bool allowFallbacks)
     {
         if (string.IsNullOrWhiteSpace(imageUrl)) return null;
         var key = $"{size} {imageUrl}";
@@ -61,7 +67,7 @@ internal static class ImageCache
         }
     }
 
-    private static void Keep(string key, BitmapImage bitmap)
+    private static void Keep(string key, BitmapSource bitmap)
     {
         if (memory.ContainsKey(key)) return;
         var entry = new Entry(key, bitmap, (long)bitmap.PixelWidth * bitmap.PixelHeight * BytesPerPixel);
@@ -84,7 +90,7 @@ internal static class ImageCache
         usedBytes -= node.Value.Bytes;
     }
 
-    private static async Task<BitmapImage?> LoadCoreAsync(string imageUrl, DispatcherQueue dispatcherQueue, int size, bool allowFallbacks)
+    private static async Task<BitmapSource?> LoadCoreAsync(string imageUrl, DispatcherQueue dispatcherQueue, int size, bool allowFallbacks)
     {
         byte[]? bytes = null;
         var candidates = allowFallbacks ? ImageFallbackHelper.BuildFallbacks(imageUrl) : [imageUrl];
@@ -95,7 +101,7 @@ internal static class ImageCache
         }
         if (bytes is null) return null;
 
-        var completion = new TaskCompletionSource<BitmapImage?>();
+        var completion = new TaskCompletionSource<BitmapSource?>();
         if (!dispatcherQueue.TryEnqueue(Decode)) completion.TrySetResult(null);
         return await completion.Task;
 
@@ -103,7 +109,9 @@ internal static class ImageCache
         {
             try
             {
-                completion.TrySetResult(await RemoteImageHelper.DecodeAsync(bytes, size));
+                completion.TrySetResult(size == QueueSize
+                    ? await RemoteImageHelper.DecodePixelsAsync(bytes, (int)Math.Ceiling(size * ScreenScale))
+                    : await RemoteImageHelper.DecodeAsync(bytes, size));
             }
             catch
             {
@@ -112,10 +120,10 @@ internal static class ImageCache
         }
     }
 
-    private sealed class Entry(string key, BitmapImage bitmap, long bytes)
+    private sealed class Entry(string key, BitmapSource bitmap, long bytes)
     {
         public string Key { get; } = key;
-        public BitmapImage Bitmap { get; } = bitmap;
+        public BitmapSource Bitmap { get; } = bitmap;
         public long Bytes { get; } = bytes;
         public DateTime LastUsed { get; set; } = DateTime.UtcNow;
     }

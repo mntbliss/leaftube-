@@ -90,6 +90,8 @@ public sealed partial class MainWindow : Window
     // The queue and the cover may take this much longer than the video.
     private const int PlayerDetailsTimeoutMs = 800;
     private const int ScenePollMs = 40;
+    // About as many as fit on the page.
+    private const int VisibleQueueCubes = 14;
     private const int VideoFitAttempts = 12;
     private string queueLoadingVideoId = "";
     private int queueRefreshAttempts;
@@ -123,8 +125,18 @@ public sealed partial class MainWindow : Window
     private readonly ThemePicker themePicker;
     private readonly SmoothScroll pageScroll;
     private const int OldPageFreeDelayMs = 2000;
-    private bool playerRevealVideoShown;
+    private bool isPlayerVideoShown;
+    // The video on the player page, or its frame while the next one loads. Otherwise the cover is shown.
+    private string shownPlayerVideoId = "";
+    private bool isFadingInPlayerVideo;
+    private bool isResizingPlayerVideo;
     private bool isSwappingPlayerVideo;
+    private Task playerVideoFadeOut = Task.CompletedTask;
+    // YouTube sometimes holds a video back for seconds. The cover is shown then, instead of an empty frame.
+    private const int NextVideoAttempts = 40;
+    private const int NextVideoPollMs = 40;
+    // A song that plays this many polls without a picture has none.
+    private const int NoPictureAttempts = 10;
     private bool isQueueAutoScrolling;
     private DateTime lastUserQueueScrollUtc = DateTime.MinValue;
     private DateTime lastAutoscrollUtc = DateTime.MinValue;
@@ -147,6 +159,7 @@ public sealed partial class MainWindow : Window
         pageScroll.TakeWheel(NativePageContent);
         queueScroll = new SmoothScroll(QueueScrollViewer);
         queueScroll.TakeWheel(QueueHost);
+        MotionHelper.FadeOnVisibility(PlayerCoverHost);
         settingsScroll = new SmoothScroll(SettingsScrollViewer);
         settingsScroll.TakeWheel(SettingsContent);
         Title = "leaftube";
@@ -505,9 +518,9 @@ public sealed partial class MainWindow : Window
     private async Task SyncPlayerPageAsync(NowPlaying nowPlaying)
     {
         var videoId = nowPlaying.VideoId ?? "";
-        if (!string.IsNullOrWhiteSpace(videoId) && videoId != lastQueueVideoId && ToggleShowsVideo() && lastAppliedVideoSurface == true)
+        if (NeedsVideoSwap())
             _ = SwapPlayerVideoAsync();
-        else if (IsPlayerSurfaceOutdated() && !isPreparingPlayerSurface)
+        else if (IsPlayerSurfaceOutdated() && !isPreparingPlayerSurface && !isSwappingPlayerVideo)
             ApplyPlayerSurfaceMode();
         UpdatePlayerModeToggle(animate: lastToggleShowsVideo != ToggleShowsVideo());
         if (videoId != lastQueueVideoId)
@@ -672,6 +685,7 @@ public sealed partial class MainWindow : Window
         isPlayerPageVisible = false;
         lastAppliedVideoSurface = null;
         isVideoSurfaceReady = false;
+        isPlayerVideoShown = false;
         isLoginVisible = false;
         LoginChrome.Visibility = Visibility.Collapsed;
         PageHost.IsHitTestVisible = true;
@@ -1066,6 +1080,7 @@ public sealed partial class MainWindow : Window
     {
         if (songLoader is null || playerService is null) return;
         songToResume = null;
+        _ = SwapPlayerVideoAsync();
         href = AttachPlaylistContext(href, fromQueue, fromPlaylist);
         var videoId = YoutubeUrlHelper.ReadVideoId(href);
         await injectionService.ApplyPlaybackHelpersAsync(YoutubeWebView);
@@ -1106,6 +1121,8 @@ public sealed partial class MainWindow : Window
         queueNextToken = "";
         activePlaylistId = "";
         activePlaylistKey = "";
+        // Asked now and not when the song has started, so the list is there before the player page opens.
+        if (lastNowPlaying?.VideoId == videoId) _ = RefreshQueueAsync();
     }
 
     private bool IsNearQueueEnd() =>
@@ -1150,7 +1167,7 @@ public sealed partial class MainWindow : Window
             var added = more.Tracks.Select(WithActivePlaylistId).ToArray();
             if (isQueueShuffled) Random.Shared.Shuffle(added);
             lastQueueTracks.AddRange(added);
-            if (isPlayerPageVisible) RenderQueue(lastQueueTracks.ToList(), force: true);
+            if (isPlayerPageVisible) RenderQueue(lastQueueTracks.ToList());
         }
         partLoads.Remove(token);
     }
@@ -1363,7 +1380,7 @@ public sealed partial class MainWindow : Window
         ShowArtists();
         lastAppliedVideoSurface = null;
         isVideoSurfaceReady = false;
-        playerRevealVideoShown = false;
+        isPlayerVideoShown = false;
         SetWebViewHostMode(WebViewHostMode.Hidden);
         UpdatePlayerModeToggle(animate: false);
 
@@ -1376,7 +1393,7 @@ public sealed partial class MainWindow : Window
         }
         // Too slow. Open with the cover, the video follows once it is ready.
         playerSceneGeneration++;
-        if (isPlayerPageVisible && !playerRevealVideoShown) ApplyPlayerSurfaceMode();
+        if (isPlayerPageVisible && !isPlayerVideoShown) ApplyPlayerSurfaceMode();
     }
 
     private async Task PreparePlayerSceneAsync(Task? playTask, int generation)
@@ -1412,6 +1429,8 @@ public sealed partial class MainWindow : Window
             if (IsOutdated()) return;
             PlayerPageHost.UpdateLayout();
             MaybeAutoscrollQueue(force: true);
+            // Lets the covers be drawn before the droplet opens.
+            await Task.Delay(MotionHelper.FrameMs);
         }
         catch (Exception exception)
         {
@@ -1430,6 +1449,9 @@ public sealed partial class MainWindow : Window
     {
         while (queueLoadingVideoId.Length > 0 && isPlayerRevealAnimating)
             await Task.Delay(ScenePollMs);
+        // Otherwise the covers pop up one by one after the page has opened.
+        var firstVisible = Math.Max(0, QueueIndexOf(lastNowPlaying?.VideoId));
+        await Task.WhenAll(queueCubes.Skip(firstVisible).Take(VisibleQueueCubes).Select(cube => cube.ArtLoaded));
     }
 
     // The web page needs a moment to resize to the video frame.
@@ -1528,10 +1550,10 @@ public sealed partial class MainWindow : Window
         Duration = nowPlaying.DurationSeconds > 0 ? FormatTime(nowPlaying.DurationSeconds) : "",
     };
 
-    private void RenderQueue(IReadOnlyList<CatalogTrack> tracks, bool force = false)
+    private void RenderQueue(IReadOnlyList<CatalogTrack> tracks)
     {
         var signature = string.Join("|", tracks.Select(track => track.Href + track.Title));
-        if (!force && signature == lastQueueSignature && QueueCubesMatch(tracks))
+        if (signature == lastQueueSignature && QueueCubesMatch(tracks))
         {
             HighlightQueue();
             return;
@@ -1540,48 +1562,70 @@ public sealed partial class MainWindow : Window
         lastQueueCount = tracks.Count;
         lastQueueTracks.Clear();
         lastQueueTracks.AddRange(tracks);
-        queueCleanup.Run();
-        QueueHost.Children.Clear();
-        var currentIndex = QueueIndexOf(lastNowPlaying?.VideoId);
-        var grid = new StackPanel { Spacing = 8 };
-        for (var index = 0; index < tracks.Count; index += 2)
+
+        // Songs that are already shown keep their cube. Making all of them again makes the whole list flicker.
+        var oldCubes = queueCubes.ToList();
+        queueCubes.Clear();
+        var newCount = 0;
+        foreach (var track in tracks)
+        {
+            var videoId = YoutubeUrlHelper.ReadVideoId(track.Href);
+            var cube = oldCubes.Find(old => old.VideoId == videoId);
+            if (cube is not null)
+            {
+                oldCubes.Remove(cube);
+                cube.Change(track);
+            }
+            else
+            {
+                cube = new QueueCube(track, GetThemeBrush, OnNativeTrackClicked);
+                if (!isPlayerRevealAnimating) MotionHelper.DropIn(cube.Button, 20 + newCount++ * 8);
+            }
+            queueCubes.Add(cube);
+        }
+        foreach (var cube in oldCubes) cube.Close();
+        PlaceQueueCubes();
+        HighlightQueue();
+        // The scrolling needs to know where the new cubes are.
+        if (isPlayerPageVisible) QueueHost.UpdateLayout();
+        MaybeAutoscrollQueue(force: true);
+    }
+
+    // Two in a row. Rows that did not change are not touched.
+    private void PlaceQueueCubes()
+    {
+        if (QueueHost.Children.FirstOrDefault() is not StackPanel grid)
+        {
+            grid = new StackPanel { Spacing = 8 };
+            QueueHost.Children.Add(grid);
+        }
+        var rows = queueCubes.Select(cube => cube.Button).Chunk(2).ToList();
+        var same = 0;
+        while (same < rows.Count && same < grid.Children.Count && ((StackPanel)grid.Children[same]).Children.SequenceEqual(rows[same])) same++;
+        for (var index = grid.Children.Count - 1; index >= same; index--)
+        {
+            ((StackPanel)grid.Children[index]).Children.Clear();
+            grid.Children.RemoveAt(index);
+        }
+        foreach (var cubes in rows.Skip(same))
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            foreach (var track in tracks.Skip(index).Take(2))
-            {
-                var cube = HomeShelfRenderer.CreateQueueCube(track, GetThemeBrush, OnNativeTrackClicked, queueCleanup);
-                var trackIndex = lastQueueTracks.IndexOf(track);
-                StyleQueueCube(cube, trackIndex == currentIndex, trackIndex == currentIndex + 1);
-                EnableQueueDrag(cube, track);
-                row.Children.Add(cube);
-                if (!isPlayerRevealAnimating) MotionHelper.DropIn(cube, 20 + index * 16);
-            }
+            foreach (var cube in cubes) row.Children.Add(cube);
             grid.Children.Add(row);
         }
-        QueueHost.Children.Add(grid);
-        HighlightQueue();
-        MaybeAutoscrollQueue(force: true);
     }
 
     private void StyleQueueCube(Button cube, bool isCurrent, bool isNext)
     {
         if (cube.Content is not Border frame) return;
-        frame.BorderThickness = new Thickness(isCurrent ? 2 : isNext ? 1 : 0);
-        frame.BorderBrush = isCurrent
-            ? GetThemeBrush("LeafAccentBrush")
-            : isNext
-                ? GetThemeBrush("LeafBorderBrush")
-                : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        // Only the color changes. Another thickness would resize the cover and make it flicker.
+        var border = isCurrent ? GetThemeBrush("LeafAccentBrush") : isNext ? GetThemeBrush("LeafBorderBrush") : null;
+        if (!ReferenceEquals(frame.BorderBrush, border)) frame.BorderBrush = border;
         if (frame.Child is Grid cover)
         {
             var existing = cover.Children.OfType<StackPanel>().FirstOrDefault(panel => panel.Name == "QueueWaveHost");
             if (existing is not null) cover.Children.Remove(existing);
         }
-    }
-
-    private void EnableQueueDrag(Button cube, CatalogTrack track)
-    {
-        cube.Tag = track;
     }
 
     private void HighlightQueue()
@@ -1671,7 +1715,9 @@ public sealed partial class MainWindow : Window
         {
             var tracks = await innerTubeCatalog.LoadRadioQueueAsync(videoId);
             UpdateInnerTubeDump();
-            if (tracks.Count == 0 || playlistQueueOwned || lastNowPlaying?.VideoId != videoId) return;
+            if (tracks.Count == 0) return;
+            await LoadQueueCoversAsync(tracks);
+            if (playlistQueueOwned || lastNowPlaying?.VideoId != videoId) return;
             if (!tracks.Any(track => YoutubeUrlHelper.ReadVideoId(track.Href) == videoId))
                 tracks.Insert(0, TrackFor(lastNowPlaying));
             FillQueueTitles(tracks);
@@ -1687,6 +1733,15 @@ public sealed partial class MainWindow : Window
         {
             if (queueLoadingVideoId == videoId) queueLoadingVideoId = "";
         }
+    }
+
+    // New songs are shown together with their covers. Otherwise they are empty first and the whole list flickers.
+    private async Task LoadQueueCoversAsync(List<CatalogTrack> tracks)
+    {
+        var size = ImageCache.SizeFor(HomeShelfRenderer.QueueCubeSize);
+        var covers = tracks.Take(VisibleQueueCubes).Select(track =>
+            ImageCache.GetExactAsync(ImageFallbackHelper.LowResUrl(track.ThumbnailUrl, track.Href), DispatcherQueue, size));
+        await Task.WhenAny(Task.WhenAll(covers), Task.Delay(PlayerDetailsTimeoutMs));
     }
 
     private bool QueueContinuesAfter(string videoId)
@@ -1740,14 +1795,6 @@ public sealed partial class MainWindow : Window
     {
         var video = IsVideoSurfaceActive();
         lastAppliedVideoSurface = video;
-        var showVideo = video && isVideoSurfaceReady && isPlayerPageVisible && !isPlayerRevealAnimating;
-        var keepVideoVisible = isSwappingPlayerVideo && lastAppliedVideoSurface == true && isPlayerPageVisible;
-        PlayerCoverHost.Visibility = showVideo || keepVideoVisible ? Visibility.Collapsed : Visibility.Visible;
-        VideoFrame.Visibility = showVideo || keepVideoVisible || (video && isPlayerRevealAnimating) ? Visibility.Visible : Visibility.Collapsed;
-        if (video && !showVideo && !keepVideoVisible)
-            VideoFrame.Opacity = 0;
-        else if (keepVideoVisible)
-            VideoFrame.Opacity = 1;
         UpdatePlayerModeToggle(animate: false);
         injectionService.IsVideoSurfaceEnabled = video;
         injectionService.IsVideoModeWanted = settingsService.Settings.YoutubeMusic.IsVideosInsteadOfPicture;
@@ -1760,7 +1807,12 @@ public sealed partial class MainWindow : Window
         isPreparingPlayerSurface = true;
         try
         {
-            if ((!video || !isVideoSurfaceReady) && !isSwappingPlayerVideo)
+            if (!video)
+            {
+                await FadeOutPlayerVideoAsync();
+                if (generation != playerSurfaceGeneration) return;
+            }
+            if (!video || !isVideoSurfaceReady)
             {
                 isVideoSurfaceReady = false;
                 SetWebViewHostMode(WebViewHostMode.Hidden);
@@ -1777,8 +1829,6 @@ public sealed partial class MainWindow : Window
             {
                 if (!isVideoSurfaceReady)
                     SetWebViewHostMode(WebViewHostMode.Hidden);
-                VideoFrame.Visibility = Visibility.Visible;
-                VideoFrame.Opacity = isPlayerPageVisible && isVideoSurfaceReady ? 1 : 0;
                 LayoutPlayerVideoFrame();
                 for (var sizeAttempt = 0; sizeAttempt < 8 && IsVideoSurfaceActive() && generation == playerSurfaceGeneration; sizeAttempt++)
                 {
@@ -1827,7 +1877,8 @@ public sealed partial class MainWindow : Window
                 else
                 {
                     isVideoSurfaceReady = false;
-                    PlayerCoverHost.Visibility = Visibility.Visible;
+                    await FadeOutPlayerVideoAsync();
+                    if (generation != playerSurfaceGeneration) return;
                     VideoFrame.Visibility = Visibility.Collapsed;
                     SetWebViewHostMode(WebViewHostMode.Hidden);
                 }
@@ -1837,7 +1888,6 @@ public sealed partial class MainWindow : Window
             if (playerService is not null)
                 await playerService.ClosePlayerPageAsync();
             if (generation != playerSurfaceGeneration) return;
-            PlayerCoverHost.Visibility = Visibility.Visible;
             VideoFrame.Visibility = Visibility.Collapsed;
             SetWebViewHostMode(WebViewHostMode.Hidden);
         }
@@ -1853,75 +1903,213 @@ public sealed partial class MainWindow : Window
         && settingsService.Settings.YoutubeMusic.IsVideosInsteadOfPicture
         && lastNowPlaying?.IsVideo == true;
 
-    private bool ShouldShowWebViewSurface() => isLoginVisible || (isPlayerPageVisible && (!isPlayerRevealAnimating || playerRevealVideoShown) && !isThemeRevealAnimating && ((IsVideoSurfaceActive() && isVideoSurfaceReady) || isSwappingPlayerVideo));
+    private bool ShouldShowWebViewSurface() => isLoginVisible || (isPlayerPageVisible && (!isPlayerRevealAnimating || isPlayerVideoShown) && !isThemeRevealAnimating && ((IsVideoSurfaceActive() && isVideoSurfaceReady) || isSwappingPlayerVideo || !playerVideoFadeOut.IsCompleted));
 
     private void LayoutPlayerVideoFrame()
     {
         PlayerPageHost.UpdateLayout();
         PlayerStage.UpdateLayout();
-        if (!IsVideoSurfaceActive()) return;
-        var fallbackWidth = Math.Max(0, PageHost.ActualWidth - 268 - 42);
-        var fallbackHeight = Math.Max(0, PageHost.ActualHeight - 80);
-        videoSurfaceController.LayoutFrame(PlayerStage, VideoFrame, fallbackWidth, fallbackHeight);
+        if (!IsVideoSurfaceActive() || isResizingPlayerVideo) return;
+        SizePlayerVideoFrame();
         VideoFrame.Visibility = Visibility.Visible;
-        VideoFrame.Opacity = playerRevealVideoShown && isPlayerPageVisible ? 1 : 0;
+        if (!isPlayerVideoShown && playerVideoFadeOut.IsCompleted) MotionHelper.SetOpacity(VideoFrame, 0);
         VideoFrame.UpdateLayout();
         ApplyVideoThemeCorners();
     }
 
+    private void SizePlayerVideoFrame()
+    {
+        var fallbackWidth = Math.Max(0, PageHost.ActualWidth - 268 - 42);
+        var fallbackHeight = Math.Max(0, PageHost.ActualHeight - 80);
+        videoSurfaceController.LayoutFrame(PlayerStage, VideoFrame, fallbackWidth, fallbackHeight);
+    }
+
+    private bool NeedsVideoSwap() => isPlayerPageVisible && isPlayerVideoShown && !isPlayerRevealAnimating && ToggleShowsVideo()
+        && lastNowPlaying?.VideoId is { Length: > 0 } videoId && videoId != shownPlayerVideoId;
+
+    // Another song starts while a video is shown. The frame stays, only the picture in it fades out and the next one in.
     private async Task SwapPlayerVideoAsync()
     {
-        if (!isPlayerPageVisible || isSwappingPlayerVideo) return;
+        if (isSwappingPlayerVideo || isFadingInPlayerVideo || !NeedsVideoSwap()) return;
         isSwappingPlayerVideo = true;
         try
         {
-            PlayerCoverHost.Visibility = Visibility.Collapsed;
-            VideoFrame.Visibility = Visibility.Visible;
-            VideoFrame.Opacity = 1;
-            SetWebViewHostMode(WebViewHostMode.Video);
-            await DetectTrackVideoAsync();
-            if (!ToggleShowsVideo() || lastNowPlaying?.IsVideo != true)
+            videoCornerOverlay.Hide();
+            await HidePictureAsync();
+            if (!isPlayerPageVisible) return;
+            // One more song can be picked while the one before it still loads.
+            while (NeedsVideoSwap())
             {
-                VideoFrame.Opacity = 0;
-                PlayerCoverHost.Visibility = Visibility.Visible;
-                if (PlayerPageArtFront is not null)
-                    MotionHelper.CoverDropIn(PlayerPageArtFront);
-                ApplyPlayerSurfaceMode();
+                var videoId = lastNowPlaying?.VideoId ?? "";
+                if (!await WaitForNextVideoAsync()) break;
+                await ResizePlayerVideoAsync();
+                shownPlayerVideoId = videoId;
+            }
+            if (!isPlayerPageVisible || !isPlayerVideoShown) return;
+            if (!NeedsVideoSwap() && IsVideoSurfaceActive())
+            {
+                await ShowPictureAsync();
                 return;
             }
-            lastAppliedVideoSurface = true;
+            // The next song has no video.
             isVideoSurfaceReady = false;
+            await FadeOutPlayerVideoAsync();
             ApplyPlayerSurfaceMode();
-            for (var attempt = 0; attempt < 16 && isPlayerPageVisible && IsVideoSurfaceActive(); attempt++)
-            {
-                if (isVideoSurfaceReady)
-                {
-                    ShowPlayerVideoIfReady();
-                    return;
-                }
-                await Task.Delay(80);
-            }
-            ShowPlayerVideoIfReady();
+        }
+        catch (Exception exception)
+        {
+            ErrorLog.Write("next video", exception);
+            ShowPictureAtOnce();
         }
         finally
         {
             isSwappingPlayerVideo = false;
+            if (ShouldShowWebViewSurface()) SyncVideoSurfaceLayout();
+        }
+    }
+
+    // The web view must never be half see-through, see video-surface.js. So the picture fades into the color of the frame first.
+    private async Task HidePictureAsync()
+    {
+        await TintPictureAsync(isTinted: true, MotionHelper.FadeMs);
+        await Task.Delay(MotionHelper.FadeMs + MotionHelper.FrameMs);
+        MotionHelper.SetOpacity(YoutubeWebView, 0);
+    }
+
+    private async Task ShowPictureAsync()
+    {
+        MotionHelper.SetOpacity(YoutubeWebView, 1);
+        await Task.Delay(MotionHelper.FrameMs);
+        await TintPictureAsync(isTinted: false, MotionHelper.FadeMs);
+        await Task.Delay(MotionHelper.FadeMs);
+    }
+
+    private void ShowPictureAtOnce()
+    {
+        MotionHelper.SetOpacity(YoutubeWebView, 1);
+        _ = TintPictureAsync(isTinted: false, durationMs: 0);
+    }
+
+    private Task TintPictureAsync(bool isTinted, int durationMs) =>
+        injectionService.TintVideoAsync(YoutubeWebView, ThemeService.ToCss(ThemeService.GetColor("LeafDeepBrush")), isTinted, durationMs);
+
+    // False when the song has no video.
+    private async Task<bool> WaitForNextVideoAsync()
+    {
+        var withoutPicture = 0;
+        for (var attempt = 0; attempt < NextVideoAttempts && NeedsVideoSwap() && playerService is not null; attempt++)
+        {
+            var hasPicture = await playerService.HasPictureAsync(lastNowPlaying?.VideoId ?? "");
+            if (hasPicture == true)
+            {
+                await RefreshTrackVideoFlagAsync();
+                return IsVideoSurfaceActive();
+            }
+            withoutPicture = hasPicture == false ? withoutPicture + 1 : 0;
+            if (withoutPicture >= NoPictureAttempts) return false;
+            await Task.Delay(NextVideoPollMs);
+        }
+        return false;
+    }
+
+    // The frame grows or shrinks to the shape of the next video while nothing is in it.
+    private async Task ResizePlayerVideoAsync()
+    {
+        isResizingPlayerVideo = true;
+        try
+        {
+            await injectionService.SetVideoModeAsync(YoutubeWebView, true);
+            await videoSurfaceController.RefreshSizeAsync(YoutubeWebView);
+            var width = VideoFrame.ActualWidth;
+            var height = VideoFrame.ActualHeight;
+            SizePlayerVideoFrame();
+            if (Math.Abs(VideoFrame.Width - width) > 2 || Math.Abs(VideoFrame.Height - height) > 2)
+            {
+                MotionHelper.ResizeFrom(VideoFrame, width, height);
+                await Task.Delay(MotionHelper.ResizeMs);
+            }
+        }
+        finally
+        {
+            isResizingPlayerVideo = false;
+        }
+        SyncVideoSurfaceLayout();
+        await WaitForVideoFitAsync();
+    }
+
+    // The cover fades in below it.
+    private Task FadeOutPlayerVideoAsync()
+    {
+        if (isPlayerVideoShown) playerVideoFadeOut = FadeOutAsync();
+        return playerVideoFadeOut;
+
+        async Task FadeOutAsync()
+        {
+            isPlayerVideoShown = false;
+            videoCornerOverlay.Hide();
+            if (YoutubeWebView.Opacity > 0) await HidePictureAsync();
+            if (!isPlayerPageVisible) return;
+            PlayerCoverHost.Visibility = Visibility.Visible;
+            MotionHelper.Fade(VideoFrame, 0);
+            await Task.Delay(MotionHelper.FadeMs);
+        }
+    }
+
+    private bool CanShowPlayerVideo() =>
+        isPlayerPageVisible && !isPlayerRevealAnimating && !isThemeRevealAnimating && IsVideoSurfaceActive() && isVideoSurfaceReady;
+
+    // The video gets its size while it is invisible, and only then replaces the cover.
+    private async Task FadeInPlayerVideoAsync()
+    {
+        if (isFadingInPlayerVideo || isSwappingPlayerVideo) return;
+        isFadingInPlayerVideo = true;
+        try
+        {
+            await playerVideoFadeOut;
+            if (!CanShowPlayerVideo()) return;
+            MotionHelper.SetOpacity(YoutubeWebView, 0);
+            await TintPictureAsync(isTinted: true, durationMs: 0);
+            LayoutPlayerVideoFrame();
+            SetWebViewHostMode(WebViewHostMode.Video);
+            await WaitForVideoFitAsync();
+            var videoId = playerService is null ? "" : await playerService.ReadCurrentVideoIdAsync();
+            if (!CanShowPlayerVideo()) return;
+            isPlayerVideoShown = true;
+            shownPlayerVideoId = videoId;
+            PlayerCoverHost.Visibility = Visibility.Collapsed;
+            MotionHelper.Fade(VideoFrame, 1);
+            await Task.Delay(MotionHelper.FadeMs);
+            if (isPlayerPageVisible && isPlayerVideoShown) await ShowPictureAsync();
+        }
+        catch (Exception exception)
+        {
+            ErrorLog.Write("video fade", exception);
+            ShowPictureAtOnce();
+        }
+        finally
+        {
+            isFadingInPlayerVideo = false;
+            if (isPlayerVideoShown && ShouldShowWebViewSurface()) SyncVideoSurfaceLayout();
         }
     }
 
     private void ShowPlayerVideoIfReady()
     {
-        if (!isPlayerPageVisible || isPlayerRevealAnimating || isThemeRevealAnimating || !IsVideoSurfaceActive() || !isVideoSurfaceReady) return;
-        ShowPlayerVideo();
+        if (!CanShowPlayerVideo()) return;
+        if (isPlayerVideoShown) ShowPlayerVideo();
+        else _ = FadeInPlayerVideoAsync();
     }
 
+    // At once, for when the droplet is closed or the video is shown already.
     private void ShowPlayerVideo()
     {
-        playerRevealVideoShown = true;
+        if (!isPlayerVideoShown) shownPlayerVideoId = lastNowPlaying?.VideoId ?? "";
+        isPlayerVideoShown = true;
+        if (!isSwappingPlayerVideo && !isFadingInPlayerVideo) ShowPictureAtOnce();
         LayoutPlayerVideoFrame();
         PlayerCoverHost.Visibility = Visibility.Collapsed;
         VideoFrame.Visibility = Visibility.Visible;
-        VideoFrame.Opacity = 1;
+        MotionHelper.SetOpacity(VideoFrame, 1);
         VideoFrame.UpdateLayout();
         ApplyVideoThemeCorners();
         SetWebViewHostMode(WebViewHostMode.Video);
@@ -1997,6 +2185,7 @@ public sealed partial class MainWindow : Window
         Canvas.SetZIndex(WebViewHost, mode == WebViewHostMode.Login ? 20 : 15);
         if (mode == WebViewHostMode.Login)
         {
+            MotionHelper.SetOpacity(YoutubeWebView, 1);
             WebViewHost.Width = double.NaN;
             WebViewHost.Height = double.NaN;
             WebViewHost.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -2020,7 +2209,7 @@ public sealed partial class MainWindow : Window
 
     private bool SyncVideoSurfaceLayout()
     {
-        if (!IsVideoSurfaceActive() || VideoFrame.Visibility != Visibility.Visible) return false;
+        if (!IsVideoSurfaceActive() || isResizingPlayerVideo || VideoFrame.Visibility != Visibility.Visible) return false;
         if (VideoFrame.ActualWidth < 32 || VideoFrame.ActualHeight < 32) return false;
         try
         {
@@ -2229,7 +2418,8 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            YoutubeWebView.DefaultBackgroundColor = ThemeService.GetColor("LeafBackgroundBrush");
+            // The page shows it for a moment when its size changes. The frame around the video has the same color.
+            YoutubeWebView.DefaultBackgroundColor = ThemeService.GetColor("LeafDeepBrush");
         }
         catch
         {
@@ -2622,7 +2812,7 @@ public sealed partial class MainWindow : Window
         isPlayerPageVisible = false;
         lastAppliedVideoSurface = null;
         isVideoSurfaceReady = false;
-        playerRevealVideoShown = false;
+        isPlayerVideoShown = false;
         SetWebViewHostMode(WebViewHostMode.Hidden);
         PlayerPageHost.Visibility = Visibility.Collapsed;
         NativePageScrollViewer.Visibility = Visibility.Visible;
@@ -3844,7 +4034,7 @@ public sealed partial class MainWindow : Window
             lastQueueTracks.AddRange(currentPage.Tracks.Select(track => WithActivePlaylistId(track)));
             lastQueueSignature = "";
             if (isPlayerPageVisible)
-                RenderQueue(lastQueueTracks.ToList(), force: true);
+                RenderQueue(lastQueueTracks.ToList());
         }
         if (!nativePageRenderer.SwapPlaylistTracks(NativePageContent, playlistFrom, playlistTo))
             await ShowCatalogPageAsync(currentPage, animate: false);
@@ -3889,21 +4079,11 @@ public sealed partial class MainWindow : Window
 
     private bool SwapQueueCubes(int fromIndex, int toIndex)
     {
-        if (QueueHost.Children.Count == 0 || QueueHost.Children[0] is not StackPanel grid) return false;
-        var cubes = grid.Children.OfType<StackPanel>().SelectMany(row => row.Children.OfType<Button>()).ToList();
-        if (fromIndex < 0 || toIndex < 0 || fromIndex >= cubes.Count || toIndex >= cubes.Count) return false;
-        var moved = cubes[fromIndex];
-        cubes.RemoveAt(fromIndex);
-        cubes.Insert(toIndex, moved);
-        var rows = grid.Children.OfType<StackPanel>().ToList();
-        foreach (var row in rows)
-            row.Children.Clear();
-        for (var index = 0; index < cubes.Count; index++)
-        {
-            var rowIndex = index / 2;
-            if (rowIndex >= rows.Count) return false;
-            rows[rowIndex].Children.Add(cubes[index]);
-        }
+        if (fromIndex < 0 || toIndex < 0 || fromIndex >= queueCubes.Count || toIndex >= queueCubes.Count) return false;
+        var moved = queueCubes[fromIndex];
+        queueCubes.RemoveAt(fromIndex);
+        queueCubes.Insert(toIndex, moved);
+        PlaceQueueCubes();
         lastQueueSignature = string.Join("|", lastQueueTracks.Select(track => track.Href + track.Title));
         HighlightQueue();
         return true;
@@ -4043,7 +4223,7 @@ public sealed partial class MainWindow : Window
     {
         // The overlay is a window of its own, so the droplet cannot cut it. The rounded video stands in for it meanwhile.
         // It would also lie on top of an open menu. The border below the video looks the same.
-        if (CardFlyout.IsAnyOpen || isPlayerRevealAnimating || !ShouldShowWebViewSurface() || VideoFrame.Visibility != Visibility.Visible)
+        if (CardFlyout.IsAnyOpen || !isPlayerVideoShown || isSwappingPlayerVideo || isFadingInPlayerVideo || isPlayerRevealAnimating || !ShouldShowWebViewSurface() || VideoFrame.Visibility != Visibility.Visible)
         {
             videoCornerOverlay.Hide();
             return;
