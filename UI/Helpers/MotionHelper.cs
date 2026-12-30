@@ -202,22 +202,11 @@ internal static class MotionHelper
         element.Opacity = opacity;
     }
 
-    // From now on the element fades every time it is shown or hidden.
-    public static void FadeOnVisibility(UIElement element)
+    public static void FadeIn(UIElement element)
     {
-        var compositor = ElementCompositionPreview.GetElementVisual(element).Compositor;
-        ElementCompositionPreview.SetImplicitShowAnimation(element, CreateFade(0f, 1f));
-        ElementCompositionPreview.SetImplicitHideAnimation(element, CreateFade(1f, 0f));
-
-        ScalarKeyFrameAnimation CreateFade(float from, float to)
-        {
-            var fade = compositor.CreateScalarKeyFrameAnimation();
-            fade.InsertKeyFrame(0f, from);
-            fade.InsertKeyFrame(1f, to);
-            fade.Duration = TimeSpan.FromMilliseconds(FadeMs);
-            fade.Target = "Opacity";
-            return fade;
-        }
+        SetOpacity(element, 0);
+        element.Visibility = Visibility.Visible;
+        Fade(element, 1);
     }
 
     // The element has its new size already, and grows or shrinks into it from the old one.

@@ -86,7 +86,7 @@ public sealed partial class MainWindow : Window
     private const int PlayerReadyAttempts = 100;
     private const int PlayerReadyDelayMs = 150;
     // The longest the droplet stays closed while a song or video loads.
-    private const int PlayerSceneTimeoutMs = 4000;
+    private const int PlayerSceneTimeoutMs = 400;
     // The queue and the cover may take this much longer than the video.
     private const int PlayerDetailsTimeoutMs = 800;
     private const int ScenePollMs = 40;
@@ -119,6 +119,7 @@ public sealed partial class MainWindow : Window
     private int joinGeneration;
     private string activePlaylistKey = "";
     private int playerSceneGeneration;
+    private Task songStart = Task.CompletedTask;
     private AcrylicBackdrop? acrylicBackdrop;
     private readonly UpdateService updateService = new();
     private readonly ThemeFileWatcher themeFileWatcher;
@@ -159,7 +160,6 @@ public sealed partial class MainWindow : Window
         pageScroll.TakeWheel(NativePageContent);
         queueScroll = new SmoothScroll(QueueScrollViewer);
         queueScroll.TakeWheel(QueueHost);
-        MotionHelper.FadeOnVisibility(PlayerCoverHost);
         settingsScroll = new SmoothScroll(SettingsScrollViewer);
         settingsScroll.TakeWheel(SettingsContent);
         Title = "leaftube";
@@ -541,8 +541,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private bool IsPlayerSurfaceOutdated() =>
-        lastAppliedVideoSurface != IsVideoSurfaceActive() || (IsVideoSurfaceActive() && !isVideoSurfaceReady);
+    // Until the new song has started, the web page still shows the video of the song before.
+    private bool IsPlayerSurfaceOutdated() => songStart.IsCompleted
+        && (lastAppliedVideoSurface != IsVideoSurfaceActive() || (IsVideoSurfaceActive() && !isVideoSurfaceReady));
 
     private bool IsQueueMissing() => lastQueueCount <= 1 && queueRefreshAttempts < MaxQueueRetries;
 
@@ -1373,6 +1374,7 @@ public sealed partial class MainWindow : Window
         HideSettings();
         NativePageScrollViewer.Visibility = Visibility.Collapsed;
         PlayerPageHost.Visibility = Visibility.Visible;
+        MotionHelper.SetOpacity(PlayerCoverHost, 1);
         PlayerCoverHost.Visibility = Visibility.Visible;
         VideoFrame.Visibility = Visibility.Collapsed;
         MotionHelper.Reset(PageHost);
@@ -1392,8 +1394,28 @@ public sealed partial class MainWindow : Window
             return;
         }
         // Too slow. Open with the cover, the video follows once it is ready.
-        playerSceneGeneration++;
-        if (isPlayerPageVisible && !isPlayerVideoShown) ApplyPlayerSurfaceMode();
+        generation = ++playerSceneGeneration;
+        if (!isPreparingPlayerSurface) _ = ShowVideoWhenStartedAsync(playTask, generation);
+    }
+
+    private async Task ShowVideoWhenStartedAsync(Task? playTask, int generation)
+    {
+        try
+        {
+            await (songStart = WaitForSongAsync());
+        }
+        catch (Exception exception)
+        {
+            ErrorLog.Write("song start", exception);
+        }
+        if (generation == playerSceneGeneration && isPlayerPageVisible && !isPlayerVideoShown && !isPreparingPlayerSurface)
+            ApplyPlayerSurfaceMode();
+
+        async Task WaitForSongAsync()
+        {
+            if (playTask is not null) await playTask;
+            await DetectTrackVideoAsync();
+        }
     }
 
     private async Task PreparePlayerSceneAsync(Task? playTask, int generation)
@@ -1429,8 +1451,6 @@ public sealed partial class MainWindow : Window
             if (IsOutdated()) return;
             PlayerPageHost.UpdateLayout();
             MaybeAutoscrollQueue(force: true);
-            // Lets the covers be drawn before the droplet opens.
-            await Task.Delay(MotionHelper.FrameMs);
         }
         catch (Exception exception)
         {
@@ -2049,7 +2069,7 @@ public sealed partial class MainWindow : Window
             videoCornerOverlay.Hide();
             if (YoutubeWebView.Opacity > 0) await HidePictureAsync();
             if (!isPlayerPageVisible) return;
-            PlayerCoverHost.Visibility = Visibility.Visible;
+            MotionHelper.FadeIn(PlayerCoverHost);
             MotionHelper.Fade(VideoFrame, 0);
             await Task.Delay(MotionHelper.FadeMs);
         }
@@ -2076,9 +2096,11 @@ public sealed partial class MainWindow : Window
             if (!CanShowPlayerVideo()) return;
             isPlayerVideoShown = true;
             shownPlayerVideoId = videoId;
-            PlayerCoverHost.Visibility = Visibility.Collapsed;
+            MotionHelper.Fade(PlayerCoverHost, 0);
             MotionHelper.Fade(VideoFrame, 1);
             await Task.Delay(MotionHelper.FadeMs);
+            // The page can be closed, or the video hidden again, during the fade.
+            if (isPlayerVideoShown) PlayerCoverHost.Visibility = Visibility.Collapsed;
             if (isPlayerPageVisible && isPlayerVideoShown) await ShowPictureAsync();
         }
         catch (Exception exception)
