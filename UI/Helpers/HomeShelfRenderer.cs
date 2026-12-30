@@ -369,15 +369,14 @@ internal sealed class HomeShelfRenderer
         var cover = new Grid { Width = QueueCubeSize, Height = QueueCubeSize };
         cover.Children.Add(fadeOverlay);
         cover.Children.Add(titleOverlay);
+        // Lies on top of the cover, so it takes no space from it. See QueueCubeOutline.
+        cover.Children.Add(new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), IsHitTestVisible = false });
         var frame = new Border
         {
             Width = QueueCubeSize,
             Height = QueueCubeSize,
             CornerRadius = new CornerRadius(16),
             Background = getBrush("LeafSurfaceBrush"),
-            // The border of the playing song lies on the cover, so the cover keeps its size.
-            BorderThickness = new Thickness(2),
-            BackgroundSizing = BackgroundSizing.OuterBorderEdge,
             Child = cover,
         };
         var button = new Button
@@ -394,6 +393,9 @@ internal sealed class HomeShelfRenderer
         MotionHelper.LiftOnHover(button, cleanup);
         return button;
     }
+
+    // The border around the playing song and the one after it. Without a brush it is not visible.
+    public static Border? QueueCubeOutline(Button cube) => cube.Content is Border { Child: Grid cover } ? cover.Children.LastOrDefault() as Border : null;
 
     public static void RenameQueueCube(Button cube, string title)
     {

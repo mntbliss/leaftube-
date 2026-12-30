@@ -1679,9 +1679,8 @@ public sealed partial class MainWindow : Window
     private void StyleQueueCube(Button cube, bool isCurrent, bool isNext)
     {
         if (cube.Content is not Border frame) return;
-        // Only the color changes. Another thickness would resize the cover and make it flicker.
         var border = isCurrent ? GetThemeBrush("LeafAccentBrush") : isNext ? GetThemeBrush("LeafBorderBrush") : null;
-        if (!ReferenceEquals(frame.BorderBrush, border)) frame.BorderBrush = border;
+        if (HomeShelfRenderer.QueueCubeOutline(cube) is { } outline && !ReferenceEquals(outline.BorderBrush, border)) outline.BorderBrush = border;
         if (frame.Child is Grid cover)
         {
             var existing = cover.Children.OfType<StackPanel>().FirstOrDefault(panel => panel.Name == "QueueWaveHost");
